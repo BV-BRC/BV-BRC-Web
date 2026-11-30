@@ -809,6 +809,36 @@ div.overview {
     border-radius: 4px;
 }
 
+/* Configured site banners (siteBanner; lib/siteBanner.js). "warning" is the
+   original yellow box above; the others only change the colours. */
+.site-banner {
+    position: relative;
+    box-sizing: border-box;
+    max-width: calc(100% - 20px);
+}
+.site-banner-info {
+    background: #e8f1fb;
+    border-color: #2a6496;
+}
+.site-banner-alert {
+    background: #fde8e8;
+    border-color: #b50707;
+}
+.site-banner .site-banner-close {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    border: none;
+    background: none;
+    font-size: 18px;
+    line-height: 1;
+    color: #444;
+    cursor: pointer;
+}
+.site-banner-dismissible {
+    padding-right: 30px;
+}
+
 /*
 .claro .dijitTooltipContainer {
 

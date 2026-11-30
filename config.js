@@ -61,6 +61,10 @@ const defaults = {
   // API-backed list grids (PageGrid). Display only: never downloaded, copied
   // or saved in a column set. Off by default.
   showRowNumbers: false,
+  // Banner(s) shown under the top navigation on every page: a string, an
+  // object { text | html, level: warning|info|alert, dismissible, start, end },
+  // or an array of those. See lib/siteBanner.js. Takes effect on restart.
+  siteBanner: null,
   // Workspace folder holding the shipped FASTA header format presets (NCBI,
   // GISAID, ...) offered in the download wizard's FASTA options step. One
   // JSON file per preset, so a curator can add a format without a release.

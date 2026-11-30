@@ -674,8 +674,45 @@
             </div>
         </nav>
     </div>
-    <!-- -->
-    <!-- <div class="msg-box-below-topnav"><strong>The BV-BRC scheduler will be undergoing maintenance on June 6, from 9:00AM-Noon (Chicago Time). Already running jobs will not be affected but job status and submission of new jobs will be unavailable. We are sorry for the inconvenience. -- BV-BRC Team</strong></div> -->
-    <!-- <div class="msg-box-below-topnav"><strong>Welcome to the BV-BRC Alpha website. This site is used for active development and testing of the BV-BRC resource. Hence, the data and functionality may change frequently and without notice.</strong></div> -->
-    <!-- <div class="msg-box-below-topnav"><strong>Welcome to the BV-BRC Beta website. This site is used to seek early community feedback for the BV-BRC resource, which is still under development. Please note that the data and functionality on this site may change frequently and without notice.</strong></div> -->
+    <%# Site banners come from the siteBanner config value (lib/siteBanner.js), not from
+        edits here: an edited template conflicts on every merge between lanes. %>
+    <% var siteBanners = request.siteBanners || []; %>
+    <% siteBanners.forEach(function (b) { %>
+    <div class="msg-box-below-topnav site-banner site-banner-<%= b.level %><%= b.dismissible ? " site-banner-dismissible" : "" %>" data-banner-id="<%= b.id %>" role="status">
+        <strong><% if (b.html) { %><%- b.html %><% } else { %><%= b.text %><% } %></strong>
+        <% if (b.dismissible) { %><button type="button" class="site-banner-close" aria-label="Dismiss this message" title="Dismiss">&times;</button><% } %>
+    </div>
+    <% }); %>
+    <% if (siteBanners.some(function (b) { return b.dismissible; })) { %>
+    <script>
+    (function () {
+      // Remember dismissed banners per browser, by banner id (a hash of the
+      // message, so a changed message shows again).
+      var KEY = 'dismissedSiteBanners';
+      var dismissed = [];
+      try { dismissed = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { dismissed = []; }
+      var nodes = document.querySelectorAll('.site-banner[data-banner-id]');
+      Array.prototype.forEach.call(nodes, function (node) {
+        var id = node.getAttribute('data-banner-id');
+        if (dismissed.indexOf(id) >= 0) { node.parentNode.removeChild(node); return; }
+        var close = node.querySelector('.site-banner-close');
+        if (!close) return;
+        close.addEventListener('click', function () {
+          node.parentNode.removeChild(node);
+          if (dismissed.indexOf(id) < 0) dismissed.push(id);
+          try { localStorage.setItem(KEY, JSON.stringify(dismissed.slice(-50))); } catch (e) { /* private mode */ }
+          // The app's BorderContainer sized itself around the banner. A synthetic
+          // window resize does not reach it (dijit/Viewport only reacts when the
+          // window's size actually changes), so ask it directly.
+          if (typeof window.require === 'function') {
+            window.require(['dijit/registry'], function (registry) {
+              var app = registry.byId('ApplicationContainer');
+              if (app && app.resize) { app.resize(); }
+            });
+          }
+        });
+      });
+    })();
+    </script>
+    <% } %>
 </div>
