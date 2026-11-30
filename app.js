@@ -16,6 +16,7 @@ var linkedin = require('./routes/linkedin');
 var google = require('./routes/google');
 var workspace = require('./routes/workspace');
 var outbreaks = require('./routes/outbreaks');
+var ird = require('./routes/ird');
 var viewers = require('./routes/viewers');
 var auspice = require('./routes/auspice');
 var remotePage = require('./routes/remotePage');
@@ -39,6 +40,7 @@ app.set('trust proxy', 1);
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { sanitizeUrlPath } = require('./lib/securityUtils');
+const siteBanner = require('./lib/siteBanner');
 
 // Rate limiters for different route types
 const problemReportLimiter = rateLimit({
@@ -127,6 +129,10 @@ app.use(function (req, res, next) {
   // Sanitize originalUrl for safe use in templates (prevents XSS in canonical URLs)
   req.safeOriginalUrl = sanitizeUrlPath(req.originalUrl || '');
 
+  // Banners under the top navigation, from config (lib/siteBanner.js), filtered
+  // to those whose start/end window includes now.
+  req.siteBanners = siteBanner.active(config.get('siteBanner'));
+
   // var authToken = "";
   // var userProf = "";
   req.applicationOptions = {
@@ -164,6 +170,11 @@ app.use(function (req, res, next) {
     cartoBasemapApiKey: config.get('cartoBasemapApiKey') || '',
     queryLoggingEnabled: !!config.get('queryLogDir'),
     enableThrottleRetry: config.get('enableThrottleRetry') || false,
+    enableIrdSearch: config.get('enableIrdSearch') === true || config.get('enableIrdSearch') === 'true',
+    useCursorPaging: config.get('useCursorPaging') || false,
+    cursorFirstPageRows: config.get('cursorFirstPageRows'),
+    cursorPageRows: config.get('cursorPageRows'),
+    showRowNumbers: config.get('showRowNumbers') === true || config.get('showRowNumbers') === 'true',
     fastaFormatPresetsPath: config.get('fastaFormatPresetsPath') || ''
   };
   // console.log("Application Options: ", req.applicationOptions);
@@ -275,6 +286,7 @@ app.use('/verify_refresh', contentViewer);
 app.use('/verify_failure', contentViewer);
 app.use('/remote', remotePage);
 app.use('/outbreaks', outbreaks);
+app.use('/ird', ird);
 app.use('/view', viewers);
 app.use('/search', search);
 app.use('/searches', search);

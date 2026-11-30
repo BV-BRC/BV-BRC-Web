@@ -372,6 +372,45 @@ Note: the Excel serializer is slow on multi-thousand-row exports (can exceed cli
 underlying Solr query/sort is identical to the tsv/csv path, so a slow Excel is a serializer perf issue,
 not a query bug.
 
+### IRD shell (`/ird`, behind `enableIrdShell`)
+
+An Influenza Research Database style front door for former IRD users: IRD's banner, menus,
+and Search/Analyze landing pages, with every item sending the user to the BV-BRC page that
+replaced it. Off by default; when off, `/ird` is an ordinary 404 (`next('router')`).
+
+- `lib/irdShell.js` — the menu tree (ported from the old webapp's `menu-influenza.xml`) and
+  the Quick Search query builder. `routes/ird.js`, `views/ird/`, `public/ird/` — standalone
+  pages: no Dojo, no BV-BRC stylesheet.
+- **Only link pages BV-BRC itself advertises** (its menus, the taxon overviews, or the
+  docs' `quick_start/ird-vipr_bv-brc_mapping.html`). A resolving route is not enough:
+  `/searches/StrainSearch` still resolves but is deliberately retired and redirects to
+  `/searches`. `lib/tests/irdShell.test.js` enforces this against `views/bv-brc-header.ejs`.
+- IRD features with no BV-BRC equivalent stay in the data with `unavailable: '<reason>'`:
+  landing pages list them greyed out so returning users learn they are gone; menus omit them.
+- Quick Search copies `processQuery()` from `widget/GlobalSearch.js` (it cannot be loaded
+  server-side). A test extracts the real function and compares, so editing `processQuery`
+  without updating the copy fails the build rather than drifting.
+
+**IRD search forms (`/ird/search/...`, behind a second flag, `enableIrdSearch`).** These are Dojo widgets
+in the BV-BRC app, not standalone pages. `routes/ird.js` renders `p3app.ejs` with `irdSkin`, which adds
+the IRD banner (`views/ird/_banner.ejs`, shared with the shell) and an `ird` body class.
+- **The BV-BRC header stays in the page, hidden by `public/ird/ird-search.css`.** `p3app.js` updates
+  about 25 of its elements (sign-in, workspace menus); removing it breaks the app.
+- **Banner links must be plain links, never `navigationLink`.** A routed link keeps the IRD skin on the
+  BV-BRC page it opens; a plain link reloads and gets an ordinary page.
+- **Results pages (`/ird/results/<segment|protein|strain>`, `widget/viewer/IrdResults.js`) host the ordinary
+  BV-BRC grid containers**, so every grid action is the usual one. IRD's columns are `defaultColumns` tokens
+  (`util/irdColumns.js`) applied by `GridContainer._prepareSearchColumns`; genome metadata on segment and
+  protein rows comes from `GenomeMetadataStore`, per displayed page.
+- **A hosted GridContainer must get `set('state')` after it is visible.** It applies its query from a state
+  *change*; state given only to the constructor leaves the first view unfiltered (it showed every sequence in
+  BV-BRC). The list viewers get this from `TabViewerBase`.
+- **In `p3app.js` regex routes, the second callback argument is the first capture group, not the path.** Use
+  `params.newPath`; the capture produced `/ird/results/segment/segment` with no query.
+- **Query building lives in `util/irdSequenceQuery.js`, separate from `InfluenzaSearch` by decision.** See
+  `PLAN-ird-option-c.md` findings 7–9 for the data constraints it encodes (segment names, the API's
+  150,000-genome join limit, metadata only on genome records).
+
 ### Visualization Components
 - D3.js for custom visualizations (charts, domain viewers)
 - Cytoscape for network graphs
@@ -475,6 +514,27 @@ Edit `p3-web.conf` (copy from `p3-web.conf.sample`):
 - `workspaceServiceURL` - Workspace service endpoint
 
 **Important:** Restart server after config changes.
+
+### Site banners: config, not template edits
+
+The banner under the top navigation (maintenance notices, "this is the alpha site") comes from
+the `siteBanner` config value, rendered by `views/bv-brc-header.ejs` via `lib/siteBanner.js`.
+**Don't add banners by editing the template.** They used to be commented-out `<div>`s there,
+switched on per branch, and every merge between lanes conflicted on them.
+
+```json
+"siteBanner": [
+  { "text": "Welcome to the BV-BRC Alpha website. Data and functionality may change without notice.",
+    "level": "info", "dismissible": true },
+  { "html": "Job submission will be unavailable Dec 5, 9:00-Noon (Chicago). <a href=\"/news\">Details</a>",
+    "start": "2026-12-04T00:00:00-06:00", "end": "2026-12-05T12:00:00-06:00" }
+]
+```
+
+A plain string also works. `text` is escaped; `html` is passed through, so use it only for
+markup you write. `level` is `warning` (default, the yellow box), `info` or `alert`.
+`start`/`end` let a notice be staged ahead and expire by itself. A dismissed banner is
+remembered per browser by a hash of its content, so editing the message shows it again.
 
 ## Release branches, versions, and hotfixes
 
