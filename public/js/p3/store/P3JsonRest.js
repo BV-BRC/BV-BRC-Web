@@ -92,6 +92,8 @@ define([
       // exactly as the offset path does.
       var results = lang.delegate(loaded.promise.then(function (res) { return res.rows; }));
       results.total = loaded.promise.then(function (res) { return res.total; });
+      // How far this query's fetches have reached, for the grid's "N loaded".
+      results.fetched = loaded.promise.then(function (res) { return res.fetched; });
       return QueryResults(results);
     },
 
