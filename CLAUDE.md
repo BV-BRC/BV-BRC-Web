@@ -515,6 +515,27 @@ Edit `p3-web.conf` (copy from `p3-web.conf.sample`):
 
 **Important:** Restart server after config changes.
 
+### Site banners: config, not template edits
+
+The banner under the top navigation (maintenance notices, "this is the alpha site") comes from
+the `siteBanner` config value, rendered by `views/bv-brc-header.ejs` via `lib/siteBanner.js`.
+**Don't add banners by editing the template.** They used to be commented-out `<div>`s there,
+switched on per branch, and every merge between lanes conflicted on them.
+
+```json
+"siteBanner": [
+  { "text": "Welcome to the BV-BRC Alpha website. Data and functionality may change without notice.",
+    "level": "info", "dismissible": true },
+  { "html": "Job submission will be unavailable Dec 5, 9:00-Noon (Chicago). <a href=\"/news\">Details</a>",
+    "start": "2026-12-04T00:00:00-06:00", "end": "2026-12-05T12:00:00-06:00" }
+]
+```
+
+A plain string also works. `text` is escaped; `html` is passed through, so use it only for
+markup you write. `level` is `warning` (default, the yellow box), `info` or `alert`.
+`start`/`end` let a notice be staged ahead and expire by itself. A dismissed banner is
+remembered per browser by a hash of its content, so editing the message shows it again.
+
 ## Release branches, versions, and hotfixes
 
 Four lanes: `alpha` (staging/dev, the default PR target), `beta` (pre-release), `master`
