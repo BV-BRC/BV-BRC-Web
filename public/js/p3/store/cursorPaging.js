@@ -175,6 +175,10 @@ define([], function () {
       // Fetches in flight, by page index, so concurrent requests for one page
       // share a single request.
       inflight: {},
+      // How far the fetches have reached: the end of the furthest page fetched.
+      // With cursorPageRows larger than the grid's 200-row chunks this runs
+      // ahead of the rows drawn, which is the number the footer should show.
+      fetched: 0,
       total: undefined
     };
   }
@@ -309,6 +313,8 @@ define([], function () {
         if (rows.length >= want && res.next && res.next !== mark) {
           recordMark(state, index + 1, res.next);
         }
+        var reached = pageStart(index, pageSize) + rows.length;
+        if (reached > state.fetched) { state.fetched = reached; }
         cachePut(state, index, rows, opts && opts.cachedPages);
         return rows;
       });
@@ -343,7 +349,8 @@ define([], function () {
       results.forEach(function (rows, n) { pages[span.first + n] = rows; });
       return {
         rows: sliceRows(pages, start, count, pageSize),
-        total: state.total
+        total: state.total,
+        fetched: state.fetched
       };
     });
   }

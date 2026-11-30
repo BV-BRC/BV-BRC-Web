@@ -534,6 +534,7 @@ define([
       this.footerNode.appendChild(pagination);
       this._scrollStatusNode = status;
       this._rowsLoaded = 0;
+      this._rowsFetched = 0;
 
       // "loaded" is how far the fetches have reached, not how many rows are in
       // the DOM: rows far from the viewport are trimmed (farOffRemoval) but
@@ -552,8 +553,23 @@ define([
         });
         return rows;
       });
+      // The store's own count of rows fetched (cursor path: results.fetched).
+      // With cursorPageRows above the grid's 200-row chunks, a request brings
+      // more rows than dgrid draws at once; counting only drawn rows made
+      // "loaded" climb in steps of 200 even though 1,000 had arrived.
+      aspect.before(this, 'renderArray', function (results) {
+        if (results && results.fetched) {
+          Deferred.when(results.fetched, function (n) {
+            if (typeof n === 'number' && n > grid._rowsFetched) {
+              grid._rowsFetched = n;
+              grid._updateScrollStatus();
+            }
+          }, function () { /* cancelled or failed: the rows path reports it */ });
+        }
+      });
       aspect.before(this, 'refresh', function () {
         grid._rowsLoaded = 0;
+        grid._rowsFetched = 0;
       });
       aspect.after(this, 'refresh', function (result) {
         Deferred.when(result, function () { grid._updateScrollStatus(); });
@@ -583,7 +599,7 @@ define([
       });
       var total = typeof this._total === 'number' ? this._total : this.totalRows;
       var range = scrollStatus.visibleRange(rows, scroller.scrollTop, scroller.clientHeight);
-      this._scrollStatusNode.textContent = scrollStatus.statusText(range, total, this._rowsLoaded, this._loading);
+      this._scrollStatusNode.textContent = scrollStatus.statusText(range, total, Math.max(this._rowsLoaded, this._rowsFetched || 0), this._loading);
       this._scrollStatusNode.classList.toggle('loading', !!this._loading);
       // Fetching with no rows on screen (a jump past the loaded rows): the strip
       // under the last row is out of view, so show the wait over the grid.

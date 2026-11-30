@@ -423,3 +423,25 @@ describe('pageSizes (from config)', () => {
     expect(cp.pageSizes({ cursorFirstPageRows: 3, cursorPageRows: 100000 })).toEqual({ first: 25, rest: 5000 });
   });
 });
+
+describe('how far the fetches have reached (the footer\'s "N loaded")', () => {
+  test('THE POINT: with 1,000-row pages, "fetched" jumps by 1,000 while the grid draws 200 at a time', async () => {
+    const server = fakeServer(5000);
+    const state = cp.stateFor(cp.newRegistry(), 'k');
+    const G = { first: 200, rest: 1000 };
+    const seen = [];
+    for (let start = 0; start < 1400; start += 200) {
+      seen.push((await cp.loadRange(state, start, 200, G, server.fetchOne)).fetched);
+    }
+    // Drawn: 200, 400, ... 1,400. Fetched: 200, then 1,200 for five chunks, then 2,200.
+    expect(seen).toEqual([200, 1200, 1200, 1200, 1200, 1200, 2200]);
+  });
+
+  test('a short last page counts only the rows that exist; scrolling back never lowers it', async () => {
+    const server = fakeServer(700);
+    const state = cp.stateFor(cp.newRegistry(), 'k');
+    const G = { first: 200, rest: 1000 };
+    expect((await cp.loadRange(state, 200, 200, G, server.fetchOne)).fetched).toBe(700);
+    expect((await cp.loadRange(state, 0, 200, G, server.fetchOne)).fetched).toBe(700);
+  });
+});
