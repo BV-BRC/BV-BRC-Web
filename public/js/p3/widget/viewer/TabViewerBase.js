@@ -81,6 +81,31 @@ define([
       this.addChild(this.viewHeader);
       this.addChild(this.viewer);
 
+      // The header is laid out once, when it holds a loading message, but its
+      // height changes when the breadcrumb arrives and whenever the width makes
+      // it wrap. On a phone it grows from two lines to four and the tab strip,
+      // positioned for the short one, covered the rest. Lay out again when it
+      // changes.
+      if (typeof ResizeObserver !== 'undefined') {
+        var self = this;
+        var lastHeight = 0;
+        this._headerObserver = new ResizeObserver(function () {
+          var height = headerContent.offsetHeight;
+          if (height && height !== lastHeight) {
+            lastHeight = height;
+            self.resize();
+          }
+        });
+        this._headerObserver.observe(headerContent);
+      }
+    },
+
+    destroy: function () {
+      if (this._headerObserver) {
+        this._headerObserver.disconnect();
+        this._headerObserver = null;
+      }
+      this.inherited(arguments);
     }
   });
 });

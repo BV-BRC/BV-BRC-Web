@@ -13,6 +13,12 @@ define([
   authHeader,
   OnDemandGrid, cursorPaging, scrollStatus, rowNumberColumn) {
 
+  // Phone layout (see _updateMinWidth): room for each data column, and for the
+  // two narrow ones every list grid has.
+  var MIN_COLUMN_PX = 110;
+  var CHECKBOX_COLUMN_PX = 30;
+  var ROW_NUMBER_COLUMN_PX = 44;
+
   var ctrlEquiv = has('mac') ? 'metaKey' : 'ctrlKey';
   // var hasUserSelect = has('css-user-select');
   var hasPointer = has('pointer');
@@ -61,6 +67,29 @@ define([
       accept: 'none',
       selfAccept: false,
       copyOnly: true
+    },
+
+    // On a phone, columns keep a readable width and the grid scrolls sideways,
+    // instead of every visible column being squeezed into the screen width (a
+    // 393px iPhone showed "Brucella anth" for a genome name). The grid's tables
+    // are table-layout: fixed, so a minimum width on them scales every column
+    // up together; p3.css applies it under max-width: 768px, from the
+    // --p3-grid-min-width this sets from the number of visible columns.
+    // Columns the user hides or shows change the count, so it is recomputed
+    // whenever the grid resizes or renders.
+    _updateMinWidth: function () {
+      if (!this.domNode || !this.domNode.style) return;
+      var fixed = 0;
+      var data = 0;
+      var columns = this.columns || {};
+      Object.keys(columns).forEach(function (key) {
+        var col = columns[key];
+        if (!col || col.hidden) return;
+        if (key === 'Selection Checkboxes') fixed += CHECKBOX_COLUMN_PX;
+        else if (key === rowNumberColumn.KEY) fixed += ROW_NUMBER_COLUMN_PX;
+        else data++;
+      });
+      this.domNode.style.setProperty('--p3-grid-min-width', (fixed + data * MIN_COLUMN_PX) + 'px');
     },
 
     // Show when rows are being fetched. dgrid itself puts a .dgrid-loading
@@ -286,6 +315,16 @@ define([
         this._initScrollStatus();
       }
       this._watchLoading();
+      this.domNode.classList.add('p3-grid-hscroll');
+      this._updateMinWidth();
+      // after-advice's return value REPLACES the method's: hand the result back.
+      var grid = this;
+      ['resize', 'renderArray'].forEach(function (method) {
+        aspect.after(grid, method, function (result) {
+          grid._updateMinWidth();
+          return result;
+        });
+      });
       this._started = true;
 
     },
