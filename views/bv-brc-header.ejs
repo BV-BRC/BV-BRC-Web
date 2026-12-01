@@ -279,10 +279,10 @@
 
                     <div data-dojo-type="p3/widget/TooltipDialog">
                         <div class="HideWithAuth" style="padding: 10px;">
-                            Please <a class="loginLink">sign in</a> to view your workspaces.
+                            Please <a class="loginLink">sign in</a> to view your private workspaces.
                             <div class="menuHeader" style="margin-top: 10px;">Browse without signing in</div>
                             <div class="menuItems">
-                                <div><a class="navigationLink" href="/workspace/public">Public Workspaces</a></div>
+                                <div><a class="navigationLink" href="/workspace/public">All Public Workspaces</a></div>
                                 <% featuredFolders.forEach(function (f) { %>
                                 <div><a class="navigationLink" href="<%= f.href %>"><%= f.label %></a></div>
                                 <% }); %>
@@ -578,15 +578,15 @@
                                 class="icon-chevron-down"></span></div>
                     <div class="menu-items" style="display: none">
                         <div class="HideWithAuth">
-                            Please <a class="loginLink">sign in</a> to view your workspaces.
-                            <div><a href="/workspace/public">Public Workspaces</a></div>
+                            Please <a class="loginLink">sign in</a> to view your private workspaces.
+                            <div><a href="/workspace/public">All Public Workspaces</a></div>
                             <% featuredFolders.forEach(function (f) { %>
                             <div><a href="<%= f.href %>"><%= f.label %></a></div>
                             <% }); %>
                         </div>
                         <div class="ShowWithAuth">
                             <div id="YourWorkspaces-mobile"></div>
-                            <div><a href="/workspace/public">Public Workspaces</a></div>
+                            <div><a href="/workspace/public">All Public Workspaces</a></div>
                             <% featuredFolders.forEach(function (f) { %>
                             <div><a href="<%= f.href %>"><%= f.label %></a></div>
                             <% }); %>
