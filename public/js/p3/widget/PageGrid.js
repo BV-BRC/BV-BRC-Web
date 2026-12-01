@@ -599,7 +599,13 @@ define([
       });
       var total = typeof this._total === 'number' ? this._total : this.totalRows;
       var range = scrollStatus.visibleRange(rows, scroller.scrollTop, scroller.clientHeight);
-      this._scrollStatusNode.textContent = scrollStatus.statusText(range, total, Math.max(this._rowsLoaded, this._rowsFetched || 0), this._loading);
+      // "loaded" is what the hooks in _initScrollStatus counted, but a grid
+      // whose first rows render before those hooks are installed (a fast or
+      // cached first page) never counts them: "Rows 1-7 of 7 · 0 loaded". The
+      // rows in the page are a floor that needs no hook.
+      var drawn = rows.reduce(function (n, r) { return typeof r.index === 'number' && r.index + 1 > n ? r.index + 1 : n; }, 0);
+      var loaded = Math.max(this._rowsLoaded, this._rowsFetched || 0, drawn);
+      this._scrollStatusNode.textContent = scrollStatus.statusText(range, total, loaded, this._loading);
       this._scrollStatusNode.classList.toggle('loading', !!this._loading);
       // Fetching with no rows on screen (a jump past the loaded rows): the strip
       // under the last row is out of view, so show the wait over the grid.
