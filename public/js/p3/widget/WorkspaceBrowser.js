@@ -2244,6 +2244,7 @@ define([
       this.addChild(this.actionPanel);
       this.addChild(this.itemDetailPanel);
       this.addChild(this.browserHeader);
+      this.actionPanel.collapseOnPhone(this);
 
       // A signed-out visitor can read public folders but not write or run
       // services; say so once, where they are looking, instead of leaving them

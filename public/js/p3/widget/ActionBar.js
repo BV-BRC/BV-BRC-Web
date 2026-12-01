@@ -184,6 +184,38 @@ define([
 
     },
 
+    /**
+     * Start a side bar collapsed to a slim handle on a phone, where its 56px
+     * is 14% of a 393px screen and the grid is what people came for. The
+     * handle (a chevron at the top of the bar) expands it again; p3.css
+     * ("Phones") does the narrowing and hides the buttons while it is
+     * collapsed. Does nothing on a larger screen. `container` is the bar's
+     * BorderContainer, laid out again when the bar changes width.
+     */
+    collapseOnPhone: function (container) {
+      if (this._phoneHandle || !(window.innerWidth <= 768 || window.innerHeight <= 500)) {
+        return;
+      }
+      var bar = this;
+      var handle = this._phoneHandle = domConstruct.create('div', {
+        'class': 'ActionBarHandle', role: 'button', tabindex: 0
+      }, this.domNode, 'first');
+      var icon = domConstruct.create('i', { 'class': 'fa icon-chevron-circle-left' }, handle);
+      var apply = function (collapsed, relayout) {
+        domClass.toggle(bar.domNode, 'p3-actions-collapsed', collapsed);
+        icon.className = 'fa ' + (collapsed ? 'icon-chevron-circle-left' : 'icon-chevron-circle-right');
+        handle.title = collapsed ? 'Show actions' : 'Hide actions';
+        if (relayout && container && container.resize) {
+          container.resize();
+        }
+      };
+      on(handle, 'click', function () {
+        apply(!domClass.contains(bar.domNode, 'p3-actions-collapsed'), true);
+      });
+      // Not laid out yet: the container sizes the bar from its first layout.
+      apply(true, false);
+    },
+
     postCreate: function () {
       this.inherited(arguments);
       var _self = this;

@@ -122,8 +122,10 @@ describe('p3.css phone block', () => {
   });
 
   test('THE POINT: nothing in it applies outside a media query, so desktop is untouched', () => {
-    const loose = outsideMedia(block).replace(/\/\*[\s\S]*?\*\//g, '').trim();
-    expect(loose).toBe('');
+    // One rule is meant to be unconditional: it HIDES the collapse handle, which
+    // only exists on a phone anyway (ActionBar.collapseOnPhone).
+    const loose = outsideMedia(block).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').trim();
+    expect(loose).toBe('.ActionBarHandle { display: none; }');
   });
 
   test('the sideways-scroll rule is portrait only, and the compact rules landscape-short only', () => {
@@ -160,5 +162,122 @@ describe('wiring that the CSS and the phone layout depend on', () => {
     const src = read('viewer/TabViewerBase.js');
     expect(src).toMatch(/new ResizeObserver\(function \(\) \{[\s\S]*self\.resize\(\)/);
     expect(src).toMatch(/destroy: function \(\) \{[\s\S]*_headerObserver\.disconnect\(\)[\s\S]*this\.inherited\(arguments\)/);
+  });
+});
+
+describe('ActionBar.collapseOnPhone (the side bar starts as a slim handle)', () => {
+  const ActionBar = loadAmd(read('ActionBar.js'), (d) => {
+    if (d === 'dojo/_base/declare') return (bases, props) => { function Ctor() {} Ctor.prototype = props; return Ctor; };
+    if (d === 'dojo/dom-class') {
+      return {
+        toggle: (node, cls, on) => { const has = node.classes.has(cls); const want = on === undefined ? !has : on; if (want) node.classes.add(cls); else node.classes.delete(cls); return want; },
+        contains: (node, cls) => node.classes.has(cls)
+      };
+    }
+    if (d === 'dojo/dom-construct') {
+      return {
+        create: (tag, attrs, parent, pos) => {
+          const node = {
+            tag, attrs, classes: new Set(), children: [], className: attrs['class'] || '', title: ''
+          };
+          if (parent) { parent.children[pos === 'first' ? 'unshift' : 'push'](node); }
+          return node;
+        }
+      };
+    }
+    if (d === 'dojo/on') return (node, evt, fn) => { node.handlers = Object.assign(node.handlers || {}, { [evt]: fn }); };
+    return {};
+  });
+
+  function makeBar() {
+    const bar = Object.create(ActionBar.prototype);
+    bar.domNode = { children: [], classes: new Set() };
+    return bar;
+  }
+  const setScreen = (w, h) => { window.innerWidth = w; window.innerHeight = h; };
+
+  afterEach(() => setScreen(1440, 900));
+
+  test('THE POINT: on a phone it starts collapsed, with a handle first in the bar', () => {
+    setScreen(393, 852);
+    const bar = makeBar();
+    bar.collapseOnPhone({ resize() {} });
+    expect(bar.domNode.classes.has('p3-actions-collapsed')).toBe(true);
+    expect(bar.domNode.children[0].attrs['class']).toBe('ActionBarHandle');
+    expect(bar.domNode.children[0].children[0].className).toBe('fa icon-chevron-circle-left');
+  });
+
+  test('the handle expands it and collapses it again, laying the container out each time', () => {
+    setScreen(393, 852);
+    const bar = makeBar();
+    const container = { resizes: 0, resize() { this.resizes++; } };
+    bar.collapseOnPhone(container);
+    const handle = bar.domNode.children[0];
+    expect(container.resizes).toBe(0); // not laid out yet: the first layout sizes the bar
+    handle.handlers.click();
+    expect(bar.domNode.classes.has('p3-actions-collapsed')).toBe(false);
+    expect(handle.title).toBe('Hide actions');
+    expect(handle.children[0].className).toBe('fa icon-chevron-circle-right');
+    handle.handlers.click();
+    expect(bar.domNode.classes.has('p3-actions-collapsed')).toBe(true);
+    expect(handle.title).toBe('Show actions');
+    expect(container.resizes).toBe(2);
+  });
+
+  test('landscape on a phone (852 wide, 393 tall) collapses it too', () => {
+    setScreen(852, 393);
+    const bar = makeBar();
+    bar.collapseOnPhone({ resize() {} });
+    expect(bar.domNode.classes.has('p3-actions-collapsed')).toBe(true);
+  });
+
+  test('THE POINT: a desktop window is left alone: no handle, not collapsed', () => {
+    setScreen(1440, 900);
+    const bar = makeBar();
+    bar.collapseOnPhone({ resize() {} });
+    expect(bar.domNode.children).toEqual([]);
+    expect(bar.domNode.classes.size).toBe(0);
+  });
+
+  test('calling it twice adds one handle', () => {
+    setScreen(393, 852);
+    const bar = makeBar();
+    bar.collapseOnPhone({ resize() {} });
+    bar.collapseOnPhone({ resize() {} });
+    expect(bar.domNode.children).toHaveLength(1);
+  });
+
+  test('both owners of a side bar ask for it', () => {
+    expect(read('GridContainer.js')).toMatch(/this\.selectionActionBar\.collapseOnPhone\(this\)/);
+    expect(read('WorkspaceBrowser.js')).toMatch(/this\.actionPanel\.collapseOnPhone\(this\)/);
+  });
+});
+
+describe('p3.css: overview pages, workspace pages, the collapsed bar', () => {
+  const block = CSS.slice(CSS.indexOf('/* ===== Phones'));
+  const portrait = /@media screen and \(max-width: 768px\) \{([\s\S]*?)\n\}/.exec(block)[1];
+
+  test('THE POINT: the tab pane scrolls sideways, so a 768px overview is not clipped to its labels', () => {
+    expect(portrait).toMatch(/\.dijitTabPaneWrapper \{\s*overflow-x: auto;/);
+  });
+
+  test('label/value tables use auto layout with a share for the label, but only those tables', () => {
+    expect(portrait).toMatch(/\.column-prime table:has\(\.DataItemProperty\),[\s\S]*table-layout: auto !important/);
+    expect(portrait).toMatch(/\.column-prime \.DataItemProperty,[\s\S]*width: 33%/);
+    // not a blanket rule over every table in the columns
+    expect(portrait).not.toMatch(/\.column-prime table \{/);
+  });
+
+  test('the workspace header wraps and the workspace file list gets room for its Name column', () => {
+    expect(portrait).toMatch(/\.WSBrowserHeader \{\s*flex-wrap: wrap !important;/);
+    expect(portrait).toMatch(/\.WSBrowserHeader \.wsBreadCrumbContainer \{\s*flex: 1 1 100%;/);
+    expect(portrait).toMatch(/\.WorkspaceExplorerView \.dgrid-row-table,[\s\S]*min-width: 700px/);
+  });
+
+  test('a collapsed bar is narrow and shows no buttons; the handle shows only on a phone', () => {
+    const phones = /@media screen and \(max-width: 768px\), screen and \(max-height: 500px\) and \(orientation: landscape\) \{([\s\S]*?)\n\}/.exec(block.slice(block.indexOf('.ActionBarHandle')))[1];
+    expect(phones).toMatch(/\.ActionBarHandle \{\s*display: block;/);
+    expect(phones).toMatch(/\.ActionBar\.p3-actions-collapsed \{\s*width: 28px !important;/);
+    expect(phones).toMatch(/\.ActionBar\.p3-actions-collapsed \.ActionButtonWrapper \{\s*display: none !important;/);
   });
 });
