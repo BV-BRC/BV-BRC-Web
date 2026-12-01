@@ -1698,6 +1698,27 @@ body footer.main-footer ul.left {
     }
 }
 
+/* The side action bar starts collapsed to a handle on a phone (ActionBar.collapseOnPhone). */
+.ActionBarHandle {
+    display: none;
+}
+@media screen and (max-width: 768px), screen and (max-height: 500px) and (orientation: landscape) {
+    .ActionBarHandle {
+        display: block;
+        padding: 8px 0 4px;
+        color: #fff;
+        font-size: 1.4em;
+        line-height: 1;
+        cursor: pointer;
+    }
+    .ActionBar.p3-actions-collapsed {
+        width: 28px !important;
+    }
+    .ActionBar.p3-actions-collapsed .ActionButtonWrapper {
+        display: none !important;
+    }
+}
+
 /* Portrait: columns keep a readable width and the grid scrolls sideways.
    --p3-grid-min-width is set per grid from its visible columns (PageGrid). */
 @media screen and (max-width: 768px) {
@@ -1707,6 +1728,47 @@ body footer.main-footer ul.left {
     }
     .GridContainer > .BrowserHeader .KeywordSearchBox .dijitTextBox {
         width: 140px !important;
+    }
+    /* The overview pages' columns are forced to 768px wide just above, but the
+       tab pane that holds them clips sideways overflow (overflow: hidden auto),
+       so only the labels showed and none of the values. */
+    .dijitTabPaneWrapper {
+        overflow-x: auto;
+    }
+    /* Workspace file list: its fixed columns (icon, size, owner, members,
+       created) already total 462px, so in a 368px grid the flexible Name column
+       got 0px and no file name showed. Give the table room and scroll sideways. */
+    .WorkspaceExplorerView .dgrid-row-table,
+    .WorkspaceExplorerView .dgrid-header table {
+        min-width: 700px;
+    }
+    /* Workspace browser header: a no-wrap flex row whose search box (326px) left
+       the breadcrumb 0px, so the path wrapped one character wide and the header
+       was 353px of blank space. Wrap it: the path gets its own row. */
+    .WSBrowserHeader {
+        flex-wrap: wrap !important;
+    }
+    .WSBrowserHeader .wsBreadCrumbContainer {
+        flex: 1 1 100%;
+    }
+    .WSBrowserHeader .wsSearchSectionContainer {
+        flex: 0 1 auto;
+    }
+    /* Sideways scrolling needs the values to be on the first screen, not past
+       it. Each section's first row is a full-width heading, and a fixed table
+       layout takes its column widths from the first row, so the label and value
+       columns split 50/50 (376px each on a 758px table) and a phone saw only the
+       labels. Auto layout honours a width on the label cells instead. Only the
+       tables that hold label/value rows; the summary tables keep their layout. */
+    .column-prime table:has(.DataItemProperty),
+    .column-sub table:has(.DataItemProperty),
+    .column-opt table:has(.DataItemProperty) {
+        table-layout: auto !important;
+    }
+    .column-prime .DataItemProperty,
+    .column-sub .DataItemProperty,
+    .column-opt .DataItemProperty {
+        width: 33%;
     }
 }
 

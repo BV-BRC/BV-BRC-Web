@@ -2159,6 +2159,7 @@ define([
       if (!(this.containerType == 'subsystems_overview_data' || this.containerType == 'csvFeature')) {
         this.addChild(this.selectionActionBar);
         this.addChild(this.itemDetailPanel);
+        this.selectionActionBar.collapseOnPhone(this);
       }
       this.addChild(this.grid);
 
