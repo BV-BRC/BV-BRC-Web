@@ -363,14 +363,21 @@ define([
         // console.log("Workspace URL Callback", params.newPath);
         var newState = populateState(params);
 
+        // A signed-out visitor has no workspaces of their own: public folders
+        // only, under the /public prefix the browser uses for them.
+        var userId = _self.user && _self.user.id;
         /* istanbul ignore next */
-        var path = params.params[0] || ('/' + _self.user.id); //  + "/home/")
+        var path = params.params[0] || (userId ? '/' + userId : '/public/'); //  + "/home/")
         var parts = path.split('/');
         /* istanbul ignore next */
         if (path.replace(/\/+/g, '') === 'public') {
           path = '/public/';
+        } else if (!userId) {
+          if (parts[1] !== 'public') {
+            path = '/public' + path;
+          }
         } else if (parts.length < 3) {
-          path = ('/' + _self.user.id);  // + "/home/"
+          path = ('/' + userId);  // + "/home/"
         }
 
         newState.widgetClass = 'p3/widget/WorkspaceManager';
@@ -1049,9 +1056,12 @@ define([
         domConstruct.create('div', {
           innerHTML: '<a class="navigationLink" href="/workspace/public">Public Workspaces</a>'
         }, workspacesMenuNode);
-        domConstruct.create('div', {
-          innerHTML: '<a class="navigationLink" href="/workspace/public/ARWattam@patricbrc.org/BV-BRC%20Workshop">BV-BRC Workshop</a>'
-        }, workspacesMenuNode);
+        // The featured public folders (config featuredPublicFolders), which
+        // used to be a hard-coded BV-BRC Workshop link here.
+        (window.App.featuredPublicFolders || []).forEach(function (f) {
+          var div = domConstruct.create('div', {}, workspacesMenuNode);
+          domConstruct.create('a', { 'class': 'navigationLink', href: f.href, textContent: f.label }, div);
+        });
       }
 
       // Populate Data menu

@@ -69,6 +69,8 @@
     var featuredVirusMiddle = Math.round(featured_virus.length / 2);
     var subMenuColumnCount = Math.round(services.length / 8);
     var isProd = request.applicationOptions.appLabel == "";
+    // featuredPublicFolders config (lib/featuredFolders.js): public workspace folders offered to everyone
+    var featuredFolders = (request.applicationOptions && request.applicationOptions.featuredPublicFolders) || [];
     %>
 
     <div id="bv-brc-header" role="heading" aria-level="1">
@@ -278,6 +280,13 @@
                     <div data-dojo-type="p3/widget/TooltipDialog">
                         <div class="HideWithAuth" style="padding: 10px;">
                             Please <a class="loginLink">sign in</a> to view your workspaces.
+                            <div class="menuHeader" style="margin-top: 10px;">Browse without signing in</div>
+                            <div class="menuItems">
+                                <div><a class="navigationLink" href="/workspace/public">Public Workspaces</a></div>
+                                <% featuredFolders.forEach(function (f) { %>
+                                <div><a class="navigationLink" href="<%= f.href %>"><%= f.label %></a></div>
+                                <% }); %>
+                            </div>
                         </div>
                         <div class="ShowWithAuth">
                             <div style="vertical-align: top;width:200px;margin-right:5px;display:inline-block">
@@ -570,11 +579,17 @@
                     <div class="menu-items" style="display: none">
                         <div class="HideWithAuth">
                             Please <a class="loginLink">sign in</a> to view your workspaces.
+                            <div><a href="/workspace/public">Public Workspaces</a></div>
+                            <% featuredFolders.forEach(function (f) { %>
+                            <div><a href="<%= f.href %>"><%= f.label %></a></div>
+                            <% }); %>
                         </div>
                         <div class="ShowWithAuth">
                             <div id="YourWorkspaces-mobile"></div>
                             <div><a href="/workspace/public">Public Workspaces</a></div>
-                            <div><a href="/workspace/public/ARWattam@patricbrc.org/BV-BRC%20Workshop">BV-BRC Workshop</a></div>
+                            <% featuredFolders.forEach(function (f) { %>
+                            <div><a href="<%= f.href %>"><%= f.label %></a></div>
+                            <% }); %>
                             <div id="RecentFoldersSection-mobile" class="ShowWithAuth" style="display:none;margin-top:8px;border-top:1px solid #ccc;padding-top:8px;">
                                 <div style="font-weight:bold;font-size:0.9em;color:#666;">Recent Folders</div>
                                 <div id="RecentFoldersList-mobile" style="padding-left:16px;"></div>

@@ -16,5 +16,8 @@
   "cursorPageRows": 200,
   "showRowNumbers": false,
   "siteBanner": null,
+  "featuredPublicFolders": [
+    { "path": "/ARWattam@patricbrc.org/BV-BRC Workshop", "label": "BV-BRC Workshop" }
+  ],
   "fastaFormatPresetsPath": ""
 }

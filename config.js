@@ -65,6 +65,14 @@ const defaults = {
   // object { text | html, level: warning|info|alert, dismissible, start, end },
   // or an array of those. See lib/siteBanner.js. Takes effect on restart.
   siteBanner: null,
+  // Public workspace folders offered to everyone, including signed-out visitors:
+  // the Workspaces menu links to them, and they are what a signed-out visitor
+  // sees on the Public Workspaces page (the Workspace service will not list
+  // public workspaces for an unauthenticated caller). Each is a path or
+  // { path, label }; see lib/featuredFolders.js. [] shows none.
+  featuredPublicFolders: [
+    { path: '/ARWattam@patricbrc.org/BV-BRC Workshop', label: 'BV-BRC Workshop' }
+  ],
   // Workspace folder holding the shipped FASTA header format presets (NCBI,
   // GISAID, ...) offered in the download wizard's FASTA options step. One
   // JSON file per preset, so a curator can add a format without a release.
