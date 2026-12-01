@@ -280,4 +280,10 @@ describe('p3.css: overview pages, workspace pages, the collapsed bar', () => {
     expect(phones).toMatch(/\.ActionBar\.p3-actions-collapsed \{\s*width: 28px !important;/);
     expect(phones).toMatch(/\.ActionBar\.p3-actions-collapsed \.ActionButtonWrapper \{\s*display: none !important;/);
   });
+
+  test('THE POINT: the handle is the only hide control on a phone (no second SHOW/HIDE chevron)', () => {
+    const phones = /@media screen and \(max-width: 768px\), screen and \(max-height: 500px\) and \(orientation: landscape\) \{([\s\S]*?)\n\}/.exec(block.slice(block.indexOf('.ActionBarHandle')))[1];
+    expect(phones).toMatch(/\[rel="ToggleItemDetail"\] \{\s*display: none !important;/);
+    expect(phones).toMatch(/min-height: 44px/);
+  });
 });

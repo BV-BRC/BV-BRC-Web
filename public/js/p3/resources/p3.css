@@ -1705,11 +1705,21 @@ body footer.main-footer ul.left {
 @media screen and (max-width: 768px), screen and (max-height: 500px) and (orientation: landscape) {
     .ActionBarHandle {
         display: block;
-        padding: 8px 0 4px;
+        padding: 12px 0;
+        min-height: 44px;
+        box-sizing: border-box;
+        text-align: center;
         color: #fff;
-        font-size: 1.4em;
+        font-size: 1.6em;
         line-height: 1;
         cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+    /* The handle is the one hide control; the detail panel stays hidden on a phone
+       (showing it squeezes the grid to ~70px). GridContainer still clicks it once to hide. */
+    .ActionBar .ActionButtonWrapper[rel="ToggleItemDetail"] {
+        display: none !important;
     }
     .ActionBar.p3-actions-collapsed {
         width: 28px !important;
