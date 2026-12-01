@@ -2517,7 +2517,9 @@ define([
       }
 
       // Hide the panel on a small screen
-      if (window.innerWidth <= 768 && this.selectionActionBar) {
+      // The detail panel needs room a phone does not have: in portrait the width,
+      // in landscape the height (and half the width). It stays one tap away.
+      if ((window.innerWidth <= 768 || window.innerHeight <= 500) && this.selectionActionBar) {
         const hideBtn = query('[rel="ToggleItemDetail"]', this.selectionActionBar.domNode)[0];
         hideBtn.click();
       }

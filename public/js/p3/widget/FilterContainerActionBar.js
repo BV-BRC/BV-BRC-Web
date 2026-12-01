@@ -482,7 +482,10 @@ define([
         }
       });
 
+      // Classes so a phone's stylesheet (p3.css, "Phones") can narrow the box and
+      // drop its label without reaching into inline styles.
       const keywordSearchBox = domConstruct.create('div', {
+        'class': 'KeywordSearchBox',
         style: {
           display: 'inline-block',
           'vertical-align': 'top',
@@ -492,6 +495,7 @@ define([
       }, this.centerButtons);
       const ktop = domConstruct.create('div', {}, keywordSearchBox);
       const kbot = domConstruct.create('div', {
+        'class': 'KeywordSearchLabel',
         style: {
           'vertical-align': 'top',
           padding: '0px',
