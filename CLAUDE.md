@@ -475,6 +475,7 @@ Strip sites (UI path → service path), all producing the identical canonical pa
 | `WorkspaceBrowser.js:832` | `.replace(/^\/public/, '')` — before a `/view/Homology` href |
 | `ContainerActionBar.js:80` | `_normalizePath()` — so favorites key on the canonical path |
 | `ContainerActionBar.js:105` | `parts.splice(1, 1)` — breadcrumb rendering |
+| `WorkspaceBrowser.js` `servicePath` | `this.path.replace(/^\/public(?=\/)/, '')` — before `GenomeGroup(...)` / `FeatureGroup(...)` in a data-API query |
 
 The inverse re-add is `WorkspaceGrid.js:208` and `:230`, which put `/public` back on a row
 path when the grid is showing a public folder:
@@ -494,6 +495,34 @@ Two consequences worth holding onto:
   `views/bv-brc-header.ejs:561` and `public/js/p3/app/p3app.js:1029`. Don't "fix" either to
   match the other; they are in different domains. But a raw path with a space is exactly the
   `encodePath` hazard below if it ever reaches a `/navigate` href.
+
+The group queries were a missed strip site: `GenomeGroup(/public/owner/...)` matches nothing, so
+every **public** genome or feature group opened empty, for signed-in users too. Any new place that
+builds a service or data-API request from `WorkspaceBrowser`'s `this.path` needs `servicePath`.
+
+### Signed-out visitors can browse public workspace folders
+
+The Workspace service answers `ls`, `get`, `get_download_url`, `objects_exist` and `du` for a public
+path **with no token** (writes need one). It will not **list** public workspaces for an anonymous
+caller: an unauthenticated `ls /` returns nothing, by design (`_list_workspaces`, 2025-12-18),
+because that would enumerate owners' usernames. It also answers an anonymous `list_permissions` on
+a public folder with the whole share list, emails included, which is why the client never asks.
+
+So the website, with no token:
+- starts `WorkspaceManager` read-only (`init` sets `anonymous`; no user-dependent call runs);
+- sends `/workspace/...` to `/workspace/public/...`, with `/workspace/` itself landing on
+  `/workspace/public`;
+- shows the **`featuredPublicFolders`** config on that page instead of a listing, and in the
+  Workspaces menu (`lib/featuredFolders.js`; `[{ path, label }]`, default the BV-BRC Workshop);
+- skips `listPermissions` entirely and hides the actions that need an account
+  (`ACCOUNT_ACTIONS` in `WorkspaceBrowser.js`: favorite, rerun, copy, split, run-a-service);
+- relies on `ActionBar`'s existing rule for the rest: Upload, Add Folder, Delete, Move, Rename,
+  Edit Type and Share are hidden when the folder's `user_permission` is `r` or `n`. That rule
+  only worked on the folder being viewed once `getObject`/`getObjects` returned the singular
+  `user_permission` (they returned only `user_permissions`).
+
+Anything new on the workspace browsing path must not read `window.App.user.id` unguarded; it throws
+for a signed-out visitor, and the page just doesn't render.
 
 ### Empty result-grid pitfalls (JIRA-4420)
 

@@ -41,6 +41,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { sanitizeUrlPath } = require('./lib/securityUtils');
 const siteBanner = require('./lib/siteBanner');
+const featuredFolders = require('./lib/featuredFolders');
 
 // Rate limiters for different route types
 const problemReportLimiter = rateLimit({
@@ -175,6 +176,7 @@ app.use(function (req, res, next) {
     cursorFirstPageRows: config.get('cursorFirstPageRows'),
     cursorPageRows: config.get('cursorPageRows'),
     showRowNumbers: config.get('showRowNumbers') === true || config.get('showRowNumbers') === 'true',
+    featuredPublicFolders: featuredFolders.normalize(config.get('featuredPublicFolders')),
     fastaFormatPresetsPath: config.get('fastaFormatPresetsPath') || ''
   };
   // console.log("Application Options: ", req.applicationOptions);
