@@ -1054,7 +1054,7 @@ define([
           innerHTML: '<a class="navigationLink" href="/workspace' + userRootPath + '#sharedWithMe">Shared Workspaces</a>'
         }, workspacesMenuNode);
         domConstruct.create('div', {
-          innerHTML: '<a class="navigationLink" href="/workspace/public">Public Workspaces</a>'
+          innerHTML: '<a class="navigationLink" href="/workspace/public">All Public Workspaces</a>'
         }, workspacesMenuNode);
         // The featured public folders (config featuredPublicFolders), which
         // used to be a hard-coded BV-BRC Workshop link here.
