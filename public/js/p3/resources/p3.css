@@ -1793,6 +1793,18 @@ body footer.main-footer ul.left {
     .PerspectiveHeader .PerspectiveType {
         display: none;
     }
+    /* The path (a feature sits under 6-8 taxa) is one scrollable line, not four. */
+    .PerspectiveHeader {
+        white-space: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        font-size: 13px;
+        line-height: 18px;
+        scrollbar-width: none;
+    }
+    .PerspectiveHeader::-webkit-scrollbar {
+        display: none;
+    }
     /* One-line column headers. */
     .dgrid-header th.dgrid-cell {
         white-space: nowrap;

@@ -134,6 +134,8 @@ describe('p3.css phone block', () => {
     const landscape = /@media screen and \(max-height: 500px\) and \(orientation: landscape\) \{([\s\S]*?)\n\}/.exec(block)[1];
     expect(landscape).toMatch(/\.dgrid-header th\.dgrid-cell \{[^}]*white-space: nowrap/);
     expect(landscape).toMatch(/\.ActionButtonText,[\s\S]*display: none/);
+    // the path (6-8 taxa on a feature page) is one scrollable line, not four
+    expect(landscape).toMatch(/\.PerspectiveHeader \{\s*white-space: nowrap;\s*overflow-x: auto;/);
     // the tab strip is shared by both, so it sits in the combined query
     expect(block).toMatch(/@media screen and \(max-width: 768px\), screen and \(max-height: 500px\) and \(orientation: landscape\) \{[\s\S]*\.dijitTabContainerTop-tabs\.dijitTabController \{[^}]*white-space: nowrap/);
   });
@@ -150,6 +152,10 @@ describe('wiring that the CSS and the phone layout depend on', () => {
     expect(read('GridContainer.js')).not.toMatch(/hideBtn\.click\(\)/);
     expect(read('WorkspaceBrowser.js')).not.toMatch(/hideBtn\.click\(\)/);
     expect(read('ActionBar.js')).toMatch(/container\.removeChild\(panel\)/);
+  });
+
+  test('the one-line path is scrolled to its end, where the current item is', () => {
+    expect(read('viewer/TabViewerBase.js')).toMatch(/new MutationObserver\(function \(\) \{\s*headerContent\.scrollLeft = headerContent\.scrollWidth;/);
   });
 
   test('the tab strip scrolls: overflow must beat the tab controller rule', () => {
