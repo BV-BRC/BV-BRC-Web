@@ -1025,6 +1025,25 @@
 	<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 	<link rel="apple-touch-icon" href="/public/patric/images/app-icons/icon-180.png"/>
 	<link rel="manifest" href="/manifest.webmanifest"/>
+	<script>
+		// Launched from the Home Screen there is no browser chrome: mark the page so the
+		// CSS can pad for the notch and home bar, and so the header can show its own
+		// Back button (only when there is somewhere to go back to).
+		(function () {
+			var de = document.documentElement;
+			var standalone = window.navigator.standalone === true ||
+				(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+			if (!standalone) { return; }
+			de.classList.add('p3-standalone');
+			function update() { de.classList.toggle('p3-can-go-back', window.history.length > 1); }
+			update();
+			window.addEventListener('popstate', update);
+			window.addEventListener('hashchange', update);
+			window.addEventListener('pageshow', update);
+			var push = window.history.pushState;
+			window.history.pushState = function () { var r = push.apply(this, arguments); update(); return r; };
+		}());
+	</script>
 	<% } else { %>
 	<meta name="viewport" content="width=device-width, initial-scale=1"/>
 	<link rel="manifest" href="/public/manifest.json"/>

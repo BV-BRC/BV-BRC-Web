@@ -77,6 +77,12 @@
 
         <div id="bv-brc-header-container">
             <div class="nav-logo">
+                <% if (request.standaloneApp) { %>
+                <%# Home Screen app: no browser Back button, so the header has its own (shown by bv-brc.css). %>
+                <button id="standalone-back" class="standaloneBack" type="button" aria-label="Back" title="Back" onclick="window.history.back()">
+                    <span class="icon-chevron-left fa-lg"></span>
+                </button>
+                <% } %>
                 <a class="nav-logo-link" href="/">
                     <img class="bv-brc-logo" src="/patric/images/bv-brc/bv-brc-header-logo.png" alt="BV-BRC Logo" style="height: 28px;"/>
                     <span><i style="color: #ffffff; font-size: 12px; padding-left: 2px;"><%- request.package.version %><%- request.applicationOptions.appLabel || " " %></i></span>
@@ -424,6 +430,11 @@
 
         <nav id="mobile-navbar" class="hidden">
             <div id="mobile-menu" class="mobile-menu">
+                <% if (request.standaloneApp) { %>
+                <div class="menu-section standaloneOnly">
+                    <div class="menu-header" onclick="window.location.reload()">REFRESH PAGE <span class="icon-refresh"></span></div>
+                </div>
+                <% } %>
                 <div class="menu-section">
                     <div class="menu-header" onclick="toggleSubMenu(this)">ORGANISMS <span
                                 class="icon-chevron-down"></span></div>
