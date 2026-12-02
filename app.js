@@ -41,6 +41,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { sanitizeUrlPath } = require('./lib/securityUtils');
 const siteBanner = require('./lib/siteBanner');
+const standaloneApp = require('./lib/standaloneApp');
 const featuredFolders = require('./lib/featuredFolders');
 
 // Rate limiters for different route types
@@ -133,6 +134,7 @@ app.use(function (req, res, next) {
   // Banners under the top navigation, from config (lib/siteBanner.js), filtered
   // to those whose start/end window includes now.
   req.siteBanners = siteBanner.active(config.get('siteBanner'));
+  req.standaloneApp = standaloneApp.enabled(config.get('enableStandaloneApp'));
 
   // var authToken = "";
   // var userProf = "";
@@ -263,6 +265,13 @@ app.use('/patric/', express.static(path.join(__dirname, 'public/patric/'), {
     res.setHeader('Expires', d.toGMTString());
   }
 }));
+// The manifest depends on enableStandaloneApp, so it is generated rather than
+// served from public/. Short cache: the flag can change on restart.
+app.get('/manifest.webmanifest', function (req, res) {
+  res.type('application/manifest+json');
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.send(JSON.stringify(standaloneApp.manifest(standaloneApp.enabled(config.get('enableStandaloneApp')))));
+});
 app.use('/public/', express.static(path.join(__dirname, 'public/'), {
   maxage: '365d',
   setHeaders: function (res, path) {
