@@ -135,6 +135,7 @@ app.use(function (req, res, next) {
   // to those whose start/end window includes now.
   req.siteBanners = siteBanner.active(config.get('siteBanner'));
   req.standaloneApp = standaloneApp.enabled(config.get('enableStandaloneApp'));
+  req.standaloneAppName = standaloneApp.appName(config.get('standaloneAppName'));
 
   // var authToken = "";
   // var userProf = "";
@@ -270,7 +271,7 @@ app.use('/patric/', express.static(path.join(__dirname, 'public/patric/'), {
 app.get('/manifest.webmanifest', function (req, res) {
   res.type('application/manifest+json');
   res.set('Cache-Control', 'public, max-age=3600');
-  res.send(JSON.stringify(standaloneApp.manifest(standaloneApp.enabled(config.get('enableStandaloneApp')))));
+  res.send(JSON.stringify(standaloneApp.manifest(standaloneApp.enabled(config.get('enableStandaloneApp')), config.get('standaloneAppName'))));
 });
 app.use('/public/', express.static(path.join(__dirname, 'public/'), {
   maxage: '365d',

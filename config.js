@@ -69,6 +69,9 @@ const defaults = {
   // browser's address and tab bars (a manifest with display: standalone plus the
   // iOS meta tags). Off by default. See lib/standaloneApp.js.
   enableStandaloneApp: false,
+  // The name shown under the Home Screen icon, e.g. "BV-BRC alpha" on alpha so it
+  // can sit next to production's. Default "BV-BRC". Needs enableStandaloneApp.
+  standaloneAppName: null,
   // Public workspace folders offered to everyone, including signed-out visitors:
   // the Workspaces menu links to them, and they are what a signed-out visitor
   // sees on the Public Workspaces page (the Workspace service will not list
