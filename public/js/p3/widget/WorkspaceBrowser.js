@@ -2264,12 +2264,6 @@ define([
 
 
 
-      // Hide the panel on a small screen
-      if (window.innerWidth <= 768 && this.actionPanel) {
-        const hideBtn = query('[rel="ToggleItemDetail"]', this.actionPanel.domNode)[0];
-        hideBtn.click();
-      }
-
       // Force resize after startup to ensure proper layout calculation
       // This handles cases where header content affects layout
       var _self = this;
