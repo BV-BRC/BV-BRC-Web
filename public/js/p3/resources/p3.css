@@ -1675,10 +1675,11 @@ body footer.main-footer ul.left {
 
 /* Portrait or landscape: the tab strip is one swipeable row, not four or five. */
 @media screen and (max-width: 768px), screen and (max-height: 500px) and (orientation: landscape) {
-    .dijitTabContainerTop-tabs {
+    .dijitTabContainerTop-tabs,
+    .dijitTabContainerTop-tabs.dijitTabController {
         white-space: nowrap;
-        overflow-x: auto;
-        overflow-y: hidden;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
         scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
     }

@@ -135,7 +135,7 @@ describe('p3.css phone block', () => {
     expect(landscape).toMatch(/\.dgrid-header th\.dgrid-cell \{[^}]*white-space: nowrap/);
     expect(landscape).toMatch(/\.ActionButtonText,[\s\S]*display: none/);
     // the tab strip is shared by both, so it sits in the combined query
-    expect(block).toMatch(/@media screen and \(max-width: 768px\), screen and \(max-height: 500px\) and \(orientation: landscape\) \{[\s\S]*\.dijitTabContainerTop-tabs \{[^}]*white-space: nowrap/);
+    expect(block).toMatch(/@media screen and \(max-width: 768px\), screen and \(max-height: 500px\) and \(orientation: landscape\) \{[\s\S]*\.dijitTabContainerTop-tabs\.dijitTabController \{[^}]*white-space: nowrap/);
   });
 
   test('the toolbar override beats the inline height, which is why it uses !important', () => {
@@ -144,8 +144,16 @@ describe('p3.css phone block', () => {
 });
 
 describe('wiring that the CSS and the phone layout depend on', () => {
-  test('the detail panel starts hidden on a short screen as well as a narrow one', () => {
-    expect(read('GridContainer.js')).toMatch(/window\.innerWidth <= 768 \|\| window\.innerHeight <= 500\) && this\.selectionActionBar/);
+  test('THE POINT: the detail panel is dropped by collapseOnPhone, not by clicking its toggle', () => {
+    // the click was a toggle that ran only if first view happened at phone size,
+    // and it left the green arrow as the only (non-working) hide control
+    expect(read('GridContainer.js')).not.toMatch(/hideBtn\.click\(\)/);
+    expect(read('WorkspaceBrowser.js')).not.toMatch(/hideBtn\.click\(\)/);
+    expect(read('ActionBar.js')).toMatch(/container\.removeChild\(panel\)/);
+  });
+
+  test('the tab strip scrolls: overflow must beat the tab controller rule', () => {
+    expect(read('../resources/p3.css')).toMatch(/\.dijitTabContainerTop-tabs\.dijitTabController \{[^}]*overflow-x: auto !important/);
   });
 
   test('the keyword box and its label carry the classes the CSS targets', () => {

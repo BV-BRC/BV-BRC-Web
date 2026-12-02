@@ -197,6 +197,14 @@ define([
         return;
       }
       var bar = this;
+      // The detail panel needs room a phone does not have (portrait: the width;
+      // landscape: the height). Drop it here, with the bar, rather than by clicking
+      // its toggle later: that click is a toggle, and runs only if first view
+      // happens at phone size.
+      var panel = container && container.itemDetailPanel;
+      if (panel && container.getIndexOfChild && container.getIndexOfChild(panel) >= 0) {
+        container.removeChild(panel);
+      }
       var handle = this._phoneHandle = domConstruct.create('div', {
         'class': 'ActionBarHandle', role: 'button', tabindex: 0
       }, this.domNode, 'first');
