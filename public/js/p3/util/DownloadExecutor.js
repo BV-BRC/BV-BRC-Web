@@ -423,6 +423,14 @@ define([
     actionUrl += '?http_download=true';
     actionUrl += '&http_accept=' + acceptType;
 
+    // The name the file is saved under. The data API names a download itself
+    // (BVBRC_<collection>.<ext>) unless it is told otherwise; an API that
+    // predates http_filename ignores the parameter, so the browser then saves
+    // the file under the API's own name.
+    if (spec.filename) {
+      actionUrl += '&http_filename=' + encodeURIComponent(spec.filename);
+    }
+
     // GenBank merged mode
     if (spec.genbankMerged) {
       actionUrl += '&http_genbank_merged=true';

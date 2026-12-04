@@ -648,6 +648,65 @@ define([], function () {
     },
 
     /**
+     * The collection a download is read from: the format's own endpoint, a
+     * data-type override (cross-collection sequence downloads), or the
+     * data type itself. UnifiedDownloadWizard._buildDownloadSpec resolves
+     * the same three in the same order; this is for callers that need the
+     * answer before a spec exists (the default file name).
+     */
+    getTargetCollection: function (dataType, formatId) {
+      var format = formats[formatId];
+      if (format && format.field && format.dataEndpoint) {
+        return format.dataEndpoint;
+      }
+      var override = this.getFormatOverride(dataType, formatId);
+      if (override && override.dataEndpoint) {
+        return override.dataEndpoint;
+      }
+      return dataType;
+    },
+
+    /**
+     * Default file name for a download, without the extension:
+     * BVBRC_<collection>, the same base the data API has always used.
+     */
+    getDefaultBaseName: function (dataType, formatId) {
+      return 'BVBRC_' + this.getTargetCollection(dataType, formatId);
+    },
+
+    /**
+     * Make a user-typed name safe as the base of a file name: no path
+     * separators or characters that Windows, macOS or a header value cannot
+     * carry, no control characters, no leading dots, at most 100 characters.
+     * The extension is not part of this: it comes from the format and is
+     * never user-editable.
+     * @returns {string} the cleaned name ('' when nothing usable is left)
+     */
+    sanitizeBaseName: function (name) {
+      return String(name === undefined || name === null ? '' : name)
+        .replace(/[\u0000-\u001f\u007f\\/:*?"<>|%&=;,]/g, '_')
+        .replace(/\s+/g, ' ')
+        .replace(/^[\s.]+|[\s.]+$/g, '')
+        .slice(0, 100)
+        .replace(/[\s.]+$/, '');
+    },
+
+    /**
+     * Drop `ext` (with its dot, e.g. '.tsv') from the end of a typed name,
+     * ignoring case, so that "flu.tsv" typed for a TSV download is "flu" and
+     * the saved name is flu.tsv rather than flu.tsv.tsv. Only the format's
+     * own extension is removed, and never the whole name.
+     */
+    stripExtension: function (name, ext) {
+      name = String(name === undefined || name === null ? '' : name);
+      if (!ext || name.length <= ext.length) { return name; }
+      if (name.slice(-ext.length).toLowerCase() === ext.toLowerCase()) {
+        return name.slice(0, -ext.length);
+      }
+      return name;
+    },
+
+    /**
      * Get file extension for a format
      * @param {string} formatId - Format ID
      * @returns {string} File extension including dot
