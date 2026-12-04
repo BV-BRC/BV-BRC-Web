@@ -9,7 +9,8 @@ define([
   'dojo/promise/all', '../util/encodePath', 'dojo/when', 'dojo/request', './TsvCsvFeatures', './RerunUtility', './viewer/JobResult',
   'dojo/NodeList-traverse', './app/Homology', './app/GenomeAlignment', './app/PhylogeneticTree',
   'dijit/registry', 'dojo/keys', 'dojo/dom-style', 'dojo/Stateful',  'dojo/hash', 'dojo/io-query',
-  '../util/FavoriteFolders', '../util/RecentFolders', '../auth/authHeaders', 'dijit/layout/ContentPane'
+  '../util/FavoriteFolders', '../util/RecentFolders', '../auth/authHeaders', 'dijit/layout/ContentPane',
+  '../util/groupDownload', './download/UnifiedDownloadWizard'
 ], function (
   declare, BorderContainer, on, query,
   domClass, domConstruct, domAttr,
@@ -22,7 +23,8 @@ define([
   NodeList_traverse, Homology, GenomeAlignment, PhylogeneticTree,
   registry, keys, domStyle, Stateful, hash, ioQuery,
   FavoriteFolders, RecentFolders,
-  authHeader, ContentPane) {
+  authHeader, ContentPane,
+  groupDownload, UnifiedDownloadWizard) {
 
   var mmc = '<div class="wsActionTooltip" rel="dna">Nucleotide</div><div class="wsActionTooltip" rel="protein">Amino Acid</div>';
   var viewMSATT = new TooltipDialog({
@@ -628,48 +630,23 @@ define([
         });
       }, false);
 
-      var downloadTTSelect = new TooltipDialog({
-        content: dfc,
-        onMouseLeave: function () {
-          popup.close(downloadTTSelect);
-        }
-      });
-
-      on(downloadTTSelect.domNode, 'div:click', function (evt) {
-        if (!('rel' in evt.target.attributes)) return;
-
-        var rel = evt.target.attributes.rel.value;
-
-        var selection = self.actionPanel.get('selection');
-        var type = selection[0].type;
-        var dataType = type === 'genome_group' ? 'genome' : 'genome_feature';
-        var currentQuery = self.getQuery(selection[0]);
-
-        var urlStr = window.App.dataServiceURL + '/' + dataType + '/' + currentQuery + '&http_authorization=' +
-          encodeURIComponent(window.App.authorizationToken) + '&http_accept=' + rel + '&limit(25000)&http_download=true';
-
-        // cursorMark requires a sort on an unique key
-        urlStr += type === 'genome_group' ? '&sort(+genome_id)' : '&sort(+feature_id)';
-
-        window.open(urlStr);
-        popup.close(downloadTT);
-      });
-
+      // Selected genome or feature group(s): the download wizard, scoped to every
+      // member of every selected group (see util/groupDownload). This replaced a
+      // small Text/CSV/Excel menu that sent one group's query straight to the API
+      // with a 25,000-row cap, and could not take more than one group.
       this.actionPanel.addAction('SelectDownloadTable', 'fa icon-download fa-2x', {
         label: 'DWNLD',
-        multiple: false,
+        multiple: true,
         validTypes: ['genome_group', 'feature_group'],
-        tooltip: 'Download Selection',
-        tooltipDialog: downloadTTSelect
+        tooltip: 'Download the members of the selected group(s)'
       }, function (selection) {
-        if (selection.length == 1) {
-          popup.open({
-            popup: this._actions.SelectDownloadTable.options.tooltipDialog,
-            around: this._actions.SelectDownloadTable.button,
-            orient: ['below']
-          });
+        var descriptor = groupDownload.descriptorFor(selection);
+        if (!descriptor) return;
+        try {
+          UnifiedDownloadWizard.show({ queryDescriptor: descriptor });
+        } catch (e) {
+          console.error('Download wizard error:', e);
         }
-
       }, false);
 
       var dtsfc = '<div>Download Job Results:</div>' +
