@@ -264,6 +264,9 @@ define([], function () {
         field: 'genome_quality', type: 'str', facet: true, facet_hidden: false, search: true
       },
       {
+        field: 'annotation_method', type: 'str', facet: true, facet_hidden: false, search: true
+      },
+      {
         field: 'nearest_genomes', type: 'str', facet: false, facet_hidden: true, search: true
       },
       {
