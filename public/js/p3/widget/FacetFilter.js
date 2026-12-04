@@ -268,7 +268,20 @@ define([
         return;
       }
 
+      // A numeric facet (collection year) has two ways to filter: click values in
+      // its list, or type a min/max. APPLY used to run this for every numeric
+      // facet regardless, and with nothing typed that rebuilt the list and
+      // emitted an EMPTY filter for the category, which wiped the values the user
+      // had just clicked: Apply then did nothing. Only act when there is a typed
+      // range to commit, or a range committed earlier that has since been cleared.
+      const hasTypedRange = !isNaN(parseInt(this.facetRangeMin.get('value'))) ||
+        !isNaN(parseInt(this.facetRangeMax.get('value')));
+      if (!hasTypedRange && !this._rangeApplied) {
+        return;
+      }
+
       this.filterByRange()
+      this._rangeApplied = !!this.filter;
 
       domClass.toggle(this.categoryNode, 'selected', !!this.filter);
 
