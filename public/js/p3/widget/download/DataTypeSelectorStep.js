@@ -55,7 +55,7 @@ define([
       // What is shown is what is sent: tidy the text when the user leaves it.
       this.own(on(this.fileNameNode, 'blur', function () {
         if (!self._userNamed) { self._applyDefaultName(); return; }
-        var clean = DownloadFormats.sanitizeBaseName(self.fileNameNode.value);
+        var clean = self._cleanTyped(self.fileNameNode.value);
         if (clean) {
           self.fileNameNode.value = clean;
         } else {
@@ -72,6 +72,17 @@ define([
       this.own(on(this.fileNameResetNode, 'keydown', function (evt) {
         if (evt.key === 'Enter' || evt.key === ' ') { evt.preventDefault(); reset(); }
       }));
+    },
+
+    /**
+     * A typed name as it will be saved: without the format's own extension (the
+     * extension is added once, from the format) and safe as a file name.
+     */
+    _cleanTyped: function (value, ext) {
+      if (ext === undefined) {
+        ext = this.selectedFormat ? DownloadFormats.getExtension(this.selectedFormat) : '';
+      }
+      return DownloadFormats.sanitizeBaseName(DownloadFormats.stripExtension(String(value).trim(), ext));
     },
 
     /** The default base name for the chosen format and data type. */
@@ -231,6 +242,13 @@ define([
     _selectFormat: function (formatId, categoryId) {
       var self = this;
 
+      // A name typed with the previous format's extension ("flu.tsv", then CSV is
+      // chosen) must not become flu.tsv.csv: take that extension off first.
+      if (this._userNamed && this.selectedFormat && this.selectedFormat !== formatId) {
+        var typed = this._cleanTyped(this.fileNameNode.value, DownloadFormats.getExtension(this.selectedFormat));
+        if (typed) { this.fileNameNode.value = typed; }
+      }
+
       // Update selection state
       this.selectedFormat = formatId;
       this.selectedCategory = categoryId || this._getCategoryForFormat(formatId);
@@ -298,7 +316,7 @@ define([
     getData: function () {
       var formatInfo = DownloadFormats.getFormat(this.selectedFormat);
       var extension = DownloadFormats.getExtension(this.selectedFormat);
-      var baseName = this._userNamed ? DownloadFormats.sanitizeBaseName(this.fileNameNode.value) : '';
+      var baseName = this._userNamed ? this._cleanTyped(this.fileNameNode.value) : '';
       if (!baseName) { baseName = this._defaultBaseName(); }
       return {
         // the file the download is saved as, extension included

@@ -692,6 +692,21 @@ define([], function () {
     },
 
     /**
+     * Drop `ext` (with its dot, e.g. '.tsv') from the end of a typed name,
+     * ignoring case, so that "flu.tsv" typed for a TSV download is "flu" and
+     * the saved name is flu.tsv rather than flu.tsv.tsv. Only the format's
+     * own extension is removed, and never the whole name.
+     */
+    stripExtension: function (name, ext) {
+      name = String(name === undefined || name === null ? '' : name);
+      if (!ext || name.length <= ext.length) { return name; }
+      if (name.slice(-ext.length).toLowerCase() === ext.toLowerCase()) {
+        return name.slice(0, -ext.length);
+      }
+      return name;
+    },
+
+    /**
      * Get file extension for a format
      * @param {string} formatId - Format ID
      * @returns {string} File extension including dot

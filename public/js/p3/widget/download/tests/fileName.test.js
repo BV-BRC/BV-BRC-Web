@@ -87,12 +87,21 @@ describe('DownloadFormats file name helpers', () => {
     expect(s('...')).toBe('');
   });
 
-  test('the extension is never part of what the user can change', () => {
-    expect(DownloadFormats.sanitizeBaseName('report.exe')).toBe('report.exe'); // a dot is allowed inside a name...
-    // ...but the saved name always ends with the format's own extension
+  test('the saved name always ends with the format\'s own extension', () => {
     const { step, choose } = makeStep('genome');
     choose('tsv'); step._userNamed = true; step.fileNameNode.value = 'report.exe';
     expect(step.getData().filename).toBe('report.exe.tsv');
+  });
+
+  test('stripExtension drops only a matching trailing extension, ignoring case, never the whole name', () => {
+    const x = DownloadFormats.stripExtension;
+    expect(x('flu.tsv', '.tsv')).toBe('flu');
+    expect(x('flu.TSV', '.tsv')).toBe('flu');
+    expect(x('flu.csv', '.tsv')).toBe('flu.csv');
+    expect(x('flu.tsv.txt', '.tsv')).toBe('flu.tsv.txt');
+    expect(x('.tsv', '.tsv')).toBe('.tsv');
+    expect(x('tsv', '.tsv')).toBe('tsv');
+    expect(x('flu', '')).toBe('flu');
   });
 });
 
@@ -155,6 +164,32 @@ describe('the step\'s file name field', () => {
     t.choose('tsv');
     t.type('...');
     expect(t.step.getData().filename).toBe('BVBRC_genome.tsv');
+  });
+
+  test('THE POINT: typing the extension does not double it (flu.tsv saves as flu.tsv, not flu.tsv.tsv)', () => {
+    const t = makeStep('genome');
+    t.choose('tsv');
+    t.type('flu.tsv');
+    expect(t.step.getData().filename).toBe('flu.tsv');   // before the field is left
+    t.leave();
+    expect(t.step.fileNameNode.value).toBe('flu');        // and what is shown matches
+    expect(t.step.getData().filename).toBe('flu.tsv');
+  });
+
+  test('a name typed with the old extension is not doubled when the format changes', () => {
+    const t = makeStep('genome');
+    t.choose('tsv');
+    t.type('flu.tsv');                // not left yet
+    t.choose('csv');
+    expect(t.step.fileNameNode.value).toBe('flu');
+    expect(t.step.getData().filename).toBe('flu.csv');
+  });
+
+  test('a name that is only the extension is kept as a name, not emptied', () => {
+    const t = makeStep('genome');
+    t.choose('tsv');
+    t.type('tsv');
+    expect(t.step.getData().filename).toBe('tsv.tsv');
   });
 
   test('reset() clears the typed name', () => {
