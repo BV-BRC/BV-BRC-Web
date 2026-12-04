@@ -51,7 +51,7 @@ function makeStep(dataType) {
     _formatHandlers: []
   });
   props.postCreate.call(step);
-  const fire = (node, evt) => handlers.filter((h) => h.node === node && h.evt === evt).forEach((h) => h.fn({}));
+  const fire = (node, evt, payload) => handlers.filter((h) => h.node === node && h.evt === evt).forEach((h) => h.fn(payload || {}));
   return {
     step, fire, hidden,
     choose: (id) => step._selectFormat(id, 'x'),
@@ -153,7 +153,7 @@ describe('the step\'s file name field', () => {
   test('leaving the field tidies what is shown, so what you see is what is sent', () => {
     const t = makeStep('genome');
     t.choose('tsv');
-    t.type('my/genomes: v2');
+    t.type('my*genomes: v2');
     t.leave();
     expect(t.step.fileNameNode.value).toBe('my_genomes_ v2');
     expect(t.step.getData().filename).toBe('my_genomes_ v2.tsv');
@@ -190,6 +190,39 @@ describe('the step\'s file name field', () => {
     t.choose('tsv');
     t.type('tsv');
     expect(t.step.getData().filename).toBe('tsv.tsv');
+  });
+
+  test('THE POINT: / and \\ cannot be typed into the field', () => {
+    const t = makeStep('genome');
+    t.choose('tsv');
+    for (const ch of ['/', '\\', 'a/b']) {
+      let prevented = false;
+      t.fire(t.step.fileNameNode, 'beforeinput', { data: ch, preventDefault() { prevented = true; } });
+      expect(prevented).toBe(true);
+    }
+    let prevented = false;
+    t.fire(t.step.fileNameNode, 'beforeinput', { data: 'a', preventDefault() { prevented = true; } });
+    expect(prevented).toBe(false);
+  });
+
+  test('/ and \\ that get in anyway (a paste) are removed at once, and the caret stays put', () => {
+    const t = makeStep('genome');
+    t.choose('tsv');
+    const node = t.step.fileNameNode;
+    node.selectionStart = 6;               // caret at the end of the six typed characters
+    node.setSelectionRange = (a, b) => { node.caret = [a, b]; };
+    t.type('a/b\\cd');
+    expect(node.value).toBe('abcd');
+    expect(node.caret).toEqual([4, 4]);    // two of the six characters before the caret were separators
+    expect(t.step.getData().filename).toBe('abcd.tsv');
+  });
+
+  test('a name that is only separators is not a typed name', () => {
+    const t = makeStep('genome');
+    t.choose('tsv');
+    t.type('/\\//');
+    expect(t.step._userNamed).toBe(false);
+    expect(t.step.getData().filename).toBe('BVBRC_genome.tsv');
   });
 
   test('reset() clears the typed name', () => {

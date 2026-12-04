@@ -48,8 +48,25 @@ define([
       this._formatHandlers = [];
 
       var self = this;
+      // A name cannot contain / or \ (they would make it a path), so they are
+      // not accepted at all rather than rewritten later. beforeinput stops them
+      // being typed; the input handler removes them from anything that still
+      // gets in (a paste, drag-and-drop, an older browser), keeping the caret.
+      this.own(on(this.fileNameNode, 'beforeinput', function (evt) {
+        if (evt && typeof evt.data === 'string' && /[\\/]/.test(evt.data)) { evt.preventDefault(); }
+      }));
       this.own(on(this.fileNameNode, 'input', function () {
-        self._userNamed = self.fileNameNode.value.trim() !== '';
+        var node = self.fileNameNode;
+        var value = node.value;
+        if (/[\\/]/.test(value)) {
+          var caret = node.selectionStart;
+          node.value = value.replace(/[\\/]/g, '');
+          if (typeof caret === 'number' && node.setSelectionRange) {
+            var before = (value.slice(0, caret).match(/[\\/]/g) || []).length;
+            node.setSelectionRange(caret - before, caret - before);
+          }
+        }
+        self._userNamed = node.value.trim() !== '';
         self._syncNameControls();
       }));
       // What is shown is what is sent: tidy the text when the user leaves it.
