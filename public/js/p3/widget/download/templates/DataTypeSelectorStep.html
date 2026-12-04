@@ -12,4 +12,12 @@
   <div class="formatCategories" data-dojo-attach-point="categoriesNode">
     <!-- Categories will be rendered here dynamically -->
   </div>
+
+  <div class="fileNameRow">
+    <span class="fileNameLabel">File name</span>
+    <input type="text" class="fileNameInput" data-dojo-attach-point="fileNameNode"
+           maxlength="100" autocomplete="off" spellcheck="false" aria-label="File name for the download"/>
+    <span class="fileNameExt" data-dojo-attach-point="fileExtNode"></span>
+    <a class="fileNameReset dijitHidden" data-dojo-attach-point="fileNameResetNode" role="button" tabindex="0">use default</a>
+  </div>
 </div>

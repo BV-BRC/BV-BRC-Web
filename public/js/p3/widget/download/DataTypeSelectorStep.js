@@ -39,9 +39,58 @@ define([
     // Event handlers
     _formatHandlers: null,
 
+    // File name: the field follows the default for the chosen format until the
+    // user types in it, then stays theirs. Clearing it hands it back.
+    _userNamed: false,
+
     postCreate: function () {
       this.inherited(arguments);
       this._formatHandlers = [];
+
+      var self = this;
+      this.own(on(this.fileNameNode, 'input', function () {
+        self._userNamed = self.fileNameNode.value.trim() !== '';
+        self._syncNameControls();
+      }));
+      // What is shown is what is sent: tidy the text when the user leaves it.
+      this.own(on(this.fileNameNode, 'blur', function () {
+        if (!self._userNamed) { self._applyDefaultName(); return; }
+        var clean = DownloadFormats.sanitizeBaseName(self.fileNameNode.value);
+        if (clean) {
+          self.fileNameNode.value = clean;
+        } else {
+          self._userNamed = false;
+          self._applyDefaultName();
+        }
+        self._syncNameControls();
+      }));
+      var reset = function () {
+        self._userNamed = false;
+        self._applyDefaultName();
+      };
+      this.own(on(this.fileNameResetNode, 'click', reset));
+      this.own(on(this.fileNameResetNode, 'keydown', function (evt) {
+        if (evt.key === 'Enter' || evt.key === ' ') { evt.preventDefault(); reset(); }
+      }));
+    },
+
+    /** The default base name for the chosen format and data type. */
+    _defaultBaseName: function () {
+      var dataType = this.context ? this.context.dataType : null;
+      if (!dataType || !this.selectedFormat) { return 'BVBRC_data'; }
+      return DownloadFormats.getDefaultBaseName(dataType, this.selectedFormat);
+    },
+
+    _applyDefaultName: function () {
+      this.fileNameNode.value = this._defaultBaseName();
+      this._syncNameControls();
+    },
+
+    /** Extension shown after the field, and the "use default" link. */
+    _syncNameControls: function () {
+      this.fileExtNode.textContent = this.selectedFormat ? DownloadFormats.getExtension(this.selectedFormat) : '';
+      domClass.toggle(this.fileNameResetNode, 'dijitHidden',
+        !this._userNamed || this.fileNameNode.value === this._defaultBaseName());
     },
 
     /**
@@ -201,6 +250,10 @@ define([
         if (radio) radio.checked = true;
       }
 
+      // The default name follows the format (a different format can mean a
+      // different collection and always a different extension)
+      if (this._userNamed) { this._syncNameControls(); } else { this._applyDefaultName(); }
+
       // Clear any error
       this.clearError();
 
@@ -244,7 +297,12 @@ define([
      */
     getData: function () {
       var formatInfo = DownloadFormats.getFormat(this.selectedFormat);
+      var extension = DownloadFormats.getExtension(this.selectedFormat);
+      var baseName = this._userNamed ? DownloadFormats.sanitizeBaseName(this.fileNameNode.value) : '';
+      if (!baseName) { baseName = this._defaultBaseName(); }
       return {
+        // the file the download is saved as, extension included
+        filename: baseName + extension,
         format: this.selectedFormat,
         category: this.selectedCategory,
         formatInfo: formatInfo,
@@ -262,6 +320,10 @@ define([
       this.inherited(arguments);
       this.selectedFormat = null;
       this.selectedCategory = null;
+      this._userNamed = false;
+      this.fileNameNode.value = '';
+      this.fileExtNode.textContent = '';
+      domClass.add(this.fileNameResetNode, 'dijitHidden');
 
       // Clear selection UI
       query('.formatOption', this.categoriesNode).forEach(function (node) {

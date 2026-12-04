@@ -714,6 +714,9 @@ define([
       }
 
       return {
+        // The file name chosen on the first step (extension included)
+        filename: dataTypeData.filename || null,
+
         // Format info
         format: formatId,
         category: dataTypeData.category || 'table',
