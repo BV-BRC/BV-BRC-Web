@@ -383,6 +383,11 @@ define([
       const columnsGrid = this.getSelectColumnsGrid();
       if (columnsGrid && typeof columnsGrid.toggleColumnHiddenState === 'function') {
         domClass.add(columnsGrid.domNode, 'hasSelectColumnsAction');
+        this.own(on(columnsGrid.domNode, 'select-columns-options-change', () => {
+          if (this.SelectColumnsDialog.open && this.getSelectColumnsGrid() === columnsGrid) {
+            this.refreshSelectColumnsDialog();
+          }
+        }));
         this.own({
           remove: function () {
             domClass.remove(columnsGrid.domNode, 'hasSelectColumnsAction');
@@ -871,11 +876,12 @@ define([
         return;
       }
       const subRow = grid.subRows[0];
+      const exclusions = grid.selectColumnsExclusions;
       // Group by col.group (default 'common')
       const groups = {};
       const groupOrder = [];
       subRow.forEach(function (col) {
-        if (col.unhidable) return;
+        if (col.unhidable || (exclusions && exclusions.has(col.id))) return;
         const g = col.group || 'common';
         if (!groups[g]) {
           groups[g] = [];
