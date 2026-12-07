@@ -98,10 +98,20 @@ if (queryLogDir) {
   var queryLogRoutes = require('./routes/queryLog');
   queryLogger.sessionManager.init(queryLogDir);
   app.use('/_querylog', queryLogRoutes(queryLogger.sessionManager));
-  app.use(config.get('dataServiceURL'),
-    express.raw({ type: '*/*', limit: '10mb' }),
-    queryLogger.middleware()
-  );
+  // A mount path must be a path. alpha/beta/production set dataServiceURL to an absolute URL
+  // ("https://alpha.bv-brc.org/api"); Express 4 accepted that and the middleware simply never matched,
+  // Express 5 throws at startup ("Missing parameter name"). Keep the old behaviour (no mount) for an absolute URL
+  // rather than silently start buffering API bodies, and say so.
+  var dataServiceMount = config.get('dataServiceURL');
+  if (typeof dataServiceMount === 'string' && dataServiceMount.charAt(0) === '/') {
+    app.use(dataServiceMount,
+      express.raw({ type: '*/*', limit: '10mb' }),
+      queryLogger.middleware()
+    );
+  } else {
+    console.warn('queryLogDir is set but dataServiceURL (' + dataServiceMount + ') is not a local path; ' +
+      'API requests are not query-logged by this process');
+  }
 }
 
 const proxyConfig = config.get('proxyConfig');
