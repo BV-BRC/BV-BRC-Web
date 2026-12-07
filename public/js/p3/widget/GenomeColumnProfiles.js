@@ -1,18 +1,13 @@
 'use strict';
 
-define(['rql/parser', 'dojo/request', 'dojo/promise/all', '../util/PathJoin', 'dojo/on'],
-  function (RQLParser, request, all, PathJoin, on) {
+define(['rql/parser', 'dojo/request', 'dojo/promise/all', '../util/PathJoin', 'dojo/on', './GridColumnPreferences'],
+  function (RQLParser, request, all, PathJoin, on, GridColumnPreferences) {
     // Family ancestry covers all Orthomyxoviridae descendants without a species list. Lineage remains an independent influenza B default.
     var profiles = [
       {
         name: 'orthomyxoviridae',
         taxonIds: ['11308'],
         visibility: { segment: true, cds: false }
-      },
-      {
-        name: 'influenza-b',
-        taxonIds: ['11520', '2955465'],
-        visibility: { lineage: true }
       },
       {
         name: 'influenza',
@@ -24,6 +19,11 @@ define(['rql/parser', 'dojo/request', 'dojo/promise/all', '../util/PathJoin', 'd
             'trna', 'rrna', 'mat_peptide'
           ]
         }
+      },
+      {
+        name: 'influenza-b',
+        taxonIds: ['11520', '2955465'],
+        visibility: { lineage: true }
       }
     ];
 
@@ -70,48 +70,17 @@ define(['rql/parser', 'dojo/request', 'dojo/promise/all', '../util/PathJoin', 'd
     }
 
     function applyVisibility(state) {
-      var matchedProfiles = columnProfiles.resolve(state, this.apiServer);
-      var excluded = new Set();
-      matchedProfiles.forEach(function (profile) {
-        var exclusions = profile.selectColumnsExclusions && profile.selectColumnsExclusions[this.grid.dataModel];
-        if (exclusions) exclusions.forEach(function (id) {
-          excluded.add(id);
+      var defaults = Object.create(null);
+      var exclusions = new Set();
+      var model = this.grid.dataModel || this.dataModel;
+      columnProfiles.resolve(state, this.apiServer).forEach(function (profile) {
+        if (profile.visibility) Object.assign(defaults, profile.visibility);
+        var fields = profile.selectColumnsExclusions && profile.selectColumnsExclusions[model];
+        if (fields) fields.forEach(function (id) {
+          exclusions.add(id);
         });
-      }, this);
-      this.grid.selectColumnsExclusions = excluded;
-
-      var profiles = matchedProfiles.filter(function (profile) {
-        return profile.visibility;
       });
-      var key = profiles.map(function (profile) {
-        return profile.name;
-      }).join(',');
-      if (this._virusColumnProfileKey === key) return;
-
-      var columns = this.grid._columns;
-      if (!this._virusColumnBaseVisibility) {
-        this._virusColumnBaseVisibility = {};
-        columnProfiles.profiles.forEach(function (profile) {
-          Object.keys(profile.visibility || {}).forEach(function (name) {
-            if (columns[name]) this._virusColumnBaseVisibility[name] = !!columns[name].hidden;
-          }, this);
-        }, this);
-      }
-
-      // Restore only columns managed by the previous profile when reusing a grid.
-      (this._virusColumnProfiles || []).forEach(function (profile) {
-        Object.keys(profile.visibility).forEach(function (name) {
-          if (columns[name]) this.grid.toggleColumnHiddenState(name, this._virusColumnBaseVisibility[name]);
-        }, this);
-      }, this);
-      profiles.forEach(function (profile) {
-        Object.keys(profile.visibility).forEach(function (name) {
-          if (columns[name]) this.grid.toggleColumnHiddenState(name, !profile.visibility[name]);
-        }, this);
-      }, this);
-      this._virusColumnProfiles = profiles;
-      this._virusColumnProfileKey = key;
-      return true;
+      return GridColumnPreferences.apply.call(this, state, defaults, exclusions);
     }
 
     var columnProfiles = {
@@ -187,28 +156,24 @@ define(['rql/parser', 'dojo/request', 'dojo/promise/all', '../util/PathJoin', 'd
       },
 
       applyDefaults: function (state) {
-        if (!this.grid || !state) return;
+        if (!this.grid) return;
+        state = state || {};
         var container = this;
         var grid = this.grid;
         var revision = this._virusColumnRevision = (this._virusColumnRevision || 0) + 1;
-        applyVisibility.call(this, state);
+        if (applyVisibility.call(this, state)) this._searchColumnContext = null;
         var lookup = columnProfiles.load(state, this.apiServer);
         if (lookup) {
           lookup.then(function () {
             // A taxonomy lookup must not alter a newer search or a replaced grid.
             if (container._destroyed || container.grid !== grid || container._virusColumnRevision !== revision) return;
-            var previousExclusions = grid.selectColumnsExclusions;
             var changed = applyVisibility.call(container, state);
             // Explicit search columns take precedence over taxonomy defaults.
             if (changed && container._prepareSearchColumns) {
               container._searchColumnContext = null;
               container._prepareSearchColumns(state);
             }
-            var exclusions = grid.selectColumnsExclusions;
-            if (grid.domNode && (exclusions.size !== previousExclusions.size ||
-              Array.from(exclusions).some(function (id) {
-                return !previousExclusions.has(id);
-              }))) {
+            if (changed && grid.domNode) {
               on.emit(grid.domNode, 'select-columns-options-change', {});
             }
           }, function () {

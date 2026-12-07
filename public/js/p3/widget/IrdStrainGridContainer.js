@@ -40,6 +40,7 @@ define([
   });
 
   return declare([GenomeGridContainer], {
+    columnPreferenceTab: 'ird_strains',
     gridCtor: IrdStrainGrid
   });
 });

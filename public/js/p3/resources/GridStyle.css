@@ -40,6 +40,25 @@
     padding: 8px 16px 16px;
     box-sizing: border-box;
 }
+.SelectColumnsPreferences {
+    margin-bottom: 12px;
+}
+.SelectColumnsPreferenceActions,
+.SelectColumnsPreferenceScopes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.SelectColumnsPreferenceScopes label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+}
+.SelectColumnsPreferences [role="status"]:not(:empty) {
+    margin-top: 6px;
+}
 .SelectColumnsSection {
     margin-bottom: 14px;
 }

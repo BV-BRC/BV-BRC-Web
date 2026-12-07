@@ -576,7 +576,7 @@ define([
 
     },
 
-    createFolder: function (paths) {
+    createFolder: function (paths, options) {
       var _self = this;
       if (!paths) {
         throw new Error('Invalid Path(s) to create');
@@ -588,7 +588,7 @@ define([
         return [p, 'Directory'];
       });
 
-      return Deferred.when(this.api('Workspace.create', [{ objects: objs }]), function (results) {
+      return Deferred.when(this.api('Workspace.create', [{ objects: objs }], options), function (results) {
         var createdPath = results[0][0];
         if (!createdPath) {
           throw new Error('Please try a new name.');
@@ -819,7 +819,7 @@ define([
       });
     },
 
-    getObject: function (path, metadataOnly) {
+    getObject: function (path, metadataOnly, options) {
       if (!path) {
         throw new Error('Invalid Path(s) to retrieve');
       }
@@ -828,7 +828,7 @@ define([
       return Deferred.when(this.api('Workspace.get', [{
         objects: [path],
         metadata_only: metadataOnly
-      }]), function (results) {
+      }], options), function (results) {
         if (!results || !results[0] || !results[0][0] || !results[0][0][0] || !results[0][0][0][4]) {
           throw new Error('Object not found: ');
         }
@@ -1610,15 +1610,16 @@ define([
      * @param {string} path - Full file path
      * @param {string} content - File content
      * @param {string} type - File type (e.g., 'json')
+     * @param {object} options - Optional request settings such as timeout in milliseconds
      * @returns {Deferred}
      */
-    saveFile: function (path, content, type) {
+    saveFile: function (path, content, type, options) {
       var _self = this;
       return Deferred.when(
         this.api('Workspace.create', [{
           objects: [[path, type || 'string', {}, content]],
           overwrite: 1
-        }]),
+        }], options),
         function (results) {
           return _self.metaListToObj(results[0][0]);
         }

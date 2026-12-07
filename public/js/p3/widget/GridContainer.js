@@ -14,7 +14,8 @@ define([
   './download/UnifiedDownloadWizard',
   './download/SaveSearchDialog',
   '../util/joinTooBroad', './JoinTooBroadMessage',
-  './ColumnsGenome', './AdvancedSearchFields', '../util/constructMetadataName', '../store/GenomeMetadataStore'
+  './ColumnsGenome', './AdvancedSearchFields', '../util/constructMetadataName', '../store/GenomeMetadataStore',
+  './GridColumnPreferences'
 ], function (
   declare, BorderContainer, on, domConstruct,
   request, when, domClass,
@@ -28,7 +29,8 @@ define([
   QueryDescriptor, savedSelection, SavedSearchManager,
   UnifiedDownloadWizard, SaveSearchDialog,
   joinTooBroad, JoinTooBroadMessage,
-  ColumnsGenome, AdvancedSearchFields, constructMetadataName, GenomeMetadataStore
+  ColumnsGenome, AdvancedSearchFields, constructMetadataName, GenomeMetadataStore,
+  GridColumnPreferences
 ) {
 
   var searchColumnDefinitions = {};
@@ -101,6 +103,10 @@ define([
   });
 
   return declare([BorderContainer], {
+    applyColumnLayout: function (state) {
+      var changed = GridColumnPreferences.apply.call(this, state);
+      if (changed) this._searchColumnContext = null;
+    },
     _prepareSearchColumns: function (state) {
       var container = this;
       var requested = state && state.hashParams && state.hashParams.defaultColumns;
@@ -224,6 +230,8 @@ define([
       if (!state) {
         return;
       }
+      this.applyColumnLayout(state);
+      this._prepareSearchColumns(state);
       if (this.selectionActionBar) {
         this.selectionActionBar.set('selection', this.selectionActionBar.get('selection') || []);
       }
@@ -288,8 +296,6 @@ define([
           }
         }
 
-        // Show/hide columns if requested by user
-        this._prepareSearchColumns(state);
       } else {
         state.hashParams = {};
         if (!oldState && this.defaultFilter) {
@@ -2122,6 +2128,8 @@ define([
         o.store = this.store;
       }
       this.grid = new this.gridCtor(o, this);
+      this.applyColumnLayout(this.state);
+      this._prepareSearchColumns(this.state);
 
       if (this.enableFilterPanel) {
         this.createFilterPanel();
