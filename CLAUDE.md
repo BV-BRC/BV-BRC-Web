@@ -61,6 +61,14 @@ does not check the exit code of `build.sh`, so a failed optimize step leaves a s
 - **Routes:** `routes/` - Express route handlers
 - **Views:** `views/` - EJS templates
 - **Security:** `lib/securityUtils.js` - Input sanitization utilities
+- **Express 5.** Route patterns are compiled by `path-to-regexp` 8 when the route is registered, so an invalid
+  one stops the app starting. No bare `*` (use `'/{*splat}'`, which also matches the mount root), no regex
+  written inside a string, optional parameters are `{/:id}`; a real `RegExp` is still fine. Handlers that
+  return a rejected promise now reach the error handler instead of crashing the process. The default query
+  parser is "simple" (`a[b]=c` is the flat key `a[b]`), and `req.body` is `undefined` when no body parser ran.
+  `routes/tests/appBoot.test.js` loads the real app and walks the route kinds, so a bad pattern or a dependency
+  bump that breaks startup fails in CI. Do not pin `path-to-regexp` in `overrides`: Express 4 needs 0.1.x,
+  Express 5's router needs 8.x, and a single pin breaks one of them.
 
 ### Frontend (Dojo Toolkit)
 - **Location:** `public/js/p3/` - Main application code

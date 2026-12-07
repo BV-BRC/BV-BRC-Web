@@ -204,7 +204,7 @@ app.use('/portal/portal/patric/Home', [
   express.static(path.join(__dirname, 'public/cached.html'))
 ]);
 
-app.use('*jbrowse.conf', express.static(path.join(__dirname, 'public/js/jbrowse.conf')));
+app.use(/^.*jbrowse\.conf/, express.static(path.join(__dirname, 'public/js/jbrowse.conf')));
 
 const staticHeaders = {
   maxage: '356d',
@@ -342,7 +342,7 @@ function sendAuspiceIndex(req, res) {
     res.type('html').send(html);
   });
 }
-app.get(['/nextstrain-viewer', '/nextstrain-viewer/', '/nextstrain-viewer/*'], sendAuspiceIndex);
+app.get(['/nextstrain-viewer', '/nextstrain-viewer/', '/nextstrain-viewer/{*splat}'], sendAuspiceIndex);
 
 // MTB Taxon Overview Route
 app.use('/pathogens/mtb', [
