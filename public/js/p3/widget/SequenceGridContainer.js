@@ -21,16 +21,7 @@ define([
 
   return declare([GridContainer], {
     gridCtor: SequenceGrid,
-    onFirstView: function onFirstView() {
-      this.inherited(onFirstView, arguments);
-      this.applyVirusColumnDefaults(this.state);
-      if (this.grid && this.state) this.onSetState('state', null, this.state);
-    },
-    onSetState: function onSetState(attr, oldState, state) {
-      this.applyVirusColumnDefaults(state);
-      this.inherited(onSetState, arguments);
-    },
-    applyVirusColumnDefaults: GenomeColumnProfiles.applyDefaults,
+    applyColumnLayout: GenomeColumnProfiles.applyDefaults,
     containerType: 'sequence_data',
     tutorialLink: 'quick_references/organisms_taxon/sequences.html',
     facetFields: AdvancedSearchFields['genome_sequence'].filter((ff) => ff.facet),

@@ -5,7 +5,7 @@ define([
   'rql/parser', './FilteredValueButton', 'dojo/query', 'dojo/_base/Deferred',
   'dojo/data/ObjectStore', 'dojo/store/Memory', 'dojox/form/CheckedMultiSelect',
   'dijit/form/DropDownButton', 'dijit/DropDownMenu',
-  'dijit/Dialog', 'dijit/form/Button', 'dijit/form/CheckBox', 'dijit/form/Select', './AdvancedSearchRowForm',
+  'dijit/Dialog', 'dijit/form/Button', 'dijit/form/CheckBox', 'dijit/form/RadioButton', './AdvancedSearchRowForm',
   'dijit/focus', '../util/PathJoin', '../util/constructMetadataName',
   'dojo/debounce', '../auth/authHeaders', '../util/dateRangeWithinQuery', '../util/joinTooBroad',
   '../util/facetQuery'
@@ -16,7 +16,7 @@ define([
   RQLParser, FilteredValueButton, Query, Deferred,
   ObjectStore, Memory, CheckedMultiSelect,
   DropDownButton, DropDownMenu,
-  Dialog, Button, CheckBox, Select, AdvancedSearchRowForm,
+  Dialog, Button, CheckBox, RadioButton, AdvancedSearchRowForm,
   focusUtil, PathJoin, constructMetadataName,
   debounce, authHeader, dateRangeWithinQuery, joinTooBroad,
   facetQuery) {
@@ -383,6 +383,11 @@ define([
       const columnsGrid = this.getSelectColumnsGrid();
       if (columnsGrid && typeof columnsGrid.toggleColumnHiddenState === 'function') {
         domClass.add(columnsGrid.domNode, 'hasSelectColumnsAction');
+        this.own(on(columnsGrid.domNode, 'select-columns-options-change', () => {
+          if (this.SelectColumnsDialog.open && !this._columnPreferenceWrite && this.getSelectColumnsGrid() === columnsGrid) {
+            this.refreshSelectColumnsDialog();
+          }
+        }));
         this.own({
           remove: function () {
             domClass.remove(columnsGrid.domNode, 'hasSelectColumnsAction');
@@ -860,7 +865,7 @@ define([
       });
       this.own(this.SelectColumnsDialog);
     },
-    refreshSelectColumnsDialog: function () {
+    refreshSelectColumnsDialog: function (result) {
       this.SelectColumnsDialog.getChildren().forEach(function (widget) {
         widget.destroyRecursive();
       });
@@ -870,12 +875,78 @@ define([
         domConstruct.create('div', { innerHTML: 'No columns available.' }, this.SelectColumnsPanel);
         return;
       }
+      if (grid.columnPreferences) {
+        const preferencesPanel = domConstruct.create('div', { 'class': 'SelectColumnsPreferences' }, this.SelectColumnsPanel);
+        const actions = domConstruct.create('div', { 'class': 'SelectColumnsPreferenceActions' }, preferencesPanel);
+        const status = domConstruct.create('div', { role: 'status', textContent: result ? result.message : '' }, preferencesPanel);
+        let taxonScope;
+        if (grid.columnPreferences.canUseTaxonScope) {
+          const scopes = domConstruct.create('div', {
+            'class': 'SelectColumnsPreferenceScopes',
+            role: 'radiogroup',
+            'aria-label': 'Column layout scope'
+          }, actions);
+          const useTaxon = result && result.scope === 'taxon';
+          const scopeName = this.SelectColumnsDialog.id + '-column-scope';
+          const globalLabel = domConstruct.create('label', {}, scopes);
+          new RadioButton({ name: scopeName, value: 'global', checked: !useTaxon }).placeAt(globalLabel);
+          domConstruct.create('span', { textContent: 'All views for this data type' }, globalLabel);
+          const taxonLabel = domConstruct.create('label', {}, scopes);
+          taxonScope = new RadioButton({ name: scopeName, value: 'taxon', checked: !!useTaxon }).placeAt(taxonLabel);
+          domConstruct.create('span', { textContent: 'This taxon only' }, taxonLabel);
+        }
+        const updatePreferences = (action) => {
+          if (this._columnPreferenceWrite) return;
+          const scope = taxonScope && taxonScope.get('checked') ? 'taxon' : 'global';
+          const preferences = grid.columnPreferences;
+          const setBusy = (disabled) => {
+            this._columnPreferenceWrite = disabled;
+            this.SelectColumnsDialog.getChildren().forEach(widget => widget.set('disabled', disabled));
+          };
+          setBusy(true);
+          status.textContent = action === 'save' ? 'Saving column preferences…' : 'Resetting column preferences…';
+          Promise.resolve().then(() => preferences[action](scope)).then(() => {
+            setBusy(false);
+            if (!this.SelectColumnsPanel.contains(status)) return;
+            const location = preferences.syncsWithWorkspace ? 'to Workspace' : 'in this browser';
+            const savedMessage = scope === 'taxon' ? 'Saved ' + location + ' for this taxon and data type.'
+              : 'Saved ' + location + ' for all views of this data type.';
+            let message = savedMessage;
+            if (action === 'reset') {
+              const remaining = grid.columnPreferences;
+              message = scope === 'taxon' ? 'Taxon column preferences reset.' : 'Shared column preferences reset.';
+              if (scope === 'global' && remaining.hasTaxonOverrides) {
+                message += ' This taxon still has saved overrides. Select “This taxon only” and click Reset to clear them.';
+              }
+              if (remaining.hasLinkColumnSettings) message += ' Column settings from this link still apply.';
+            }
+            this.refreshSelectColumnsDialog({ message, scope, action });
+          }, (error) => {
+            setBusy(false);
+            if (!this.SelectColumnsPanel.contains(status)) return;
+            status.textContent = error && error.columnPreferenceWorkspaceError ? error.message
+              : (action === 'save' ? 'Could not save your column preferences.' : 'Could not reset your column preferences.');
+          });
+        };
+        const save = new Button({
+          label: 'Remember columns',
+          onClick: () => updatePreferences('save')
+        }).placeAt(actions);
+
+        const reset = new Button({
+          label: 'Reset',
+          title: 'Reset column preferences for the selected scope',
+          onClick: () => updatePreferences('reset')
+        }).placeAt(actions);
+        if (result) (result.action === 'save' ? save : reset).focus();
+      }
       const subRow = grid.subRows[0];
+      const exclusions = grid.selectColumnsExclusions;
       // Group by col.group (default 'common')
       const groups = {};
       const groupOrder = [];
       subRow.forEach(function (col) {
-        if (col.unhidable) return;
+        if (col.unhidable || (exclusions && exclusions.has(col.id))) return;
         const g = col.group || 'common';
         if (!groups[g]) {
           groups[g] = [];
