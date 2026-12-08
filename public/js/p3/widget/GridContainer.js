@@ -14,7 +14,8 @@ define([
   './download/UnifiedDownloadWizard',
   './download/SaveSearchDialog',
   '../util/joinTooBroad', './JoinTooBroadMessage',
-  './ColumnsGenome', './AdvancedSearchFields', '../util/constructMetadataName', '../store/GenomeMetadataStore'
+  './ColumnsGenome', './AdvancedSearchFields', '../util/constructMetadataName', '../store/GenomeMetadataStore',
+  './GridColumnPreferences'
 ], function (
   declare, BorderContainer, on, domConstruct,
   request, when, domClass,
@@ -28,7 +29,8 @@ define([
   QueryDescriptor, savedSelection, SavedSearchManager,
   UnifiedDownloadWizard, SaveSearchDialog,
   joinTooBroad, JoinTooBroadMessage,
-  ColumnsGenome, AdvancedSearchFields, constructMetadataName, GenomeMetadataStore
+  ColumnsGenome, AdvancedSearchFields, constructMetadataName, GenomeMetadataStore,
+  GridColumnPreferences
 ) {
 
   var searchColumnDefinitions = {};
@@ -42,14 +44,6 @@ define([
     }
   });
 
-  var mmc = '<div class="wsActionTooltip" rel="dna">Nucleotide</div><div class="wsActionTooltip" rel="protein">Amino Acid</div>';
-  var viewMSATT = new TooltipDialog({
-    content: mmc,
-    onMouseLeave: function () {
-      popup.close(viewMSATT);
-    }
-  });
-
   var vfc = '<div class="wsActionTooltip" rel="dna">View FASTA DNA</div><div class="wsActionTooltip" rel="protein">View FASTA Proteins</div>';
   var viewFASTATT = new TooltipDialog({
     content: vfc,
@@ -57,20 +51,6 @@ define([
       popup.close(viewFASTATT);
     }
   });
-
-
-  on(viewMSATT.domNode, 'click', function (evt) {
-    var rel = evt.target.attributes.rel.value;
-    var sel = viewMSATT.selection;
-    var ids = sel.map(function (d) {
-      return d.feature_id;
-    });
-    delete viewMSATT.selection;
-    // var idType;
-
-    Topic.publish('/navigate', { href: '/view/MSA/' + rel + '/?in(feature_id,(' + ids.map(encodeURIComponent).join(',') + '))', target: 'blank' });
-  });
-
 
   on(viewFASTATT.domNode, 'click', function (evt) {
     var rel = evt.target.attributes.rel.value;
@@ -123,6 +103,10 @@ define([
   });
 
   return declare([BorderContainer], {
+    applyColumnLayout: function (state) {
+      var changed = GridColumnPreferences.apply.call(this, state);
+      if (changed) this._searchColumnContext = null;
+    },
     _prepareSearchColumns: function (state) {
       var container = this;
       var requested = state && state.hashParams && state.hashParams.defaultColumns;
@@ -246,6 +230,8 @@ define([
       if (!state) {
         return;
       }
+      this.applyColumnLayout(state);
+      this._prepareSearchColumns(state);
       if (this.selectionActionBar) {
         this.selectionActionBar.set('selection', this.selectionActionBar.get('selection') || []);
       }
@@ -310,8 +296,6 @@ define([
           }
         }
 
-        // Show/hide columns if requested by user
-        this._prepareSearchColumns(state);
       } else {
         state.hashParams = {};
         if (!oldState && this.defaultFilter) {
@@ -331,7 +315,7 @@ define([
       }
 
       if (this.showAutoFilterMessage && state.autoFilterMessage) {
-        var msg = '<table><tr style="background: #f9ff85;"><td><div class="WarningBanner">' + state.autoFilterMessage + "&nbsp;<i class='fa-1x icon-question-circle-o DialogButton' rel='help:/misc/GenomesLimit' /></div></td><td style='width:30px;'><i style='font-weight:400;color:#333;cursor:pointer;' class='fa-1x icon-cancel-circle close closeWarningBanner' style='color:#333;font-weight:200;'></td></tr></table>";
+        var msg = '<table><tr style="background: #f9ff85;"><td><div class="WarningBanner">' + state.autoFilterMessage + "&nbsp;<i class='fa-1x icon-question-circle-o DialogButton' rel='help:/misc/SearchNotApplied' /></div></td><td style='width:30px;'><i style='font-weight:400;color:#333;cursor:pointer;' class='fa-1x icon-cancel-circle close closeWarningBanner' style='color:#333;font-weight:200;'></td></tr></table>";
         // var msg = state.autoFilterMessage;
         if (!this.messagePanel) {
           this.messagePanel = new ContentPane({
@@ -837,6 +821,7 @@ define([
           popup.open({
             popup: new ServicesTooltipDialog({
               context: 'grid_container',
+              onLaunchMSA: lang.hitch(this, '_launchMsaForSelection'),
               button: button,
               data: params,
             }),
@@ -1394,58 +1379,17 @@ define([
         'fa icon-alignment fa-2x',
         {
           label: 'MSA',
+          requireAuth: true,
           ignoreDataType: true,
           min: 2,
           multiple: true,
           max: 5000,
           validTypes: ['*'],
-          tooltipDialog: viewMSATT,
           tooltip: 'Multiple Sequence Alignment',
           validContainerTypes: ['feature_data', 'protein_data', 'spgene_data', 'proteinfamily_data', 'pathway_data', 'transcriptomics_gene_data']
         },
         function (selection) {
-          const checkTEMP = function (tmp_path) {
-            WorkspaceManager.createFolder(tmp_path).then(lang.hitch(this, function (tmp_record) {
-              console.log('creating temporary group folder');
-            }), lang.hitch(this, function (err) {
-              console.log('temporary group folder already created');
-            }));
-          };
-          var hidden_group_path = WorkspaceManager.getDefaultFolder() + '/._tmp_groups';
-          var group_name = 'tmp_feature_group_' + Date.now();
-          var group_path = hidden_group_path + '/' + group_name;
-          console.log('tmp_group = ', group_name);
-          checkTEMP(hidden_group_path);
-          try {
-            this.loadingMask = new Standby({
-              target: this.id,
-              image: '/public/js/p3/resources/images/spin.svg',
-              color: '#efefef'
-            });
-            this.addChild(this.loadingMask);
-            this.loadingMask.startup();
-            this.loadingMask.show();
-            var feature_id_list = selection.filter(lang.hitch(this, function (d) {
-              return 'feature_id' in d;
-            })).map(lang.hitch(this, function (o) {
-              return o['feature_id'];
-            }));
-            WorkspaceManager.createGroup(group_name, 'feature_group', hidden_group_path, 'feature_id', feature_id_list).then(lang.hitch(this, function (res) {
-              this.loadingMask.hide();
-              var job_data = {
-                'feature_groups': [group_path],
-                'alphabet': 'dna',
-                'aligner': 'Muscle',
-                'input_type': 'input_group'
-              };
-              RerunUtility.rerun(JSON.stringify(job_data), 'MSA', window, Topic);
-            }));
-          } catch (error) {
-            console.log('error creating feature group: ', error);
-            if (this.loadingMask) {
-              this.loadingMask.hide();
-            }
-          }
+          return this._launchMsaForSelection(selection);
         },
         false
       ], [
@@ -2184,6 +2128,8 @@ define([
         o.store = this.store;
       }
       this.grid = new this.gridCtor(o, this);
+      this.applyColumnLayout(this.state);
+      this._prepareSearchColumns(this.state);
 
       if (this.enableFilterPanel) {
         this.createFilterPanel();
@@ -2221,6 +2167,7 @@ define([
       if (!(this.containerType == 'subsystems_overview_data' || this.containerType == 'csvFeature')) {
         this.addChild(this.selectionActionBar);
         this.addChild(this.itemDetailPanel);
+        this.selectionActionBar.collapseOnPhone(this);
       }
       this.addChild(this.grid);
 
@@ -2416,6 +2363,91 @@ define([
       }
     },
 
+    _launchMsaForSelection: async function (selection) {
+      if (!window.App.user || !window.App.user.id) {
+        Topic.publish('/login');
+        return;
+      }
+
+      if (this.msaLoadingMask && this.msaLoadingMask.isVisible()) {
+        return;
+      }
+
+      const featureIds = Array.from(new Set(selection.map(function (row) {
+        return row.feature_id;
+      }).filter(Boolean)));
+      if (featureIds.length < 2) {
+        Topic.publish('/Notification', {
+          message: 'Select at least two distinct features to open Multiple Sequence Alignment.',
+          type: 'error'
+        });
+        return;
+      }
+
+      const folder = PathJoin(WorkspaceManager.userId, 'home', '._tmp_groups');
+      const groupName = 'tmp_feature_group_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      const alphabet = this.containerType === 'protein_data' ? 'protein' : 'dna';
+      let msaTab;
+      try {
+        if (!this.msaLoadingMask) {
+          this.msaLoadingMask = new Standby({
+            target: this.id,
+            image: '/public/js/p3/resources/images/spin.svg',
+            color: '#efefef'
+          });
+          this.own(this.msaLoadingMask);
+          this.addChild(this.msaLoadingMask);
+          this.msaLoadingMask.startup();
+        }
+        this.msaLoadingMask.show();
+
+        try {
+          await WorkspaceManager.createFolder(folder);
+        } catch (error) {
+          // A concurrent request or an earlier launch may have created the folder.
+          const existing = await WorkspaceManager.getObject(folder, true);
+          if (existing.type !== 'folder') {
+            throw error;
+          }
+        }
+
+        const group = await WorkspaceManager.createGroup(groupName, 'feature_group', folder, 'feature_id', featureIds);
+        if (this._destroyed) {
+          return;
+        }
+
+        msaTab = window.open('', '_blank');
+        if (!msaTab) {
+          Topic.publish('/Notification', {
+            message: 'Your MSA input is ready, but the browser blocked the new tab. Allow pop-ups for this site and try again.',
+            type: 'error'
+          });
+          return;
+        }
+
+        const jobData = {
+          feature_groups: [group.path],
+          alphabet: alphabet,
+          aligner: 'Muscle',
+          input_type: 'input_group'
+        };
+        RerunUtility.rerun(JSON.stringify(jobData), 'MSA', window, Topic, msaTab);
+      } catch (error) {
+        if (msaTab && !msaTab.closed) {
+          msaTab.close();
+        }
+        console.error('Unable to prepare Multiple Sequence Alignment:', error);
+        Topic.publish('/Notification', {
+          message: 'Could not open Multiple Sequence Alignment for this selection. Please try again.',
+          type: 'error'
+        });
+      } finally {
+        if (!this._destroyed && this.msaLoadingMask) {
+          this.msaLoadingMask.hide();
+        }
+      }
+    },
+
     /**
      * Re-run the selection action bar's visibility filter without
      * changing what is selected.
@@ -2488,12 +2520,9 @@ define([
         var href = this._getEditSearchUrl();
         if (href) Topic.publish('/navigate', { href: href });
       }), !!this._getEditSearchUrl());
-      domConstruct.place(this.selectionActionBar._actions.EditInfluenzaSearch.button, this.selectionActionBar.containerNode, 'first');
-
-      // Hide the panel on a small screen
-      if (window.innerWidth <= 768 && this.selectionActionBar) {
-        const hideBtn = query('[rel="ToggleItemDetail"]', this.selectionActionBar.domNode)[0];
-        hideBtn.click();
+      var guideAction = this.selectionActionBar._actions.UserGuide;
+      if (guideAction) {
+        domConstruct.place(this.selectionActionBar._actions.EditInfluenzaSearch.button, guideAction.button, 'after');
       }
     },
 

@@ -65,7 +65,11 @@ define([
 
     onSetData: function (attr, oldVal, data) {
       // hide loading
+      // An empty summary collapses to its message: the table/chart node keeps a
+      // fixed 175px height otherwise, leaving a blank block under "No record found".
+      domClass.toggle(this.domNode, 'summaryEmpty', data.length === 0);
       if (data.length === 0) {
+        domClass.remove(this.loadingNode, 'hidden');
         this.loadingNode.innerHTML = 'No record found';
         return;
       }

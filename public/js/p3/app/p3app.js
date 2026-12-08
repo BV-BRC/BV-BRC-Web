@@ -9,7 +9,7 @@ define([
   '../jsonrpc', '../panels', '../WorkspaceManager', '../DataAPI', 'dojo/keys',
   'dijit/ConfirmDialog', '../util/PathJoin', 'dojo/request', '../widget/WorkspaceController',
   'p3/widget/copilot/ChatButton', '../util/RecentFolders', '../util/FavoriteFolders', '../auth/authHeaders',
-  '../widget/ThrottleBanner', '../util/SavedSearchManager', '../util/savedSearchUrl'
+  '../widget/ThrottleBanner', '../util/fullCollectionDateUrl', '../util/SavedSearchManager', '../util/savedSearchUrl'
 
 ], function (
   declare,
@@ -22,7 +22,7 @@ define([
   Drawer, ContentPane,
   RPC, Panels, WorkspaceManager, DataAPI, Keys,
   ConfirmDialog, PathJoin, xhr, WorkspaceController, ChatButton, RecentFolders, FavoriteFolders,
-  authHeader, ThrottleBanner, SavedSearchManager, savedSearchUrl) {
+  authHeader, ThrottleBanner, fullCollectionDateUrl, SavedSearchManager, savedSearchUrl) {
   return declare([App], {
     panels: Panels,
     activeWorkspace: null,
@@ -363,14 +363,21 @@ define([
         // console.log("Workspace URL Callback", params.newPath);
         var newState = populateState(params);
 
+        // A signed-out visitor has no workspaces of their own: public folders
+        // only, under the /public prefix the browser uses for them.
+        var userId = _self.user && _self.user.id;
         /* istanbul ignore next */
-        var path = params.params[0] || ('/' + _self.user.id); //  + "/home/")
+        var path = params.params[0] || (userId ? '/' + userId : '/public/'); //  + "/home/")
         var parts = path.split('/');
         /* istanbul ignore next */
         if (path.replace(/\/+/g, '') === 'public') {
           path = '/public/';
+        } else if (!userId) {
+          if (parts[1] !== 'public') {
+            path = '/public' + path;
+          }
         } else if (parts.length < 3) {
-          path = ('/' + _self.user.id);  // + "/home/"
+          path = ('/' + userId);  // + "/home/"
         }
 
         newState.widgetClass = 'p3/widget/WorkspaceManager';
@@ -384,9 +391,21 @@ define([
       Router.register('/view(/.*)', function (params, path) {
         console.log("Register Viewer Route: ", params, path);
         var newState = getState(params, path);
+        newState.search = fullCollectionDateUrl.expand(newState.search);
         var parts = newState.pathname.split('/');
         parts.shift();
         var type = parts.shift();
+
+        if (type === 'StrainList') {
+          window.location.replace('/searches');
+          return;
+        }
+
+        // Use the default tab for links to the temporarily hidden strain tabs.
+        if (newState.hashParams && ['GenomeList', 'GenomeGroup', 'Taxonomy'].includes(type) &&
+          /^strains(?:_orthomyxoviridae|_bunyavirales)?$/.test(newState.hashParams.view_tab)) {
+          delete newState.hashParams.view_tab;
+        }
 
         newState.widgetClass = 'p3/widget/viewer/' + type;
         console.log("window.App:", window.App,window.App.production)
@@ -428,6 +447,11 @@ define([
         parts.shift();
         const type = parts.shift();
 
+        if (type === 'StrainSearch') {
+          window.location.replace('/searches');
+          return;
+        }
+
         newState.widgetClass = 'p3/widget/search/' + type;
         newState.layers = ['p3/layer/search'];
         newState.requireAuth = false;
@@ -439,6 +463,36 @@ define([
           });
         }
 
+        _self.navigate(newState);
+      });
+
+      // IRD search forms. The server serves this page only when enableIrdSearch
+      // is on (routes/ird.js); this check covers in-app navigation, which never
+      // reaches the server, so it reloads and gets the server's answer.
+      // For these regex routes the router passes the first capture group as
+      // the second argument, not the path; the full path is params.newPath.
+      Router.register('/ird/search/sequences', function (params) {
+        if (!window.App.enableIrdSearch) {
+          window.location.replace(params.newPath);
+          return;
+        }
+        var newState = getState(params, params.newPath);
+        newState.widgetClass = 'p3/widget/search/IrdSequenceSearch';
+        newState.layers = ['p3/layer/search'];
+        newState.requireAuth = false;
+        newState.pageTitle = 'Search Sequences | Influenza Research Database';
+        _self.navigate(newState);
+      });
+
+      Router.register('/ird/results/(segment|protein|strain)(/.*)?', function (params) {
+        if (!window.App.enableIrdSearch) {
+          window.location.replace(params.newPath);
+          return;
+        }
+        var newState = getState(params, params.newPath);
+        newState.widgetClass = 'p3/widget/viewer/IrdResults';
+        newState.requireAuth = false;
+        newState.pageTitle = 'Search Results | Influenza Research Database';
         _self.navigate(newState);
       });
 
@@ -1000,11 +1054,14 @@ define([
           innerHTML: '<a class="navigationLink" href="/workspace' + userRootPath + '#sharedWithMe">Shared Workspaces</a>'
         }, workspacesMenuNode);
         domConstruct.create('div', {
-          innerHTML: '<a class="navigationLink" href="/workspace/public">Public Workspaces</a>'
+          innerHTML: '<a class="navigationLink" href="/workspace/public">All Public Workspaces</a>'
         }, workspacesMenuNode);
-        domConstruct.create('div', {
-          innerHTML: '<a class="navigationLink" href="/workspace/public/ARWattam@patricbrc.org/BV-BRC%20Workshop">BV-BRC Workshop</a>'
-        }, workspacesMenuNode);
+        // The featured public folders (config featuredPublicFolders), which
+        // used to be a hard-coded BV-BRC Workshop link here.
+        (window.App.featuredPublicFolders || []).forEach(function (f) {
+          var div = domConstruct.create('div', {}, workspacesMenuNode);
+          domConstruct.create('a', { 'class': 'navigationLink', href: f.href, textContent: f.label }, div);
+        });
       }
 
       // Populate Data menu

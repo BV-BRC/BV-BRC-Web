@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle %> | Influenza Research Database at BV-BRC</title>
+  <link rel="icon" href="/public/ird/images/favicon.ico">
+  <link rel="stylesheet" href="/public/ird/ird.css?v=<%= request.package.version %>">
+</head>
+<body class="ird-shell">
+<a class="ird-skip" href="#ird-main">Skip to main content</a>
+<div id="ird-container">
+  <%- include('_banner') %>
+
+  <div class="ird-notice">
+    This is the Influenza Research Database entry to BV-BRC. Searches and tools open in BV-BRC.
+    <a href="<%= href('docs:quick_start/ird-vipr_bv-brc_mapping.html') %>">Where did IRD features go?</a>
+  </div>
+
+  <main id="ird-main">

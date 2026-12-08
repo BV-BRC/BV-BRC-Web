@@ -654,6 +654,88 @@ body.patric.claro .dijitTabDisabled {
     height: 16px;
 }
 
+/* Rows being fetched (PageGrid._watchLoading). A cursor page on the joined
+   grids takes 4-7 s, so make the wait visible: a progress cursor over the grid,
+   a spinner in the infinite-scroll footer, and dgrid's plain "Loading..." text
+   (the row below the last loaded one) turned into a strip with a spinner. */
+.dgrid-busy .dgrid-scroller,
+.dgrid-busy .dgrid-scroller * {
+    cursor: progress;
+}
+.dgrid .dgrid-loading .dgrid-below {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    font-weight: 600;
+    color: #2a6496;
+    background: #eef4fa;
+    border-top: 1px solid #d6e3f0;
+}
+.dgrid .dgrid-loading .dgrid-below::before,
+.dgrid .dgrid-status.loading::after {
+    content: '';
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #b7cde2;
+    border-top-color: #2a6496;
+    border-radius: 50%;
+    animation: p3-grid-spin 0.8s linear infinite;
+}
+.dgrid .dgrid-status.loading::after {
+    margin-left: 8px;
+    vertical-align: -2px;
+}
+@keyframes p3-grid-spin {
+    to { transform: rotate(360deg); }
+}
+/* A fetch with no rows in view (after a jump past the loaded rows): say so over
+   the grid, since the strip under the last row is off-screen. */
+.dgrid.dgrid-waiting::after {
+    content: 'Loading rows\2026';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: 10px 16px 10px 38px;
+    font-weight: 600;
+    color: #2a6496;
+    background: #eef4fa;
+    border: 1px solid #d6e3f0;
+    border-radius: 4px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    z-index: 5;
+    pointer-events: none;
+}
+.dgrid.dgrid-waiting::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 12px;
+    height: 12px;
+    margin: -8px 0 0 -62px;
+    border: 2px solid #b7cde2;
+    border-top-color: #2a6496;
+    border-radius: 50%;
+    animation: p3-grid-spin 0.8s linear infinite;
+    z-index: 6;
+    pointer-events: none;
+}
+
+/* The optional row-number column (showRowNumbers; util/rowNumberColumn). */
+/* Width is set per grid from the largest number (PageGrid._sizeRowNumberColumn);
+   this is only the width until then (px, so header and body match). */
+.dgrid .rowNumberColumn {
+    width: 40px;
+    padding-left: 2px;
+    padding-right: 4px;
+    text-align: right;
+    color: #777;
+    font-variant-numeric: tabular-nums;
+}
+
 div.overview {
     position: relative;
     width: 100%;
@@ -725,6 +807,36 @@ div.overview {
     border: 2px solid #444;
     background: yellow;
     border-radius: 4px;
+}
+
+/* Configured site banners (siteBanner; lib/siteBanner.js). "warning" is the
+   original yellow box above; the others only change the colours. */
+.site-banner {
+    position: relative;
+    box-sizing: border-box;
+    max-width: calc(100% - 20px);
+}
+.site-banner-info {
+    background: #e8f1fb;
+    border-color: #2a6496;
+}
+.site-banner-alert {
+    background: #fde8e8;
+    border-color: #b50707;
+}
+.site-banner .site-banner-close {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    border: none;
+    background: none;
+    font-size: 18px;
+    line-height: 1;
+    color: #444;
+    cursor: pointer;
+}
+.site-banner-dismissible {
+    padding-right: 30px;
 }
 
 /*
@@ -1540,4 +1652,190 @@ body footer.main-footer ul.left {
 .appHeader {
     font-size: 1.4rem;
     color: black;
+}
+/* Shown above a public folder to a signed-out visitor (WorkspaceBrowser). */
+.WSAnonymousNotice {
+    padding: 6px 12px;
+    background: #eef4fa;
+    border-bottom: 1px solid #d6e3f0;
+    color: #2a4d6e;
+    font-size: .9em;
+}
+.WSAnonymousNotice .loginLink {
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+
+/* ===== Phones ==============================================================
+   iPhone 16: 393x852 portrait, 852x393 landscape. Portrait is narrow;
+   landscape is SHORT, and the page chrome (nav, title, a wrapping tab strip,
+   toolbar, wrapping column headers, the Uploads/Jobs bar) left room for two
+   data rows. Nothing here applies to a desktop-sized window. */
+
+/* Portrait or landscape: the tab strip is one swipeable row, not four or five. */
+@media screen and (max-width: 768px), screen and (max-height: 500px) and (orientation: landscape) {
+    .dijitTabContainerTop-tabs,
+    .dijitTabContainerTop-tabs.dijitTabController {
+        white-space: nowrap;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .dijitTabContainerTop-tabs::-webkit-scrollbar {
+        display: none;
+    }
+    /* The toolbar's buttons and search box would otherwise be cut off at the
+       edge: let it scroll sideways instead. */
+    .GridContainer > .BrowserHeader {
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        white-space: nowrap;
+        scrollbar-width: none;
+    }
+    .GridContainer > .BrowserHeader::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* The side action bar starts collapsed to a handle on a phone (ActionBar.collapseOnPhone). */
+.ActionBarHandle {
+    display: none;
+}
+@media screen and (max-width: 768px), screen and (max-height: 500px) and (orientation: landscape) {
+    .ActionBarHandle {
+        display: block;
+        padding: 12px 0;
+        min-height: 44px;
+        box-sizing: border-box;
+        text-align: center;
+        color: #fff;
+        font-size: 1.6em;
+        line-height: 1;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+    /* The handle is the one hide control; the detail panel stays hidden on a phone
+       (showing it squeezes the grid to ~70px). GridContainer still clicks it once to hide. */
+    .ActionBar .ActionButtonWrapper[rel="ToggleItemDetail"] {
+        display: none !important;
+    }
+    .ActionBar.p3-actions-collapsed {
+        width: 28px !important;
+    }
+    .ActionBar.p3-actions-collapsed .ActionButtonWrapper {
+        display: none !important;
+    }
+}
+
+/* Portrait: columns keep a readable width and the grid scrolls sideways.
+   --p3-grid-min-width is set per grid from its visible columns (PageGrid). */
+@media screen and (max-width: 768px) {
+    .p3-grid-hscroll .dgrid-row-table,
+    .p3-grid-hscroll .dgrid-header table {
+        min-width: var(--p3-grid-min-width, 0);
+    }
+    .GridContainer > .BrowserHeader .KeywordSearchBox .dijitTextBox {
+        width: 140px !important;
+    }
+    /* The overview pages' columns are forced to 768px wide just above, but the
+       tab pane that holds them clips sideways overflow (overflow: hidden auto),
+       so only the labels showed and none of the values. */
+    .dijitTabPaneWrapper {
+        overflow-x: auto;
+    }
+    /* Workspace file list: its fixed columns (icon, size, owner, members,
+       created) already total 462px, so in a 368px grid the flexible Name column
+       got 0px and no file name showed. Give the table room and scroll sideways. */
+    .WorkspaceExplorerView .dgrid-row-table,
+    .WorkspaceExplorerView .dgrid-header table {
+        min-width: 700px;
+    }
+    /* Workspace browser header: a no-wrap flex row whose search box (326px) left
+       the breadcrumb 0px, so the path wrapped one character wide and the header
+       was 353px of blank space. Wrap it: the path gets its own row. */
+    .WSBrowserHeader {
+        flex-wrap: wrap !important;
+    }
+    .WSBrowserHeader .wsBreadCrumbContainer {
+        flex: 1 1 100%;
+    }
+    .WSBrowserHeader .wsSearchSectionContainer {
+        flex: 0 1 auto;
+    }
+    /* Sideways scrolling needs the values to be on the first screen, not past
+       it. Each section's first row is a full-width heading, and a fixed table
+       layout takes its column widths from the first row, so the label and value
+       columns split 50/50 (376px each on a 758px table) and a phone saw only the
+       labels. Auto layout honours a width on the label cells instead. Only the
+       tables that hold label/value rows; the summary tables keep their layout. */
+    .column-prime table:has(.DataItemProperty),
+    .column-sub table:has(.DataItemProperty),
+    .column-opt table:has(.DataItemProperty) {
+        table-layout: auto !important;
+    }
+    .column-prime .DataItemProperty,
+    .column-sub .DataItemProperty,
+    .column-opt .DataItemProperty {
+        width: 33%;
+    }
+}
+
+/* Landscape: everything above the data rows gets as short as it can. */
+@media screen and (max-height: 500px) and (orientation: landscape) {
+    /* One-line title: the big icon and "Taxon View" label go. */
+    .patric.claro .breadcrumb.dijitContentPane {
+        padding: 3px 8px 2px;
+    }
+    .patric .PerspectiveHeader .PerspectiveIcon.fa,
+    .PerspectiveHeader .PerspectiveType {
+        display: none;
+    }
+    /* The path (a feature sits under 6-8 taxa) is one scrollable line, not four. */
+    .PerspectiveHeader {
+        white-space: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        font-size: 13px;
+        line-height: 18px;
+        scrollbar-width: none;
+    }
+    .PerspectiveHeader::-webkit-scrollbar {
+        display: none;
+    }
+    /* One-line column headers. */
+    .dgrid-header th.dgrid-cell {
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+    /* Toolbar: icons only. */
+    .GridContainer > .BrowserHeader {
+        height: 38px !important;
+    }
+    .GridContainer > .BrowserHeader .ActionButtonText,
+    .GridContainer > .BrowserHeader .KeywordSearchLabel {
+        display: none;
+    }
+    .GridContainer > .BrowserHeader .ActionButtonWrapper {
+        vertical-align: top;
+        margin-top: 4px;
+    }
+    .GridContainer > .BrowserHeader .ActionButtonWrapper .fa {
+        font-size: 1.4em;
+    }
+    .dgrid-footer .dgrid-status {
+        font-size: 12px;
+        padding: 2px 6px;
+        line-height: 16px;
+    }
+    /* The Uploads / Jobs bar. */
+    .WorkspaceController.dijitAlignBottom {
+        padding: 1px 4px;
+    }
+    .WorkspaceController.dijitAlignBottom .UploadStatusButton,
+    .WorkspaceController.dijitAlignBottom .JobStatusButton {
+        zoom: .8;
+    }
 }

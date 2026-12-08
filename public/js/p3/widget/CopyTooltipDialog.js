@@ -3,13 +3,13 @@ define([
   'dojo/_base/lang', 'dojo/mouse',
   'dojo/topic', 'dojo/query', 'dijit/layout/ContentPane',
   'dijit/Dialog', 'dijit/popup', 'dijit/TooltipDialog',
-  './AdvancedDownload', 'dojo/dom-class', 'dojo/when'
+  'dojo/dom-class', 'dojo/when'
 ], function (
   declare, on, domConstruct,
   lang, Mouse,
   Topic, query, ContentPane,
   Dialog, popup, TooltipDialog,
-  AdvancedDownload, domClass, when
+  domClass, when
 ) {
 
   return declare([TooltipDialog], {
@@ -58,7 +58,7 @@ define([
 
       // filter out blacklisted columns
       key_list = key_list.filter(function (i) {
-        return ['Selection Checkboxes', 'public'].indexOf(i) < 0;
+        return ['Selection Checkboxes', 'Row Number', 'public'].indexOf(i) < 0; // Row Number: display-only, util/rowNumberColumn
       });
 
       // filter out not selected columns

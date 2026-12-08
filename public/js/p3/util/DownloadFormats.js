@@ -3,7 +3,7 @@ define([], function () {
    * DownloadFormats - Centralized registry for download format definitions
    *
    * This module consolidates all download format definitions previously scattered
-   * across DownloadTooltipDialog.js, AdvancedDownload.js, and various viewers.
+   * across DownloadTooltipDialog.js and various viewers.
    */
 
   /**
@@ -427,6 +427,40 @@ define([], function () {
     'fasta_data': 'genome_feature'
   };
 
+  /**
+   * Fields offered as the FASTA sequence identifier, keyed by the collection
+   * the sequences come from (the step's target dataType, after any
+   * cross-collection override).
+   *
+   * The ID is the first word of the header line, so a field qualifies only if
+   * it is an identifier and never contains whitespace. Names, products and
+   * descriptions are excluded; so are fields shared by many records, such as
+   * genome_id on contigs. Two groups, measured on alpha 2026-11-24:
+   *
+   *  - unique: one value per record across BV-BRC. patric_id is missing on
+   *    RefSeq-annotated features, but feature grids default to the BV-BRC
+   *    annotation.
+   *  - external: real identifiers that repeat across BV-BRC records.
+   *    refseq_locus_tag and protein_id are shared by the BV-BRC and RefSeq
+   *    copies of a gene (3,896 repeats in H37Rv); a contig accession repeats
+   *    when the sequence is in several genome records (OR133593: 6).
+   *    protein_id is also missing on some BV-BRC-annotated proteins.
+   *
+   * A record without the chosen field gets the ID `unknown` from the server.
+   */
+  var fastaIdFields = {
+    'genome_feature': [
+      { field: 'patric_id', label: 'BV-BRC ID', unique: true },
+      { field: 'feature_id', label: 'Feature ID', unique: true },
+      { field: 'refseq_locus_tag', label: 'RefSeq Locus Tag', unique: false },
+      { field: 'protein_id', label: 'Protein ID', unique: false }
+    ],
+    'genome_sequence': [
+      { field: 'sequence_id', label: 'Sequence ID', unique: true },
+      { field: 'accession', label: 'Accession', unique: false }
+    ]
+  };
+
   return {
     /**
      * Get all format definitions
@@ -560,26 +594,6 @@ define([], function () {
     },
 
     /**
-     * Check if a data type supports bundle downloads
-     * @param {string} dataType - Data type
-     * @returns {boolean}
-     */
-    hasBundleSupport: function (dataType) {
-      var config = dataTypeFormats[dataType];
-      return config && config.bundleSupport;
-    },
-
-    /**
-     * Get bundle types for a data type (for AdvancedDownload-style bundle selection)
-     * @param {string} dataType - Data type
-     * @returns {Array} Array of bundle type definitions
-     */
-    getBundleTypes: function (dataType) {
-      var config = dataTypeFormats[dataType];
-      return (config && config.bundleTypes) || [];
-    },
-
-    /**
      * Get MIME type for Accept header
      * @param {string} formatId - Format ID
      * @returns {string} MIME type
@@ -611,6 +625,65 @@ define([], function () {
         return config.formatOverrides[formatId];
       }
       return null;
+    },
+
+    /**
+     * The collection a download is read from: the format's own endpoint, a
+     * data-type override (cross-collection sequence downloads), or the
+     * data type itself. UnifiedDownloadWizard._buildDownloadSpec resolves
+     * the same three in the same order; this is for callers that need the
+     * answer before a spec exists (the default file name).
+     */
+    getTargetCollection: function (dataType, formatId) {
+      var format = formats[formatId];
+      if (format && format.field && format.dataEndpoint) {
+        return format.dataEndpoint;
+      }
+      var override = this.getFormatOverride(dataType, formatId);
+      if (override && override.dataEndpoint) {
+        return override.dataEndpoint;
+      }
+      return dataType;
+    },
+
+    /**
+     * Default file name for a download, without the extension:
+     * BVBRC_<collection>, the same base the data API has always used.
+     */
+    getDefaultBaseName: function (dataType, formatId) {
+      return 'BVBRC_' + this.getTargetCollection(dataType, formatId);
+    },
+
+    /**
+     * Make a user-typed name safe as the base of a file name: no path
+     * separators or characters that Windows, macOS or a header value cannot
+     * carry, no control characters, no leading dots, at most 100 characters.
+     * The extension is not part of this: it comes from the format and is
+     * never user-editable.
+     * @returns {string} the cleaned name ('' when nothing usable is left)
+     */
+    sanitizeBaseName: function (name) {
+      return String(name === undefined || name === null ? '' : name)
+        .replace(/[\u0000-\u001f\u007f\\/:*?"<>|%&=;,]/g, '_')
+        .replace(/\s+/g, ' ')
+        .replace(/^[\s.]+|[\s.]+$/g, '')
+        .slice(0, 100)
+        .replace(/[\s.]+$/, '');
+    },
+
+    /**
+     * Drop `ext` (with its dot, e.g. '.tsv') from the end of a typed name,
+     * ignoring case, so that "flu.tsv" typed for a TSV download is "flu" and
+     * the saved name is flu.tsv rather than flu.tsv.tsv. Only the format's
+     * own extension is removed, and never the whole name.
+     */
+    stripExtension: function (name, ext) {
+      name = String(name === undefined || name === null ? '' : name);
+      if (!ext || name.length <= ext.length) { return name; }
+      if (name.slice(-ext.length).toLowerCase() === ext.toLowerCase()) {
+        return name.slice(0, -ext.length);
+      }
+      return name;
     },
 
     /**
@@ -703,6 +776,36 @@ define([], function () {
       }
       // Fallback to pk
       return config ? config.pk : 'id';
+    },
+
+    /**
+     * Choices for the FASTA sequence ID dropdown, grouped for <optgroup>s.
+     *
+     * `current` is the field already selected. If it is not one of the
+     * offered identifiers -- a saved format from before the list was curated,
+     * say -- it is returned in its own group rather than silently replaced,
+     * so applying a saved format never changes what it produces.
+     *
+     * @param {string} dataType - Collection the sequences come from
+     * @param {string} [current] - Currently selected field
+     * @returns {Array<{label: string, fields: Array<{field: string, label: string}>}>}
+     */
+    getFastaIdChoices: function (dataType, current) {
+      var fields = fastaIdFields[dataType];
+      if (!fields) {
+        // A collection with no curated list: offer its default ID only.
+        var fallback = this.getDefaultIdField(dataType);
+        fields = [{ field: fallback, label: fallback, unique: true }];
+      }
+      var groups = [
+        { label: 'Unique in BV-BRC', fields: fields.filter(function (f) { return f.unique; }) },
+        { label: 'External IDs (can repeat across BV-BRC records)', fields: fields.filter(function (f) { return !f.unique; }) }
+      ];
+      var offered = fields.some(function (f) { return f.field === current; });
+      if (current && !offered) {
+        groups.push({ label: 'From saved format', fields: [{ field: current, label: current }] });
+      }
+      return groups.filter(function (g) { return g.fields.length; });
     },
 
     /**
