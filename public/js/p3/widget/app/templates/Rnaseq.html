@@ -52,12 +52,13 @@
           <br>
           <div class="appsublabel">Name each condition, then pick one for the read files you send to Selected Libraries.</div>
         </div>
+        <!-- Condition Name and the list below match the Contrasts list's width -->
         <div class="appRow" data-dojo-attach-point="advrow">
-          <div data-dojo-type="dijit/form/ValidationTextBox" name="condition" data-dojo-attach-point="condition" style="width:300px" required="false" data-dojo-props="disabled: true, missingMessage:'Name of condition',trim:true,placeHolder:'Condition Name'"></div>
-          <i data-dojo-attach-event="click:onAddCondition" class="fa icon-plus-circle fa-lg"></i>
+          <div data-dojo-type="dijit/form/ValidationTextBox" name="condition" data-dojo-attach-point="condition" style="width:525px; max-width:100%;" required="false" data-dojo-props="disabled: true, missingMessage:'Name of condition',trim:true,placeHolder:'Condition Name'"></div>
+          <i data-dojo-attach-event="click:onAddCondition" class="fa icon-plus-circle fa-lg" style="margin-left:6px"></i>
         </div>
         <div class="appRow">
-          <table class="librarytable disabled" frame="box" data-dojo-attach-point="condTable" style="width:300px;">
+          <table class="librarytable disabled standardField" frame="box" data-dojo-attach-point="condTable">
             <tbody data-dojo-attach-point="condTableBody">
             </tbody>
           </table>

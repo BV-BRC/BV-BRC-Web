@@ -652,6 +652,7 @@ div.appsublabel {
     width: 529px;
 }
 :is(.App, .PanelForm) .checkboxGrid .dojoxCheckedMultiSelectWrapper {
+    width: 100%;
     height: auto;
     overflow: visible;
     padding: 0;
@@ -705,4 +706,21 @@ div.appsublabel {
     width: 529px;
     max-width: 100%;
     box-sizing: border-box;
+}
+/* The gap between a form's description and its first box is 10px. Forms
+   whose first boxes sit in layout tables lose 2px to each table's cell
+   spacing, so those tables start 2px (or 4px, for a table inside a table)
+   higher. Meta-CATS also has an empty table ahead of its real one. */
+.PrimerDesign .formFieldsContainer > table.assemblyblocks:first-of-type,
+.Expression .formFieldsContainer > table.assemblyblocks:first-of-type,
+.MetaCATS .formFieldsContainer > table:not(.assemblyblocks) {
+    margin-top: 8px;
+}
+.MetaCATS .formFieldsContainer > table.assemblyblocks {
+    margin-top: 0;
+}
+.GeneTree .formFieldsContainer > table.assemblyblocks:first-of-type,
+.PhylogeneticTree .formFieldsContainer > table.assemblyblocks,
+.ViralGenomeTree .formFieldsContainer > table.assemblyblocks:first-of-type {
+    margin-top: 6px;
 }
