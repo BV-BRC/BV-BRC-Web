@@ -3,7 +3,7 @@
         <div class="appTemplate">
             <div class="appTitle">
                 <span class="breadcrumb">Services</span>
-                <h3>Synteny Graph (Panaconda)</h3>
+                <h1 class="appHeader">Synteny Graph (Panaconda)</h1>
                 <p>Construct a pan-genome synteny graph from selected genomes or genome groups using context-guided protein family collinearity.
                 Panaconda resolves repetitive gene families into syntenic contexts to uncover discrete comparative genomic and assembly phenomena:
                 <b>Superbubbles</b> (bounded allelic/accessory cassettes), <b>Copy Number Variants</b> (tandem expansions &amp; dispersed paralogs),
@@ -21,97 +21,121 @@
                 <input data-dojo-type="dijit/form/NumberTextBox" value="1" required="true"
                         data-dojo-attach-point="workinggroup" data-dojo-props="constraints:{min:1,max:500},"/>
             </div>
-            <div style="margin-top:10px" class="appBox appShadow">
-                <div class="headerrow">
-                    <div style="width:90%;display:inline-block;">
-                        <label class="appBoxLabel">Comparison Genomes &amp; Graph Parameters</label>
-                        <div name="comparisoninfo" class="infobox iconbox infobutton dialoginfo">
-                            <i class="fa icon-info-circle fa"></i>
+
+            <!-- Input Genomes and Selected Genomes, as Input File and Selected
+                 Libraries on the read services -->
+            <table class="equalHeightBoxes" style="width:100%">
+                <tr>
+                    <td style="width:50%; vertical-align:top">
+                        <div class="appBox appShadow">
+                            <div class="headerrow">
+                                <div style="width:85%;display:inline-block;">
+                                    <label class="appBoxLabel">Input Genomes</label>
+                                    <div name="input-genomes" class="infobox iconbox infobutton dialoginfo">
+                                        <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
+                                    </div>
+                                </div>
+                                <div class="appRow">
+                                    <div style="width:100%;display:inline-block;">
+                                        <div class="appsublabel" style="display:inline-block;">Send to Selected Genomes</div>  <i data-dojo-attach-point="submit_selected_libs_validation_message"></i>
+                                        <div style="width:40%; display:inline-block;"></div>
+                                        <i data-dojo-attach-event="click:onAddGenomes" class="fa icon-arrow-circle-o-right fa-lg"></i>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="appRow">
+                                <label class="paramlabel" style="font-weight: bold;">Select a Genome</label><br>
+                                <div data-dojo-type="p3/widget/GenomeNameSelector" name="comp_genome_id" class="readField"
+                                    data-dojo-attach-point="comp_genome_id" required="false"></div>
+                            </div>
+                            <div class="appRow">
+                                <label class="paramlabel" style="font-weight: bold;">Genome Group</label><br>
+                                <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="user_genome_group"
+                                    style="width:300px" required="false" data-dojo-attach-point="user_genome_group"
+                                    data-dojo-props="type:['genome_group'],multi:false,promptMessage:'Select a genome group from your workspace',placeHolder:'Genome group'"></div>
+                            </div>
                         </div>
-                    </div>
-                </div>
-              <div class="appRow">
-                <label class="paramlabel">Output Folder</label><br>
-                <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="output_path" data-dojo-attach-point="output_path" style="width:300px" required="true" data-dojo-props="title:'Select an Output Folder',autoSelectCurrent:true,selectionText:'Destination',type:['folder'],multi:false" data-dojo-attach-event="onChange:onOutputPathChange"></div>
-              </div>
-              <div class="appRow">
-                <label class="paramlabel">Output Name</label><span class="charError" style="color:red; font-size:8pt; padding-left:10px; font-weight:bold">&nbsp;</span><br>
-                <div data-dojo-type="p3/widget/WorkspaceFilenameValidationTextBox" data-dojo-attach-event="onChange:checkOutputName" name="output_file" data-dojo-attach-point="output_file" style="width:300px" required="true" data-dojo-props="intermediateChanges:true,missingMessage:'Name must be provided for the job result',trim:true,placeHolder:'Output Name'"></div>
-              </div>
-                <div class="appRow">
-                    <div class="appRowSegment" style="text-align:left;margin:0 0 0 0">
-                            <label class="paramlabel" title="Taxonomic level used to calculate and color node neighborhood diversity">Node Diversity Metric</label><br>
-                            <select data-dojo-type="dijit/form/Select" name="diversity" data-dojo-attach-point="diversity"
-                            style="width:300px" required="false"
-                            data-dojo-props="intermediateChanges:true,trim:true">
-                                <option value="species">Species</option>
-                                <option value="genus">Genus</option>
-                        </select>
-                    </div>
-                    <div class="appRowSegment" style="text-align:left;margin:0 0 0 0">
-                        <label class="paramlabel" title="Protein homology family vocabulary used to group orthologous/paralogous genes">Homology Family Type</label><br>
-                            <select data-dojo-type="dijit/form/Select" name="alpha" data-dojo-attach-point="alpha"
-                            style="width:300px" required="false"
-                            data-dojo-props="intermediateChanges:true,trim:true">
-                                <option value="pgfam_id">PG-Fam (Cross-Genus Global Family)</option>
-                                <option value="plfam_id">PL-Fam (Genus-Specific Local Family)</option>
-                                <option value="figfam_id">FIGfam (Isofunctional Protein Family)</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="appRow" style="margin:0 0 0 0">
-                    <div class="appRowSegment" style="text-align:left;margin:0 0 0 0">
-                        <label class="paramlabel" title="Collinear gene k-mer window size (k=3..9) used to split paralogs by flanking syntenic context">Synteny Window (k-length)</label><br>
-                        <div class="insertspinner" name="ksize"
-                                data-dojo-type="dijit/form/NumberSpinner"
-                                data-dojo-attach-point="ksize"
-                                data-dojo-props="value:3, smallDelta:1, constraints:{min:3,max:9,places:0}"></div>
-                    </div>
-                    <div class="appRowSegment" style="text-align:left;margin:10px 0 0 0">
-                        <label class="paramlabel" title="Scope over which paralogous gene occurrences are separated into distinct syntenic nodes">Paralog Resolution Context</label><br>
-                        <select data-dojo-type="dijit/form/Select" name="context" data-dojo-attach-point="context"
-                                style="width:160px" required="false"
-                                data-dojo-props="intermediateChanges:true,trim:true">
-                            <option value="genome">Genome</option>
-                            <option value="contig">Sequence (Contig)</option>
-                            <option value="feature">Feature (Local)</option>
-                        </select>
+                    </td>
+                    <td style="width:50%; vertical-align:top">
+                        <div class="appBox appShadow libraryBox">
+                            <div class="headerrow">
+                                <label class="appBoxLabel">Selected Genomes</label>
+                                <div class="infobox iconbox" data-help="Genomes and genome groups added with the arrow. Remove by selecting the 'x'.">
+                                  <i class="fa icon-question-circle fa"></i>
+                                </div>
+                                <br>
+                                <div class="appsublabel">Place genomes here using the arrow button.</div>
+                            </div>
+                            <div class="appRow libraryTableRow" style="width:100%; margin-top:10px; text-align: center;">
+                                <table class="librarytable" frame="box" data-dojo-attach-point="genomeTable"
+                                    style="margin:0 10px; width:calc(100% - 20px);">
+                                    <tbody data-dojo-attach-point="genomeTableBody">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+
+            <div class="appBox appShadow">
+                <div class="headerrow">
+                    <label class="appBoxLabel">Parameters</label>
+                    <div name="parameters" class="infobox iconbox infobutton dialoginfo">
+                        <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
                     </div>
                 </div>
                 <div class="appRow">
-                    <label>Add Genomes To Compare</label><br>
-                    <div style="width:85%;display:inline-block;"
-                            data-dojo-type="p3/widget/GenomeNameSelector" name="comp_genome_id" maxHeight=200
-                            required="false" data-dojo-attach-point="comp_genome_id"
-                            data-dojo-props="placeHolder:'e.g. M. tuberculosis CDC1551'"></div>
-                    <div style="width:10%;display:inline-block;"><i
-                            data-dojo-attach-event="click:onAddGenome"
-                            class="fa icon-plus-circle fa-lg"></i></div>
-                    <br>
-                    <label>Select Genome Group</label><br>
-                    <div style="width:85%;display:inline-block;"
-                            data-dojo-type="p3/widget/WorkspaceObjectSelector" name="user_genome_group"
-                            required="false" data-dojo-attach-point="user_genome_group"
-                            data-dojo-props="type:['genome_group'],multi:false,promptMessage:'Select a genome group from your workspace for comparison',missingMessage:'Genome group is optional.', placeHolder:'Optional'"></div>
-                    <div style="width:10%;display:inline-block;"><i
-                            data-dojo-attach-event="click:onAddGenomeGroup"
-                            class="fa icon-plus-circle fa-lg"></i></div>
-                    <br>
+                    <label class="paramlabel" title="Scope over which paralogous gene occurrences are separated into distinct syntenic nodes">Paralog Resolution Context</label><br>
+                    <select data-dojo-type="dijit/form/Select" name="context" data-dojo-attach-point="context"
+                        class="standardField" required="false"
+                        data-dojo-props="intermediateChanges:true,trim:true">
+                        <option value="genome">Genome</option>
+                        <option value="contig">Sequence (Contig)</option>
+                        <option value="feature">Feature (Local)</option>
+                    </select>
                 </div>
-
                 <div class="appRow">
-                    <label>Selected Genomes &amp; Groups</label>
+                    <label class="paramlabel" title="Taxonomic level used to calculate and color node neighborhood diversity">Node Diversity Metric</label><br>
+                    <select data-dojo-type="dijit/form/Select" name="diversity" data-dojo-attach-point="diversity"
+                        class="standardField" required="false"
+                        data-dojo-props="intermediateChanges:true,trim:true">
+                        <option value="species">Species</option>
+                        <option value="genus">Genus</option>
+                    </select>
                 </div>
-
-                <div class="appRow" style="width:90%; margin-top:10px; text-align: center;">
-                    <table class="librarytable" frame="box" data-dojo-attach-point="genomeTable"
-                            style='margin:0 0 0 10px; width:100%;'>
-                        <tbody data-dojo-attach-point="genomeTableBody">
-
-                        </tbody>
-                    </table>
+                <div class="appRow">
+                    <label class="paramlabel" title="Protein homology family vocabulary used to group orthologous/paralogous genes">Homology Family Type</label><br>
+                    <select data-dojo-type="dijit/form/Select" name="alpha" data-dojo-attach-point="alpha"
+                        class="standardField" required="false"
+                        data-dojo-props="intermediateChanges:true,trim:true">
+                        <option value="pgfam_id">PG-Fam (Cross-Genus Global Family)</option>
+                        <option value="plfam_id">PL-Fam (Genus-Specific Local Family)</option>
+                        <option value="figfam_id">FIGfam (Isofunctional Protein Family)</option>
+                    </select>
                 </div>
-
+                <div class="appRow">
+                    <label class="paramlabel" title="Collinear gene k-mer window size (k=3..9) used to split paralogs by flanking syntenic context">Synteny Window (k-length)</label><br>
+                    <div name="ksize" data-dojo-type="dijit/form/NumberSpinner" data-dojo-attach-point="ksize"
+                        class="insertspinner"
+                        data-dojo-props="value:3, smallDelta:1, constraints:{min:3,max:9,places:0}"></div>
+                </div>
+                <div class="appRow">
+                    <label class="paramlabel">Output Folder</label><br>
+                    <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="output_path" class="standardField"
+                        data-dojo-attach-point="output_path" required="true"
+                        data-dojo-props="title:'Select an Output Folder',autoSelectCurrent:true,selectionText:'Destination',type:['folder'],multi:false"
+                        data-dojo-attach-event="onChange:onOutputPathChange"></div>
+                </div>
+                <div class="appRow">
+                    <label class="paramlabel">Output Name</label><span class="charError"
+                        style="color:red; font-size:8pt; padding-left:10px; font-weight:bold">&nbsp;</span><br>
+                    <div data-dojo-type="p3/widget/WorkspaceFilenameValidationTextBox"
+                        data-dojo-attach-event="onChange:checkOutputName" name="output_file" class="standardField"
+                        data-dojo-attach-point="output_file" required="true"
+                        data-dojo-props="intermediateChanges:true,missingMessage:'Name must be provided for the job result',trim:true,placeHolder:'Output Name'">
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -133,6 +157,6 @@
                 </div>
             </div>
         </div>
-    
+
 
 </form>
