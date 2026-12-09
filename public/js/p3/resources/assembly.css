@@ -575,6 +575,7 @@ div.appsublabel {
 .RNASeq .appBox,
 .TnSeq .appBox,
 .ComparativeSystems .appBox,
+.SyntenyGraph .appBox,
 .ProteomeComparison .appBox,
 .App table.equalHeightBoxes .appBox {
     padding-right: 10px;
