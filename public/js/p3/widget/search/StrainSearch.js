@@ -6,7 +6,8 @@ define([
   './TextInputEncoder',
   './FacetStoreBuilder',
   './StrainPathogenGroups',
-  './HostGroups'
+  './HostGroups',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
@@ -15,7 +16,8 @@ define([
   TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
-  hostGroupStore
+  hostGroupStore,
+  rqlValue
 ) {
 
   function sanitizeInput(str) {
@@ -77,12 +79,12 @@ define([
 
       const hostGroupValue = this.hostGroupNode.get('value')
       if (hostGroupValue !== '') {
-        queryArr.push(`eq(host_group,${sanitizeInput(hostGroupValue)})`)
+        queryArr.push(`eq(host_group,${rqlValue(hostGroupValue)})`)
       }
 
       const hostNameValue = this.hostNameNode.get('value')
       if (hostNameValue !== '') {
-        queryArr.push(`eq(host_common_name,${sanitizeInput(hostNameValue)})`)
+        queryArr.push(`eq(host_common_name,${rqlValue(hostNameValue)})`)
       }
 
       const geographicGroupValue = this.geographicGroupNode.get('value')
@@ -93,7 +95,7 @@ define([
       const isolationCountryValue = this.isolationCountryNode.get('value')
 
       if (isolationCountryValue !== '') {
-        queryArr.push(`eq(isolation_country,${sanitizeInput(isolationCountryValue)})`)
+        queryArr.push(`eq(isolation_country,${rqlValue(isolationCountryValue)})`)
       }
 
       const collectionYearFromValue = parseInt(this.collectionYearFromNode.get('value'))

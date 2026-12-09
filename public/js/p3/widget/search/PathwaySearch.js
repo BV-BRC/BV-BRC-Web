@@ -6,6 +6,7 @@ define([
   './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
@@ -14,6 +15,7 @@ define([
   TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
+  rqlValue
 ) {
 
   function sanitizeInput(str) {
@@ -68,17 +70,17 @@ define([
 
       const genomeIDValue = this.genomeIDNode.get('value')
       if (genomeIDValue !== '') {
-        queryArr.push(`eq(genome_id,${TextInputEncoder(genomeIDValue)})`)
+        queryArr.push(`eq(genome_id,${rqlValue.encode(genomeIDValue.trim())})`)
       }
 
       const brcIDValue = this.brcIDNode.get('value')
       if (brcIDValue !== '') {
-        queryArr.push(`eq(patric_id,${TextInputEncoder(brcIDValue)})`)
+        queryArr.push(`eq(patric_id,${rqlValue.encode(brcIDValue.trim())})`)
       }
 
       const pathwayIDValue = this.pathwayIDNode.get('value')
       if (pathwayIDValue !== '') {
-        queryArr.push(`eq(pathway_id,"${sanitizeInput(pathwayIDValue)}")`)
+        queryArr.push(`eq(pathway_id,${rqlValue(pathwayIDValue)})`)
       }
 
       const pathwayNameValue = this.pathwayNameNode.get('value')
@@ -88,12 +90,12 @@ define([
 
       const pathwayClassValue = this.pathwayClassNode.get('value')
       if (pathwayClassValue !== '') {
-        queryArr.push(`eq(pathway_class,"${sanitizeInput(pathwayClassValue)}")`)
+        queryArr.push(`eq(pathway_class,${rqlValue(pathwayClassValue)})`)
       }
 
       const ecNumberValue = this.ecNumberNode.get('value')
       if (ecNumberValue !== '') {
-        queryArr.push(`eq(ec_number,"${sanitizeInput(ecNumberValue)}")`)
+        queryArr.push(`eq(ec_number,${rqlValue(ecNumberValue)})`)
       }
 
       const ecDescriptionValue = this.ecDescriptionNode.get('value')
