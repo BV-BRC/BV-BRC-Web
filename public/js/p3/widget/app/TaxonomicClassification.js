@@ -348,7 +348,7 @@ define([
 
     onAddPair: function () {
       if (this.read1.searchBox.get('value') == this.read2.searchBox.get('value')) {
-        var msg = 'READ FILE 1 and READ FILE 2 cannot be the same.';
+        var msg = 'Read file 1 and Read file 2 cannot be the same.';
         new Dialog({ title: 'Notice', content: msg }).show();
         return;
       }

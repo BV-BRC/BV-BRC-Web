@@ -741,3 +741,153 @@ div.appsublabel {
     flex: 0 0 auto;
     margin: 0;
 }
+/* ---------------------------------------------------------------------
+   Modern look for every service form (tried first on Taxonomic
+   Classification). AppBase gives each service form the serviceForm class;
+   search pages share the box classes but not this one, so they keep their
+   look. Only colours, corners, shadows and type change; sizes and padding
+   stay as they are, so every field keeps its position.
+   --------------------------------------------------------------------- */
+.serviceForm .appBox.appShadow {
+    background-color: #f5f6f8;
+    border: 1px solid #dde0e4;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+}
+/* Selected Libraries / Selected Genomes table area */
+.serviceForm .libraryBox .libraryTableRow::before,
+.serviceForm .libraryBox .libraryTableRow::after {
+    border-color: #cfd4da;
+    border-radius: 6px;
+}
+/* The table draws no square border of its own over the rounded frame, and
+   its rows are clipped to the frame's corners. */
+.serviceForm .libraryBox table.librarytable {
+    border-color: transparent;
+    clip-path: inset(0 round 6px);
+}
+/* Text boxes, dropdowns and pickers */
+.serviceForm .appBox .dijitTextBox,
+.serviceForm .appBox .dijitSelect {
+    border-radius: 4px;
+}
+.serviceForm .appBox .dijitSelect .dijitArrowButton,
+.serviceForm .appBox .dijitComboBox .dijitArrowButtonContainer,
+.serviceForm .appBox .dijitComboBox .dijitArrowButton {
+    border-radius: 0 3px 3px 0;
+}
+/* Pickers and searchable dropdowns draw a square 1px white frame inside
+   the arrow box, which hid its rounded corners. */
+.serviceForm .appBox .dijitComboBox .dijitArrowButtonInner {
+    border-color: transparent;
+}
+/* Number spinners: clip the up/down arrow column to the rounded edge. */
+.serviceForm .appBox .dijitSpinner .dijitSpinnerButtonContainer {
+    border-radius: 0 3px 3px 0;
+    overflow: hidden;
+}
+.serviceForm .appBox .dijitSpinner .dijitArrowButtonInner {
+    border-color: transparent;
+}
+/* Type: every field label in one style (13px, bold, as written) in place
+   of the mix of small capitals and plain labels. Radio and checkbox
+   choices are 13px and regular weight. Help text a quieter gray;
+   placeholders upright and gray rather than italic. Box titles
+   (.appBoxLabel) keep their own style. */
+.serviceForm .appBox label:not(.appBoxLabel),
+.serviceForm .appBox .paramlabel {
+    font-size: 13px;
+    font-weight: bold;
+    text-transform: none;
+    color: #2f3a45;
+}
+.serviceForm .appBox label[for]:not(.appBoxLabel),
+.serviceForm .appBox label:not(.appBoxLabel):has(input),
+.serviceForm .appBox .dijitRadio + label:not(.appBoxLabel),
+.serviceForm .appBox .dijitCheckBox + label:not(.appBoxLabel) {
+    font-weight: normal;
+}
+.serviceForm .appBox div.appsublabel {
+    font-size: 12px;
+    color: #5f6b7a;
+}
+.serviceForm .dijitPlaceHolder,
+.serviceForm .appBox input::placeholder {
+    font-style: normal;
+    color: #8a94a3;
+}
+/* Submit and Reset/Cancel: the primary and secondary buttons of the
+   influenza search page. AppBase tags the buttons; the extra classes keep
+   these ahead of the theme's own button rules. */
+.serviceForm .dijitReset.dijitButton.primaryButton .dijitButtonNode,
+.serviceForm .dijitReset.dijitButton.secondaryButton .dijitButtonNode {
+    min-width: 100px;
+    padding: 5px 12px;
+    border-radius: 3px;
+    background-image: none;
+    font-weight: bold;
+    box-sizing: border-box;
+}
+.serviceForm .dijitReset.dijitButton.primaryButton .dijitButtonNode {
+    background-color: #34698e;
+    border: 1px solid #09456f;
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(9, 69, 111, 0.18);
+}
+.serviceForm .dijitReset.dijitButton.primaryButton.dijitButtonHover .dijitButtonNode,
+.serviceForm .dijitReset.dijitButton.primaryButton.dijitButtonActive .dijitButtonNode {
+    background-color: #09456f;
+}
+.serviceForm .dijitReset.dijitButton.primaryButton.dijitButtonDisabled .dijitButtonNode {
+    background-color: #a3bccd;
+    border-color: #a3bccd;
+    color: #fff;
+    box-shadow: none;
+}
+.serviceForm .dijitReset.dijitButton.secondaryButton .dijitButtonNode {
+    background-color: #fff;
+    border: 1px solid #b5cde0;
+    color: #34698e;
+    box-shadow: none;
+}
+.serviceForm .dijitReset.dijitButton.secondaryButton.dijitButtonHover .dijitButtonNode,
+.serviceForm .dijitReset.dijitButton.secondaryButton.dijitButtonActive .dijitButtonNode {
+    background-color: #eaf1f7;
+    border-color: #34698e;
+}
+.serviceForm .dijitReset.dijitButton.primaryButton .dijitButtonText,
+.serviceForm .dijitReset.dijitButton.secondaryButton .dijitButtonText {
+    color: inherit;
+}
+/* Checkboxes: drawn in CSS with rounded corners instead of the theme's
+   square image. Checked boxes fill with the Submit blue and a white tick.
+   A small gap separates each box from its label. */
+.serviceForm .dijitCheckBox {
+    width: 13px;
+    height: 13px;
+    margin: 1px 5px 2px 0;
+    border: 1px solid #9aa5b1;
+    border-radius: 3px;
+    background: #fff none;
+    vertical-align: middle;
+}
+.serviceForm .dijitCheckBoxHover,
+.serviceForm .dijitCheckBoxFocused {
+    border-color: #34698e;
+}
+.serviceForm .dijitCheckBoxChecked {
+    border-color: #34698e;
+    background: #34698e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.6 3.6' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
+}
+.serviceForm .dijitCheckBoxCheckedHover {
+    background-color: #09456f;
+    border-color: #09456f;
+}
+.serviceForm .dijitCheckBoxDisabled {
+    border-color: #ccd2d8;
+    background-color: #f0f2f4;
+}
+.serviceForm .dijitCheckBoxCheckedDisabled {
+    border-color: #a3bccd;
+    background-color: #a3bccd;
+}
