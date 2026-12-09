@@ -88,6 +88,19 @@ define([
       this.value = val || fallback;
     },
 
+    // Most forms' baseClass is 'App <Name>'. On every resize, dijit's
+    // _ContentPaneResizeMixin toggles the class baseClass + 'SingleChild' on
+    // the form, which with a two-word baseClass is 'App <Name>SingleChild',
+    // so turning it off also strips 'App', and every '.App ...' style (field
+    // widths, Selected Libraries, Selected Genomes) drops away until reload.
+    // Put 'App' back whenever the template gave the form one.
+    _checkIfSingleChild: function () {
+      this.inherited(arguments);
+      if (this.containerNode && /(^|\s)App(\s|$)/.test(this.baseClass || '')) {
+        domClass.add(this.containerNode, 'App');
+      }
+    },
+
     gethelp: function () {
 
       if (this.applicationHelp) {
