@@ -575,6 +575,7 @@ div.appsublabel {
 .RNASeq .appBox,
 .TnSeq .appBox,
 .ComparativeSystems .appBox,
+.SyntenyGraph .appBox,
 .ProteomeComparison .appBox,
 .App table.equalHeightBoxes .appBox {
     padding-right: 10px;
@@ -712,15 +713,31 @@ div.appsublabel {
    spacing, so those tables start 2px (or 4px, for a table inside a table)
    higher. Meta-CATS also has an empty table ahead of its real one. */
 .PrimerDesign .formFieldsContainer > table.assemblyblocks:first-of-type,
-.Expression .formFieldsContainer > table.assemblyblocks:first-of-type,
 .MetaCATS .formFieldsContainer > table:not(.assemblyblocks) {
     margin-top: 8px;
 }
 .MetaCATS .formFieldsContainer > table.assemblyblocks {
     margin-top: 0;
 }
-.GeneTree .formFieldsContainer > table.assemblyblocks:first-of-type,
-.PhylogeneticTree .formFieldsContainer > table.assemblyblocks,
-.ViralGenomeTree .formFieldsContainer > table.assemblyblocks:first-of-type {
+.GeneTree .formFieldsContainer > table.assemblyblocks:first-of-type {
     margin-top: 6px;
+}
+/* Meta-CATS Group names: the name box and the Change group button share one
+   standard-width row (529px: the 527px fields plus their borders), so the
+   row ends with Metadata and the feature group picker's search box. */
+.MetaCATS .groupNameField {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 529px;
+    max-width: 100%;
+}
+.MetaCATS .groupNameField .dijitComboBox {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+}
+.MetaCATS .groupNameField .dijitButton {
+    flex: 0 0 auto;
+    margin: 0;
 }

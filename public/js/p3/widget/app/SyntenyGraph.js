@@ -15,11 +15,13 @@ define([
 	return declare([AppBase], {
 		"baseClass": "SyntenyGraph",
 		applicationName: "SyntenyGraph",
+		applicationLabel: "Synteny Graph (Panaconda)",
+		pageTitle: "Synteny Graph (Panaconda) Service | BV-BRC",
 		templateString: Template,
         requireAuth: true,
         result_grid: null,
         defaultPath: "",
-		startingRows: 10,
+		startingRows: 6,
 		maxGenomes: 400,
         data: null,
 	    genomeToAttachPt: ["comp_genome_id"],
@@ -131,6 +133,32 @@ define([
 			return (success);
 		},
 
+		// The Send to Selected Genomes arrow: adds the genome and/or genome
+		// group, whichever is filled in and not already in Selected Genomes.
+		onAddGenomes: function(){
+			var listed = function(key, value){
+				return query(".genomedata").some(function(td){
+					return td.genomeRecord && td.genomeRecord[key] === value;
+				});
+			};
+			var genomeBox = this.comp_genome_id;
+			var groupBox = this.user_genome_group.searchBox;
+			this.sendToSelected([
+				{
+					value: function(){ return genomeBox.get("value"); },
+					isNew: function(){ return !listed("comp_genome_id", genomeBox.get("value")); },
+					add: lang.hitch(this, "onAddGenome"),
+					clear: function(){ genomeBox.set("value", ""); }
+				},
+				{
+					value: function(){ return groupBox.get("value"); },
+					isNew: function(){ return !listed("user_genome_group", groupBox.value); },
+					add: lang.hitch(this, "onAddGenomeGroup"),
+					clear: function(){ groupBox.set("value", ""); }
+				}
+			], "Choose a genome or genome group that is not already in Selected Genomes.");
+		},
+
 		onAddGenomeGroup: function(){
 			var lrec = {};
 			var chkPassed = this.ingestAttachPoints(this.genomeGroupToAttachPt, lrec);
@@ -159,7 +187,9 @@ define([
                 this.totalGroups += 1;
                 this.getGListValues();
 				this.increaseGenome();
+				return true;
 			}
+			return false;
 		},
 
 		makeFeatureGroupName: function(){
@@ -263,7 +293,9 @@ define([
 				}));
 				this.increaseGenome();
                 this.getGListValues();
+				return true;
 			}
+			return false;
 		},
 
         checkSubmit: function(){

@@ -88,6 +88,42 @@ define([
       this.value = val || fallback;
     },
 
+    // Most forms' baseClass is 'App <Name>'. On every resize, dijit's
+    // _ContentPaneResizeMixin toggles the class baseClass + 'SingleChild' on
+    // the form, which with a two-word baseClass is 'App <Name>SingleChild',
+    // so turning it off also strips 'App', and every '.App ...' style (field
+    // widths, Selected Libraries, Selected Genomes) drops away until reload.
+    // Put 'App' back whenever the template gave the form one.
+    _checkIfSingleChild: function () {
+      this.inherited(arguments);
+      if (this.containerNode && /(^|\s)App(\s|$)/.test(this.baseClass || '')) {
+        domClass.add(this.containerNode, 'App');
+      }
+    },
+
+    // Help buttons whose text lives here in the web repo rather than on the
+    // service's docs page: give the button a data-help attribute (and not
+    // the infobutton class, which gethelp() fills from the docs). Shown on
+    // hover, styled like the docs tooltips.
+    setupHelpText: function () {
+      query('[data-help]', this.domNode).forEach(function (item) {
+        var tip = new TooltipDialog({
+          content: item.getAttribute('data-help'),
+          'class': 'helpTooltip',
+          style: 'max-width: 350px;',
+          onMouseLeave: function () {
+            popup.close(tip);
+          }
+        });
+        on(item, 'mouseover', function () {
+          popup.open({ popup: tip, around: item });
+        });
+        on(item, 'mouseout', function () {
+          popup.close(tip);
+        });
+      });
+    },
+
     gethelp: function () {
 
       if (this.applicationHelp) {
@@ -191,6 +227,7 @@ define([
       }
 
       this.gethelp();
+      this.setupHelpText();
       Topic.subscribe('/upload', lang.hitch(this, 'onUploadMessage'));
       Topic.subscribe('/UploaderDialog', lang.hitch(this, function (msg) {
         if (msg && msg.type == 'UploaderClose') {

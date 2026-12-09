@@ -31,45 +31,6 @@
           <table>
             <tr>
               <td>
-                <div class="appBox appShadow">
-                  <div class="headerrow">
-                    <div style="width:85%;display:inline-block;">
-                      <label class="appBoxLabel">Parameters</label>
-                        <div name="parameters" class="infobox iconbox infobutton dialoginfo">
-                        <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
-                        </div>
-                    </div>
-                  </div>
-                  <div class="appRow">
-                    <div class="appRowSegment" style="margin-left: 0px; text-align:left; width:96%">
-                      <label>P-value</label><br>
-                      <div data-dojo-type="dijit/form/NumberTextBox"
-                        name="p_value" required="true" class="standardField" data-dojo-attach-point="p_value" value="0.05"
-                        data-dojo-props="constraints: {pattern: '0.######'},regExp:'^0?\.[0-9]+$',invalidMessage:'Enter a p-value between 0 and 1.',intermediateChanges:true,missingMessage:'Provide p-value',trim:true,placeHolder:'p-value'">
-                      </div>
-                    </div>
-                  </div>
-                  <div class="appRow">
-                    <label class="paramlabel">Output Folder</label><br>
-                    <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="output_path"
-                      class="standardField" data-dojo-attach-point="output_path" required="true"
-                      data-dojo-props="title:'Select an Output Folder',autoSelectCurrent:true,selectionText:'Destination',type:['folder'],multi:false"
-                      data-dojo-attach-event="onChange:onOutputPathChange"></div>
-                  </div>
-                  <div class="appRow">
-                    <label class="paramlabel">Output Name</label><span class="charError"
-                      style="color:red; font-size:8pt; padding-left:10px; font-weight:bold">&nbsp;</span><br>
-                    <div data-dojo-type="p3/widget/WorkspaceFilenameValidationTextBox"
-                      data-dojo-attach-event="onChange:checkOutputName" name="output_file"
-                      class="standardField" data-dojo-attach-point="output_file" required="true"
-                      data-dojo-props="intermediateChanges:true,missingMessage:'Name must be provided for the job result',trim:true,placeHolder:'Output Name'">
-                    </div>
-                  </div>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>
 
                 <div class="appBox appShadow">
                   <div class="headerrow">
@@ -167,13 +128,16 @@
                                 <label class="paramlabel">Group names</label><br>
                                 <div data-dojo-type="dojo/store/Memory" data-dojo-attach-point="name_store"
                                   name="name_store" data-dojo-id="name_store"></div>
-                                <div data-dojo-type="dijit/form/ComboBox"
-                                  data-dojo-props="store:name_store, searchAttr:'id'" name="name_list"
-                                  data-dojo-attach-point="name_list">
+                                <!-- The box and Change group span the same width as Metadata -->
+                                <div class="groupNameField">
+                                  <div data-dojo-type="dijit/form/ComboBox"
+                                    data-dojo-props="store:name_store, searchAttr:'id'" name="name_list"
+                                    data-dojo-attach-point="name_list">
+                                  </div>
+                                  <div data-dojo-attach-point="updateName" data-dojo-type="dijit/form/Button"
+                                    data-dojo-attach-event="click:updateGroup">
+                                    Change group</div>
                                 </div>
-                                <div data-dojo-attach-point="updateName" data-dojo-type="dijit/form/Button"
-                                  data-dojo-attach-event="click:updateGroup">
-                                  Change group</div>
                               </div>
                             </div>
 
@@ -269,6 +233,45 @@
 
 
 
+            </tr>
+            <tr>
+              <td>
+                <div class="appBox appShadow">
+                  <div class="headerrow">
+                    <div style="width:85%;display:inline-block;">
+                      <label class="appBoxLabel">Parameters</label>
+                        <div name="parameters" class="infobox iconbox infobutton dialoginfo">
+                        <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
+                        </div>
+                    </div>
+                  </div>
+                  <div class="appRow">
+                    <div class="appRowSegment" style="margin-left: 0px; text-align:left; width:96%">
+                      <label class="paramlabel">P-value threshold</label><br>
+                      <input data-dojo-type="dijit/form/NumberTextBox" name="p_value" required="true"
+                        data-dojo-attach-point="p_value" value="0.05" style="width: 100px;"
+                        data-dojo-props="constraints:{min:0, max:1.0, places:'0,5'},
+                          invalidMessage:'Enter a number between 0-1.0', missingMessage:'Provide a p-value', trim:true">
+                    </div>
+                  </div>
+                  <div class="appRow">
+                    <label class="paramlabel">Output Folder</label><br>
+                    <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="output_path"
+                      class="standardField" data-dojo-attach-point="output_path" required="true"
+                      data-dojo-props="title:'Select an Output Folder',autoSelectCurrent:true,selectionText:'Destination',type:['folder'],multi:false"
+                      data-dojo-attach-event="onChange:onOutputPathChange"></div>
+                  </div>
+                  <div class="appRow">
+                    <label class="paramlabel">Output Name</label><span class="charError"
+                      style="color:red; font-size:8pt; padding-left:10px; font-weight:bold">&nbsp;</span><br>
+                    <div data-dojo-type="p3/widget/WorkspaceFilenameValidationTextBox"
+                      data-dojo-attach-event="onChange:checkOutputName" name="output_file"
+                      class="standardField" data-dojo-attach-point="output_file" required="true"
+                      data-dojo-props="intermediateChanges:true,missingMessage:'Name must be provided for the job result',trim:true,placeHolder:'Output Name'">
+                    </div>
+                  </div>
+                </div>
+              </td>
             </tr>
             <!-- </td> -->
           </table>
