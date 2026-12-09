@@ -293,6 +293,30 @@ eq(genome_id,*)&genome(and(eq(species,Escherichia coli),
 
 **2. Joins are expensive.** `genome_feature keyword(polymerase)` is 1.1s unjoined vs 19.7s with a `genome(...)` join. Don't add one to a query that doesn't need it — especially not to count queries.
 
+### Building RQL values: use `util/rqlValue.js` (rules in `p3_api/Docs/RQL_VALUES.md`)
+
+Quote every free-text value (`%22…%22`) and percent-encode every byte except `A-Za-z0-9-_.~`. That is
+stricter than `encodeURIComponent`, which leaves `! ' ( ) *` bare, and `( ) '` are RQL syntax:
+
+```javascript
+'eq(product,' + rqlValue(name) + ')'            'in(segment,' + rqlValue.list(names) + ')'
+```
+
+Ids, numbers, dates and `*` are not quoted; field names are never encoded. The RQL string then travels
+as-is in a URL query string or an `rqlquery` POST body, and is `encodeURIComponent`-ed **once** only inside a
+URL parameter or the hidden-form `rql=` field. `sanitizeInput` (it deletes `( ) . * | [ ]`) is not a substitute:
+it turns `Enoyl-CoA hydratase (EC 4.2.1.17)` into a query that matches nothing.
+
+`lib/tests/rqlSites.test.js` enforces this as a **ratchet**: `lib/rqlSites.js` finds every client site that
+builds RQL from a non-literal value, and sites that predate the helper are listed in `rqlSites.baseline.json`.
+That list may only shrink; a new unquoted or weakly encoded site fails the build. It also fails on an
+operator name the API does not know (that is how `betweeen(` was found). After *fixing* sites, run
+`node scripts/audit-rql-values.js --update-baseline`; never to make a new site pass.
+`node scripts/audit-rql-values.js` prints the full report. The scan reads code, so it cannot see a query
+assembled across functions; a value that reaches the expression as a bare variable is graded `review`, not `flag`.
+The server still mishandles `( ) ' ! *` even when correctly encoded (API defect D1), so fixing a site does not
+make those values work until the API is fixed.
+
 ### RQL Queries in HTML Attributes (HTML-entity decoding pitfall)
 
 RQL queries are joined with `&` (e.g. `keyword(carsonella)&gt(completion_date,NOW-1YEARS)&ne(genome_status,Deprecated)`). When such a query is **string-concatenated into an HTML `href` and rendered via `innerHTML`** (or `set('content', ...)`), the browser's HTML parser decodes `&gt`, `&lt`, `&ge`, `&le` into `>`, `<`, etc. — **even without a trailing `;`**, because these are legacy named entities. This silently corrupts the query: `&gt(completion_date,...)` becomes `>(completion_date,...)`, which the rql parser mis-parses (gluing `>` onto the previous token, e.g. producing a bogus `keywordgt` operator → Solr `400 undefined field object`). Note `&ne`, `&and`, `&or`, `&eq` are NOT entities, so only the `gt`/`lt`/`ge`/`le` comparison operators corrupt.
