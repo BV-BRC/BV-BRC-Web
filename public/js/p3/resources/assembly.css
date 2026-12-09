@@ -713,7 +713,6 @@ div.appsublabel {
    spacing, so those tables start 2px (or 4px, for a table inside a table)
    higher. Meta-CATS also has an empty table ahead of its real one. */
 .PrimerDesign .formFieldsContainer > table.assemblyblocks:first-of-type,
-.Expression .formFieldsContainer > table.assemblyblocks:first-of-type,
 .MetaCATS .formFieldsContainer > table:not(.assemblyblocks) {
     margin-top: 8px;
 }
