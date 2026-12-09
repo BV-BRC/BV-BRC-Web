@@ -938,6 +938,13 @@ define([
           title: 'Reset column preferences for the selected scope',
           onClick: () => updatePreferences('reset')
         }).placeAt(actions);
+        if (!grid.columnPreferences.syncsWithWorkspace) {
+          const hint = domConstruct.create('p', { 'class': 'SelectColumnsGuestHint' }, preferencesPanel);
+          domConstruct.create('span', { textContent: 'Preferences are saved in this browser. ' }, hint);
+          const signIn = domConstruct.create('a', { href: '/login', 'class': 'loginLink', textContent: 'Sign in' }, hint);
+          signIn.onclick = () => { this.SelectColumnsDialog.hide(); };
+          domConstruct.create('span', { textContent: ' to save them to your Workspace.' }, hint);
+        }
         if (result) (result.action === 'save' ? save : reset).focus();
       }
       const subRow = grid.subRows[0];

@@ -56,8 +56,9 @@
     gap: 4px;
     cursor: pointer;
 }
-.SelectColumnsPreferences [role="status"]:not(:empty) {
-    margin-top: 6px;
+.SelectColumnsPreferences [role="status"]:not(:empty),
+.SelectColumnsGuestHint {
+    margin: 6px 0 0;
 }
 .SelectColumnsSection {
     margin-bottom: 14px;
