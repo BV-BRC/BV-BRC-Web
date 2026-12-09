@@ -291,11 +291,5 @@
     "public/js/p3/widget/viewer/_GenomeList.js | in | genome_id_a | genome_ids.join(',')": 1,
     "public/js/p3/widget/viewer/_GenomeList.js | in | genome_id_b | genome_ids.join(',')": 1
   },
-  "unknownOperators": {
-    "public/js/p3/widget/search/AntibioticSearch.js | betweeen": 1,
-    "public/js/p3/widget/search/GenomicFeatureSearch.js | betweeen": 1,
-    "public/js/p3/widget/search/GenomicSequenceSearch.js | betweeen": 1,
-    "public/js/p3/widget/search/ProteinSearch.js | betweeen": 1,
-    "public/js/p3/widget/search/TranscriptomicExperimentSearch.js | betweeen": 1
-  }
+  "unknownOperators": {}
 }
