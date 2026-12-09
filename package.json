@@ -61,6 +61,7 @@
     "webcola": "^3.4.0"
   },
   "devDependencies": {
+    "acorn": "^8.15.0",
     "cross-env": "^7.0.3",
     "eslint-config-airbnb-base": "^15.0.0",
     "eslint-plugin-import": "^2.29.1",
