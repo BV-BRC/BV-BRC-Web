@@ -49,6 +49,7 @@ define([
     maxGenomeLength: 250000,
     fid_value: '',
     validFasta: false,
+    validReferenceFasta: false,
     textInput: false,
     genomeGroupClassification: null,
     genomeGroupSelectedSegments: [],
@@ -69,6 +70,11 @@ define([
       _self.defaultPath = WorkspaceManager.getDefaultFolder() || _self.activeWorkspacePath;
       _self.output_path.set('value', _self.defaultPath);
       this._started = true;
+      this.own(
+        this.watch('state', lang.hitch(this, 'updateSubmitState')),
+        this.output_file.watch('state', lang.hitch(this, 'updateSubmitState'))
+      );
+      this.updateSubmitState();
       this.form_flag = false;
       this.setTooltips();
       try {
@@ -274,17 +280,12 @@ define([
         minseqs = this.input_seq_min_seqs - 1;
         minseqs_msg = 'one';
       }
-      if (fastaObject.valid && fastaObject.numseq >= minseqs) {
-        this.validFasta = true;
-        return true;
-      }
-      if (fastaObject.valid) {
+      this.validFasta = fastaObject.valid && fastaObject.numseq >= minseqs;
+      if (fastaObject.valid && !this.validFasta) {
         this.sequence_message.innerHTML = 'At least ' + minseqs_msg + ' sequence(s) are required.';
-        this.validFasta = false;
-        return false;
       }
-      this.validFasta = false;
-      return false
+      this.updateSubmitState();
+      return this.validFasta;
     },
 
     checkRefFasta: function () {
@@ -296,17 +297,46 @@ define([
       // Update the error message.
       this.fasta_reference_message.innerHTML = fastaObject.message;
       // Set the validity and check that there are is only one sequence.
-      if (fastaObject.valid && fastaObject.numseq == 1) {
-        this.validFasta = true;
+      this.validReferenceFasta = fastaObject.valid && fastaObject.numseq === 1;
+      if (fastaObject.valid && !this.validReferenceFasta) {
+        this.fasta_reference_message.innerHTML = 'Only one sequence is allowed.';
+      }
+      this.updateSubmitState();
+      return this.validReferenceFasta;
+    },
+
+    onChangeOutputName: function () {
+      this.checkOutputName();
+      this.updateSubmitState();
+    },
+
+    isPastedInputValid: function () {
+      if (this.fasta_keyboard_input.disabled) {
         return true;
       }
-      if (fastaObject.valid) {
-        this.fasta_reference_message.innerHTML = 'Only one sequence is allowed.';
-        this.validFasta = false;
-        return false;
+      return this.validFasta && !!this.fasta_keyboard_input.get('value')
+        && (this.fasta_keyboard_reference.disabled
+          || (this.validReferenceFasta && !!this.fasta_keyboard_reference.get('value')));
+    },
+
+    updateSubmitState: function () {
+      if (!this._started || this.submitStateUpdate) {
+        return;
       }
-      this.validFasta = false;
-      return false
+      // Let the field and AppBase state watchers finish before syncing the button.
+      this.submitStateUpdate = this.defer(function () {
+        this.submitStateUpdate = null;
+        if (domClass.contains(this.domNode, 'Working') || this.activeUploads.length
+          || !this.output_file.get('value') || this.output_file.get('state')) {
+          this.submitButton.set('disabled', true);
+        } else if (!this.fasta_keyboard_input.disabled) {
+          // Check current fields without Form.validate(), which focuses the first invalid field.
+          var ready = this.isPastedInputValid() && this._getDescendantFormWidgets().every(function (widget) {
+            return widget.disabled || !widget.isValid || widget.isValid(widget.focused);
+          });
+          this.submitButton.set('disabled', !ready);
+        }
+      });
     },
 
     initializeRefId: function () {
@@ -372,6 +402,10 @@ define([
     },
 
     validate: function (value) {
+      if (domClass.contains(this.domNode, 'Working')) {
+        this.submitButton.set('disabled', true);
+        return false;
+      }
       var def = this.inherited(arguments);
       this.genomegroup_message.innerHTML = '';
       this.genome_id_message.innerHTML = '';
@@ -412,13 +446,15 @@ define([
         }
         return id_valid && genomes_valid && def
       }
-      if (this.input_sequence.get('checked') && (!this.fasta_keyboard_input.get('value') || !this.validFasta)) {
-        // this.submitButton.set('disabled', true);
+      if (!this.isPastedInputValid()) {
         return false;
       } else if (this.input_fasta.checked == true) {
         const fastaFilePath = this.user_genomes_fasta.value;
         if (fastaFilePath) {
           when(WorkspaceManager.getObject(fastaFilePath), lang.hitch(this, function (res) {
+            if (this.user_genomes_fasta.disabled || this.user_genomes_fasta.value !== fastaFilePath) {
+              return;
+            }
             const type = res.metadata.type;
             const seqType = type.includes('protein') ? 'protein' : 'dna';
             // Workspace files are not subject to the size limit for pasted text.
