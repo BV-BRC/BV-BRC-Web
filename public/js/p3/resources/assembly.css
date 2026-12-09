@@ -720,8 +720,6 @@ div.appsublabel {
 .MetaCATS .formFieldsContainer > table.assemblyblocks {
     margin-top: 0;
 }
-.GeneTree .formFieldsContainer > table.assemblyblocks:first-of-type,
-.PhylogeneticTree .formFieldsContainer > table.assemblyblocks,
-.ViralGenomeTree .formFieldsContainer > table.assemblyblocks:first-of-type {
+.GeneTree .formFieldsContainer > table.assemblyblocks:first-of-type {
     margin-top: 6px;
 }

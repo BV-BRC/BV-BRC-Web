@@ -354,7 +354,29 @@ define([
 
     onAddCodonGroupGenome: function () {
       var groupType = 'codonGroup';
-      this.onAddGenome(groupType);
+      return this.onAddGenome(groupType);
+    },
+
+    // The Send to Selected Genomes arrow: adds the genome and/or genome
+    // group, whichever is filled in and not already in Selected Genomes.
+    // Each box is cleared once its row has been added.
+    onAddCodonGenomes: function () {
+      var genomeBox = this.codon_genome_id;
+      var groupBox = this.codon_genomes_genomegroup.searchBox;
+      this.sendToSelected([
+        {
+          value: function () { return genomeBox.get('value'); },
+          isNew: lang.hitch(this, function () { return this.checkDuplicate(genomeBox.get('value'), 'codon', 'genome_id'); }),
+          add: lang.hitch(this, 'onAddCodonGroupGenome'),
+          clear: function () { genomeBox.set('value', ''); }
+        },
+        {
+          value: function () { return groupBox.get('value'); },
+          isNew: lang.hitch(this, function () { return this.checkDuplicate(groupBox.value, 'codon', 'genomes_genomegroup'); }),
+          add: lang.hitch(this, 'onAddCodonGroupGenomeGroup'),
+          clear: function () { groupBox.set('value', ''); }
+        }
+      ], 'Choose a genome or genome group that is not already in Selected Genomes.');
     },
 
     onAddGenome: function (groupType) {
@@ -365,7 +387,7 @@ define([
       // console.log("this.genomeToAttachPt = " + this.genomeToAttachPt);
       // console.log("chkPassed = " + chkPassed + " lrec = " + lrec);
       var query = `eq(genome_id,(${lrec.codon_genome_id}))&select(genome_id,superkingdom,genome_length,contigs)&limit(1)`;
-      DataAPI.queryGenomes(query).then(lang.hitch(this, function (obj) {
+      return DataAPI.queryGenomes(query).then(lang.hitch(this, function (obj) {
         var genome_data = obj.items[0];
         /*
         if (genome_data.superkingdom && genome_data.superkingdom != 'Bacteria') {
@@ -417,8 +439,10 @@ define([
           lrec.handle = handle;
           this.selectedTR.push(lrec);
           this.increaseGenome(groupType, newGenomeIds);
+          return true;
         }
         // }
+        return false;
       }));
       // console.log(lrec);
     },
@@ -435,7 +459,7 @@ define([
 
     onAddCodonGroupGenomeGroup: function () {
       var groupType = 'codonGroup';
-      this.onAddGenomeGroup(groupType);
+      return this.onAddGenomeGroup(groupType);
     },
 
     onAddGenomeGroup: function (groupType) {
@@ -446,12 +470,12 @@ define([
       // console.log("this[groupType].genomeGroupToAttachPt = " + this[groupType].genomeGroupToAttachPt);
       // console.log("chkPassed = " + chkPassed + " lrec = " + lrec);
       var path = lrec[this[groupType].genomeGroupToAttachPt];
-      if (path == '') {
-        return;
+      if (!path) {
+        return false;
       }
       var loadingQueryString = '.loading-status-' + groupType;
       domStyle.set( query(loadingQueryString)[0], 'display', 'block');
-      when(WorkspaceManager.getObject(path), lang.hitch(this, function (res) {
+      return when(WorkspaceManager.getObject(path), lang.hitch(this, function (res) {
         domStyle.set( query(loadingQueryString)[0], 'display', 'none');
         if (typeof res.data == 'string') {
           res.data = JSON.parse(res.data);
@@ -459,9 +483,10 @@ define([
         if (res && res.data && res.data.id_list) {
           if (res.data.id_list.genome_id) {
             var newGenomeIds =  res.data.id_list.genome_id;
-            this.checkBacterialGenomes(newGenomeIds, groupType, false, path);
+            return this.checkBacterialGenomes(newGenomeIds, groupType, false, path);
           }
         }
+        return false;
       }));
 
       // console.log(lrec);
@@ -469,7 +494,7 @@ define([
 
     checkBacterialGenomes: function (genome_id_list, groupType, rerun, group_path) {
       var query = `in(genome_id,(${genome_id_list.toString()}))&select(genome_id,genome_status,superkingdom,genome_length,contigs)&limit(${genome_id_list.length})`;
-      DataAPI.queryGenomes(query).then(lang.hitch(this, function (res) {
+      return DataAPI.queryGenomes(query).then(lang.hitch(this, function (res) {
         var all_valid = true;
         var errors = {};
         res.items.forEach(lang.hitch(this, function (obj) {
@@ -493,14 +518,14 @@ define([
           }
         }));
         if (rerun) {
-          this.addGenomeGroupToTableFormFill(all_valid, genome_id_list, errors, group_path, groupType);
-        } else {
-          this.addGenomeGroupToTable(all_valid, genome_id_list, errors, group_path, groupType);
+          return this.addGenomeGroupToTableFormFill(all_valid, genome_id_list, errors, group_path, groupType);
         }
+        return this.addGenomeGroupToTable(all_valid, genome_id_list, errors, group_path, groupType);
       }));
     },
 
     addGenomeGroupToTable: function (all_valid, genome_id_list, errors, group_path, groupType) {
+      var added = false;
       var lrec = {};
       lrec.groupType = groupType;
       var chkPassed = this.ingestAttachPoints(this[groupType].genomeGroupToAttachPt, lrec);
@@ -571,6 +596,7 @@ define([
           lrec.handle = handle;
           this.selectedTR.push(lrec);
           this.increaseGenomeGroup(group_path, genome_id_list.length);
+          added = true;
         }
       }
       else {
@@ -593,6 +619,7 @@ define([
           this.genomegroup_message.innerHTML = '';
         }), 5000);
       }
+      return added;
     },
 
     onReset: function (evt) {
