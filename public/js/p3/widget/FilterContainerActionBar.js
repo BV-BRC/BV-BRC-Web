@@ -8,7 +8,8 @@ define([
   'dijit/Dialog', 'dijit/form/Button', 'dijit/form/CheckBox', 'dijit/form/RadioButton', './AdvancedSearchRowForm',
   'dijit/focus', '../util/PathJoin', '../util/constructMetadataName',
   'dojo/debounce', '../auth/authHeaders', '../util/dateRangeWithinQuery', '../util/joinTooBroad',
-  '../util/facetQuery'
+  '../util/facetQuery',
+  '../util/rqlValue'
 ], function (
   declare, ContainerActionBar, lang,
   domConstruct, domGeometry, domStyle, domClass,
@@ -19,7 +20,9 @@ define([
   Dialog, Button, CheckBox, RadioButton, AdvancedSearchRowForm,
   focusUtil, PathJoin, constructMetadataName,
   debounce, authHeader, dateRangeWithinQuery, joinTooBroad,
-  facetQuery) {
+  facetQuery,
+  rqlValue
+) {
 
   function sortByLabel(firstEl, secondEl) {
     return (firstEl['label'] < secondEl['label']) ? -1 : (firstEl['label'] > secondEl['label'] ? 1 : 0)
@@ -220,7 +223,7 @@ define([
           if (sel.op === 'between') {
             qval = `between(${sel.field},${encodeURIComponent(sel.value[0])},${encodeURIComponent(sel.value[1])})`
           } else {
-            qval = `${sel.op}(${sel.field},${encodeURIComponent(sel.value)})`
+            qval = `${sel.op}(${sel.field},${rqlValue.encode(sel.value)})`
           }
           if (this._filter[sel.field].indexOf(qval) < 0) {
             this._filter[sel.field].push(qval);

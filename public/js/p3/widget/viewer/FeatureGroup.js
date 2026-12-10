@@ -2,12 +2,14 @@ define([
   'dojo/_base/declare', 'dojo/_base/lang',
   './_FeatureList', './TabViewerBase',
   '../FeatureListOverview', '../GroupFeatureGridContainer',
-  '../CompareRegionContainer'
+  '../CompareRegionContainer',
+  '../../util/rqlValue'
 ], function (
   declare, lang,
   FeatureList, TabViewerBase,
   Overview, GroupFeatureGridContainer,
-  CompareRegionContainer
+  CompareRegionContainer,
+  rqlValue
 ) {
 
   return declare([FeatureList], {
@@ -34,7 +36,7 @@ define([
 
       this.set('groupPath', parts);
 
-      state.search = 'in(feature_id,FeatureGroup(' + encodeURIComponent(parts) + '))';
+      state.search = 'in(feature_id,FeatureGroup(' + rqlValue.encode(parts) + '))';
       state.ws_path = parts;
       // console.log("state.search: ", state.search);
       this.inherited(arguments);
