@@ -921,3 +921,26 @@ div.appsublabel {
 .serviceForm .appBox label.subSectionLabel {
     display: inline-block;
 }
+
+/* Page title: the heaviest text on the form, above the box titles. */
+.serviceForm .appTitle .breadcrumb {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5f6b7a;
+  letter-spacing: .02em;
+}
+.serviceForm .appTitle h1.appHeader {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  color: #2f3a45;
+  margin: 2px 0 8px;
+}
+.serviceForm .appTitle p,
+.serviceForm .appTitle + .showHideSection > p:first-child { /* ID Mapper */
+  font-size: 14px;
+  line-height: 1.5;
+  color: #2f3a45;
+  margin: 0 0 4px 0;
+  max-width: 900px;
+}
