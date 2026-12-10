@@ -164,7 +164,7 @@
           </div>
         </div>
         <div data-dojo-attach-point="assemblyStrategy" class="appRow">
-          <label class="paramlabel" style="font-weight: bold;">Assembly Parameters</label><br>
+          <label class="subSectionLabel">Assembly Parameters</label><br>
           <label class="paramlabel">Strategy</label><br>
           <select class="standardField" data-dojo-type="dijit/form/Select" name="recipe" data-dojo-attach-point="recipe" required="true" data-dojo-attach-event="onChange:onRecipeChange">
             <option value="auto">Auto</option>
@@ -202,7 +202,7 @@
           <div class="appRow" data-dojo-attach-point="assembly_adv_row" style="display: none">
             <div class="appRowSegment" style="margin:0 0 0 0; text-align:left">
 
-              <h4 style="margin-bottom:5px">Read Processing</h4>
+              <div class="subSectionLabel">Read Processing</div>
               <div style="margin-left:10px">
                 <div style="margin-bottom:8px">
                   <label class="paramlabel">Normalize Illumina Reads</label>
@@ -218,7 +218,7 @@
                 </div>
               </div>
 
-              <h4 style="margin-bottom:5px">Genome Parameters</h4>
+              <div class="subSectionLabel">Genome Parameters</div>
               <div style="margin-left:10px">
                 <div style="margin-bottom:8px">
                   <label class="paramlabel">Genome Coverage</label>
@@ -235,7 +235,7 @@
                 </div>
               </div>
 
-              <h4 style="margin-bottom:5px">Assembly Polishing</h4>
+              <div class="subSectionLabel">Assembly Polishing</div>
               <div style="margin-left:10px">
                 <div style="margin-bottom:8px">
                   <label class="paramlabel">Racon Iterations</label>
@@ -247,14 +247,14 @@
                 </div>
               </div>
 
-              <h4 style="margin-bottom:5px">Assembly Thresholds</h4>
+              <div class="subSectionLabel">Assembly Thresholds</div>
               <div style="margin-left:10px">
                 <div style="margin-bottom:8px">
-                  <label class="paramlabel">Min. contig length</label>
+                  <label class="paramlabel">Min. Contig Length</label>
                   <div class="insertspinner" name="min_contig_len" data-dojo-type="dijit/form/NumberSpinner" data-dojo-attach-point="min_contig_len" data-dojo-props="value:300, smallDelta:10, constraints:{min:100,max:100000,places:0}, invalidMessage:'Please provide an integer value'"></div>
                 </div>
-                <div style="margin-bottom:8px">
-                  <label class="paramlabel">Min. contig coverage</label>
+                <div style="margin-bottom:0">
+                  <label class="paramlabel">Min. Contig Coverage</label>
                   <div class="insertspinner" name="min_contig_cov" data-dojo-type="dijit/form/NumberSpinner" data-dojo-attach-point="min_contig_cov" data-dojo-props="value:5, smallDelta:5, constraints:{min:0,max:100000,places:0}, invalidMessage:'Please provide an integer value'"></div>
                 </div>
               </div>
@@ -265,7 +265,7 @@
 
         <div class="appRow">
           <div class="appFieldLong">
-            <label class="paramlabel" style="font-weight: bold;">Annotation Parameters</label><br>
+            <label class="subSectionLabel">Annotation Parameters</label><br>
             <label class="paramlabel">Annotation Recipe</label><br>
             <select class="standardField" data-dojo-type="dijit/form/Select" name="domain" data-dojo-attach-point="workspaceName" required="true" data-dojo-props="intermediateChanges:true,missingMessage:'Name Must be provided for Folder',trim:true,placeHolder:'MySubFolder'">
               <option value="Bacteria">Bacteria / Archaea</option>

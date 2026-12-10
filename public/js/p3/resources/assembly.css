@@ -891,3 +891,33 @@ div.appsublabel {
     border-color: #a3bccd;
     background-color: #a3bccd;
 }
+/* Section toggles (Advanced Options, Metadata Options) show as written,
+   in Title Case, instead of small capitals. */
+.serviceForm label.largelabel {
+    text-transform: none;
+    font-size: 13px;
+}
+/* A little more room between rows: 10px above each row instead of 5px. */
+.serviceForm .appBox .appRow,
+.serviceForm .appBox .appRow + table {
+    margin-top: 10px;
+}
+/* Three heading levels on service forms: box title 16px, sub-section
+   heading 14px (CGA's Assembly / Annotation Parameters and its Advanced
+   groups; Viral Genome Tree's Alignment / Tree Parameters), field label
+   13px. */
+.serviceForm label.appBoxLabel {
+    font-size: 16px;
+    line-height: 18px;
+}
+.serviceForm .appBox .subSectionLabel,
+.serviceForm .appBox label.subSectionLabel {
+    font-size: 14px;
+    font-weight: bold;
+    color: #2f3a45;
+    text-transform: none;
+    margin: 6px 0 4px;
+}
+.serviceForm .appBox label.subSectionLabel {
+    display: inline-block;
+}
