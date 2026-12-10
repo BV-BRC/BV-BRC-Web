@@ -4,7 +4,8 @@ define([
   './SearchBase',
   'dojo/text!./templates/ProteinStructureSearch.html',
   './TextInputEncoder',
-  './FacetStoreBuilder'
+  './FacetStoreBuilder',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
@@ -12,6 +13,7 @@ define([
   template,
   TextInputEncoder,
   storeBuilder,
+  rqlValue
 ) {
 
   function sanitizeInput(str) {
@@ -47,17 +49,17 @@ define([
 
       const pdbIDValue = this.pdbIDNode.get('value')
       if (pdbIDValue !== '') {
-        queryArr.push(`eq(pdb_id,${sanitizeInput(pdbIDValue)})`)
+        queryArr.push(`eq(pdb_id,${rqlValue(pdbIDValue)})`)
       }
 
       const genomeIDValue = this.genomeIDNode.get('value')
       if (genomeIDValue !== '') {
-        queryArr.push(`eq(genome_id,${TextInputEncoder(genomeIDValue)})`)
+        queryArr.push(`eq(genome_id,${rqlValue.encode(genomeIDValue.trim())})`)
       }
 
       const brcIDValue = this.brcIDNode.get('value')
       if (brcIDValue !== '') {
-        queryArr.push(`eq(patric_id,${TextInputEncoder(brcIDValue)})`)
+        queryArr.push(`eq(patric_id,${rqlValue.encode(brcIDValue.trim())})`)
       }
 
       const descriptionValue = this.descriptionNode.get('value')
@@ -77,7 +79,7 @@ define([
 
       const methodValue = this.methodNode.get('value')
       if (methodValue !== '') {
-        queryArr.push(`eq(method,${sanitizeInput(methodValue)})`)
+        queryArr.push(`eq(method,${rqlValue(methodValue)})`)
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()

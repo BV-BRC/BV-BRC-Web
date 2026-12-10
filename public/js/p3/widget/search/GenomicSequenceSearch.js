@@ -2,15 +2,13 @@ define([
   'dojo/_base/declare',
   './SearchBase',
   'dojo/text!./templates/GenomicSequenceSearch.html',
+  'p3/util/rqlValue',
 ], function (
   declare,
   SearchBase,
   template,
+  rqlValue,
 ) {
-
-  function sanitizeInput(str) {
-    return str.replace(/\(|\)|\.|\*|\||\[|\]/g, '')
-  }
 
   return declare([SearchBase], {
     templateString: template,
@@ -24,12 +22,12 @@ define([
 
       const hostNameValue = this.hostNameNode.get('value')
       if (hostNameValue !== '') {
-        queryArr.push(`eq(host_name,${sanitizeInput(hostNameValue)})`)
+        queryArr.push(`eq(host_name,${rqlValue(hostNameValue)})`)
       }
 
       const isolationCountryValue = this.isolationCountryNode.get('value')
       if (isolationCountryValue !== '') {
-        queryArr.push(`eq(isolation_country,${sanitizeInput(isolationCountryValue)})`)
+        queryArr.push(`eq(isolation_country,${rqlValue(isolationCountryValue)})`)
       }
 
       const collectionYearFromValue = parseInt(this.collectionYearFromNode.get('value'))
@@ -48,7 +46,7 @@ define([
       const genomeLengthFromValue = parseInt(this.genomeLengthFromNode.get('value'))
       const genomeLengthToValue = parseInt(this.genomeLengthToNode.get('value'))
       if (!isNaN(genomeLengthFromValue) && !isNaN(genomeLengthToValue)) {
-        queryArr.push(`betweeen(genome_length,${genomeLengthFromValue},${genomeLengthToValue})`)
+        queryArr.push(`between(genome_length,${genomeLengthFromValue},${genomeLengthToValue})`)
       } else if (!isNaN(genomeLengthFromValue)) {
         queryArr.push(`gt(genome_length,${genomeLengthFromValue})`)
       } else if (!isNaN(genomeLengthToValue)) {

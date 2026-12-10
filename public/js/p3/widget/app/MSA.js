@@ -5,7 +5,8 @@ define([
   'dojo/_base/Deferred', 'dojo/aspect', 'dojo/_base/lang', 'dojo/domReady!', 'dijit/form/NumberTextBox', 'dijit/form/Textarea', 'dijit/form/Select', 'dijit/form/FilteringSelect',
   'dojo/query', 'dojo/dom', 'dijit/popup', 'dijit/Tooltip', 'dijit/Dialog', 'dijit/TooltipDialog', '../../DataAPI',
   'dojo/NodeList-traverse', '../../WorkspaceManager', 'dojo/store/Memory', 'dojox/widget/Standby', 'dojo/when',
-  '../../util/ViralGenomeGroupClassifier'
+  '../../util/ViralGenomeGroupClassifier',
+  '../../util/rqlValue'
 ], function (
   declare, WidgetBase, Topic, on,
   domClass,
@@ -13,7 +14,8 @@ define([
   Deferred, aspect, lang, domReady, NumberTextBox, Textarea, Select, FilteringSelect,
   query, dom, popup, Tooltip, Dialog, TooltipDialog, DataAPI,
   children, WorkspaceManager, Memory, Standby, when,
-  ViralGenomeGroupClassifier
+  ViralGenomeGroupClassifier,
+  rqlValue
 ) {
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, function (character) {
@@ -320,7 +322,7 @@ define([
     handleFeatureGroup: function (feature_group) {
       var self = this;
       self.initializeRefId();
-      DataAPI.queryGenomeFeatures('in(feature_id,FeatureGroup(' + encodeURIComponent(self.user_genomes_featuregroup.get('value')) + '))', { 'limit': 1000 })
+      DataAPI.queryGenomeFeatures('in(feature_id,FeatureGroup(' + rqlValue.encode(self.user_genomes_featuregroup.get('value')) + '))', { 'limit': 1000 })
         .then((result) => {
           const feature_list = [];
           result.items.forEach(function (sel) {

@@ -5,6 +5,7 @@ define([
   'dojo/text!./templates/TaxaSearch.html',
   './TextInputEncoder',
   './FacetStoreBuilder',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
@@ -12,6 +13,7 @@ define([
   template,
   TextInputEncoder,
   storeBuilder,
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -41,7 +43,7 @@ define([
 
       const taxonIDValue = this.taxonIDNode.get('value')
       if (taxonIDValue !== '') {
-        queryArr.push(`eq(taxon_id,${sanitizeInput(taxonIDValue)})`)
+        queryArr.push(`eq(taxon_id,${rqlValue.encode(taxonIDValue)})`)
       }
 
       const taxonNameValue = this.taxonNameNode.get('value')

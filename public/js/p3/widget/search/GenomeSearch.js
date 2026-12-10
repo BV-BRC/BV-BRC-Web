@@ -11,7 +11,8 @@ define([
   'dijit/TooltipDialog',
   'dijit/popup',
   'dojo/on',
-  'dojo/dom'
+  'dojo/dom',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
@@ -25,7 +26,8 @@ define([
   TooltipDialog,
   popup,
   on,
-  dom
+  dom,
+  rqlValue
 ) {
 
   function sanitizeInput(str) {
@@ -148,7 +150,7 @@ define([
 
       const genomeIDValue = this.genomeIDNode.get('value')
       if (genomeIDValue !== '') {
-        queryArr.push(`eq(genome_id,${TextInputEncoder(genomeIDValue)})`)
+        queryArr.push(`eq(genome_id,${rqlValue.encode(genomeIDValue.trim())})`)
       }
 
       const genomeNameValue = this.genomeNameNode.get('value')
@@ -158,12 +160,12 @@ define([
 
       const hostGroupValue = this.hostGroupNode.get('value')
       if (hostGroupValue !== '') {
-        queryArr.push(`eq(host_group,${sanitizeInput(hostGroupValue)})`)
+        queryArr.push(`eq(host_group,${rqlValue(hostGroupValue)})`)
       }
 
       const hostNameValue = this.hostNameNode.get('value')
       if (hostNameValue !== '') {
-        queryArr.push(`eq(host_common_name,${sanitizeInput(hostNameValue)})`)
+        queryArr.push(`eq(host_common_name,${rqlValue(hostNameValue)})`)
       }
 
       const geographicGroupValue = this.geographicGroupNode.get('value')
@@ -173,12 +175,12 @@ define([
 
       const isolationCountryValue = this.isolationCountryNode.get('value')
       if (isolationCountryValue !== '') {
-        queryArr.push(`eq(isolation_country,${sanitizeInput(isolationCountryValue)})`)
+        queryArr.push(`eq(isolation_country,${rqlValue(isolationCountryValue)})`)
       }
 
       const stateProvinceValue = this.stateProvinceNode.get('value')
       if (stateProvinceValue !== '') {
-        queryArr.push(`eq(state_province,${sanitizeInput(stateProvinceValue)})`)
+        queryArr.push(`eq(state_province,${rqlValue(stateProvinceValue)})`)
       }
 
       const collectionDateFromStr = this.collectionDateFromNode.get('value').trim()
@@ -229,17 +231,17 @@ define([
 
       const subtypeValue = this.subtypeNode.get('value')
       if (subtypeValue !== '') {
-        queryArr.push(`eq(subtype,${sanitizeInput(subtypeValue)})`)
+        queryArr.push(`eq(subtype,${rqlValue(subtypeValue)})`)
       }
 
       const segmentValue = this.segmentNode.get('value')
       if (segmentValue !== '') {
-        queryArr.push(`eq(segment,${sanitizeInput(segmentValue)})`)
+        queryArr.push(`eq(segment,${rqlValue(segmentValue)})`)
       }
 
       const seasonValue = this.seasonNode.get('value')
       if (seasonValue !== '') {
-        queryArr.push(`eq(season,${sanitizeInput(seasonValue)})`)
+        queryArr.push(`eq(season,${rqlValue(seasonValue)})`)
       }
 
       const lineageValue = this.lineageNode.get('value')

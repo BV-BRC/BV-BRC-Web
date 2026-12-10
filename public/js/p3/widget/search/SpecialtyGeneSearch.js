@@ -6,6 +6,7 @@ define([
   './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
@@ -14,6 +15,7 @@ define([
   TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -77,12 +79,12 @@ define([
 
       const genomeIDValue = this.genomeIDNode.get('value')
       if (genomeIDValue !== '') {
-        queryArr.push(`eq(genome_id,${TextInputEncoder(genomeIDValue)})`)
+        queryArr.push(`eq(genome_id,${rqlValue.encode(genomeIDValue.trim())})`)
       }
 
       const brcIDValue = this.brcIDNode.get('value')
       if (brcIDValue !== '') {
-        queryArr.push(`eq(patric_id,${TextInputEncoder(brcIDValue)})`)
+        queryArr.push(`eq(patric_id,${rqlValue.encode(brcIDValue.trim())})`)
       }
 
       const propertyValue = this.propertyNode.get('value')

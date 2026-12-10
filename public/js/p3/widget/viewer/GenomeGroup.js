@@ -5,7 +5,8 @@ define([
   '../FeatureGridContainer', '../ProteinGridContainer', '../ProteinStructureGridContainer', '../SpecialtyGeneGridContainer', '../ProteinFeaturesGridContainer',
   '../ProteinFamiliesContainer', '../PathwayGridContainer', '../SubsystemGridContainer', '../ExperimentsContainer', '../InteractionsContainer',
   '../EpitopeGridContainer', '../SurveillanceGridContainer', '../SerologyGridContainer',
-  '../../util/genomeKingdom', '../../util/genomeContextQuery'
+  '../../util/genomeKingdom', '../../util/genomeContextQuery',
+  '../../util/rqlValue'
 ], function (
   declare, lang,
   TabViewerBase, GenomeList, AMRPanelGridContainer,
@@ -13,7 +14,8 @@ define([
   FeatureGridContainer, ProteinGridContainer, ProteinStructureGridContainer, SpecialtyGeneGridContainer, ProteinFeaturesGridContainer,
   ProteinFamiliesContainer, PathwayGridContainer, SubsystemGridContainer, ExperimentsContainer, InteractionsContainer,
   EpitopeGridContainer, SurveillanceGridContainer, SerologyGridContainer,
-  genomeKingdom, genomeContextQuery
+  genomeKingdom, genomeContextQuery,
+  rqlValue
 ) {
 
   return declare([GenomeList], {
@@ -41,7 +43,7 @@ define([
         const path = '/' + state.pathname.split('/').slice(2).map(decodeURIComponent).join('/');
         this.set('groupPath', path);
 
-        state.search = `in(genome_id,GenomeGroup(${encodeURIComponent(path)}))`
+        state.search = `in(genome_id,GenomeGroup(${rqlValue.encode(path)}))`
         state.ws_path = path;
         this.inherited(arguments);
       }
@@ -75,7 +77,7 @@ define([
       switch (active) {
         // case 'strains':
         case 'transcriptomics':
-          activeTab.set('state', lang.mixin({}, this.state, { search: `in(genome_ids,GenomeGroup(${encodeURIComponent('/' + this.groupPath)}))` }));
+          activeTab.set('state', lang.mixin({}, this.state, { search: `in(genome_ids,GenomeGroup(${rqlValue.encode('/' + this.groupPath)}))` }));
           break;
 
         // case 'strains':

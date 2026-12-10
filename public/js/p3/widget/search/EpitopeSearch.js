@@ -6,6 +6,7 @@ define([
   './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
@@ -14,6 +15,7 @@ define([
   TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
+  rqlValue
 ) {
 
   function sanitizeInput(str) {
@@ -56,17 +58,17 @@ define([
 
       const epitopeIDValue = this.epitopeIDNode.get('value')
       if (epitopeIDValue !== '') {
-        queryArr.push(`eq(epitope_id,${sanitizeInput(epitopeIDValue)})`)
+        queryArr.push(`eq(epitope_id,${rqlValue.encode(epitopeIDValue)})`)
       }
 
       const epitopeTypeValue = this.epitopeTypeNode.get('value')
       if (epitopeTypeValue !== '') {
-        queryArr.push(`eq(epitope_type,${sanitizeInput(epitopeTypeValue)})`)
+        queryArr.push(`eq(epitope_type,${rqlValue(epitopeTypeValue)})`)
       }
 
       const epitopeSequenceValue = this.epitopeSequenceNode.get('value')
       if (epitopeSequenceValue !== '') {
-        queryArr.push(`eq(epitope_sequence,${sanitizeInput(epitopeSequenceValue)})`)
+        queryArr.push(`eq(epitope_sequence,${rqlValue(epitopeSequenceValue)})`)
       }
 
       const proteinNameValue = this.proteinNameNode.get('value')
@@ -76,7 +78,7 @@ define([
 
       const proteinAccessionValue = this.proteinAccessionNode.get('value')
       if (proteinAccessionValue !== '') {
-        queryArr.push(`eq(protein_accession,${sanitizeInput(proteinAccessionValue)})`)
+        queryArr.push(`eq(protein_accession,${rqlValue(proteinAccessionValue)})`)
       }
 
       const assayArr = [];
