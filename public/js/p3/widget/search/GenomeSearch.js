@@ -224,7 +224,7 @@ define([
         queryArr.push(`eq(genome_status,${'Complete'})`)
       }
 
-      const advancedQueryArr = this._buildAdvancedQuery()
+      const advancedQueryArr = this._buildAdvancedQuery(true)
       if (advancedQueryArr.length > 0) {
         queryArr = queryArr.concat(advancedQueryArr)
       }
