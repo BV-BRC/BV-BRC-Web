@@ -15,7 +15,9 @@ define([
   function processQuery(query, searchOption) {
     // console.log("processQuery query: ", query, "searchOption: ", searchOption);
     // replace some special characters
-    query = query.replace(/'/g, '').replace(/:/g, ' ');
+    // An apostrophe inside a word is data (Bird's-foot, Cote d'Ivoire, O'Brien): keep it, the terms are strictly encoded below.
+    // A stray one standing alone, or the quotes around 'a term', add nothing and would only make an empty term.
+    query = query.replace(/(^|\s)'+(?=\s|$)/g, ' ').replace(/:/g, ' ');
     // console.log("query", query);
 
     // replace special words/characters: (+), (-), +, - , <, >, /, \ with a space as they are causing solr query problems when included in the keywords
