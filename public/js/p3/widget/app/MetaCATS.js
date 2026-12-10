@@ -2,12 +2,14 @@ define([
   'dojo/_base/declare', 'dojo/on', 'dojo/topic',
   'dojo/text!./templates/MetaCATS.html', './AppBase', 'dojo/dom-construct', 'dojo/_base/lang',
   'dojo/store/Memory', 'dojo/domReady!',
-  'dojo/query', '../MetaCATSGrid', '../../store/MetaCATSStore', '../../DataAPI', '../../WorkspaceManager'
+  'dojo/query', '../MetaCATSGrid', '../../store/MetaCATSStore', '../../DataAPI', '../../WorkspaceManager',
+  '../../util/rqlValue'
 ], function (
   declare, on, Topic,
   Template, AppBase, domConstruct, lang,
   Memory, domready,
-  query, MetaCATSGrid, MetaCATSStore, DataAPI, WorkspaceManager
+  query, MetaCATSGrid, MetaCATSStore, DataAPI, WorkspaceManager,
+  rqlValue
 ) {
   var maxJobParameterBytes = 64 * 1024;
 
@@ -325,7 +327,7 @@ define([
       var metadata_value = this.metadata_group.value;
       this.metadata_group.set('disabled', true);
       this.showAutoGroupDetailsStatus('Loading feature group details...');
-      DataAPI.queryGenomeFeatures('in(feature_id,FeatureGroup(' + encodeURIComponent(my_group) + '))', { 'limit' : 1000 })
+      DataAPI.queryGenomeFeatures('in(feature_id,FeatureGroup(' + rqlValue.encode(my_group) + '))', { 'limit' : 1000 })
         .then((result) => {
           const genome_map = new Map();
           result.items.forEach(function (sel) {

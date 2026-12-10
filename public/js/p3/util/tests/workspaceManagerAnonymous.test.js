@@ -211,9 +211,9 @@ describe('client wiring (source checks for code that needs a browser to run)', (
     // GenomeGroup(/public/owner/...) matched nothing: public groups were empty.
     const src = read('widget/WorkspaceBrowser.js');
     expect(src).toMatch(/var servicePath = this\.path\.replace\(\/\^\\\/public\(\?=\\\/\)\/, ''\)/);
-    expect(src).toMatch(/GenomeGroup\(' \+ encodeURIComponent\(servicePath\)/);
-    expect(src).toMatch(/FeatureGroup\(' \+ encodeURIComponent\(servicePath\)/);
-    expect(src).not.toMatch(/(Genome|Feature)Group\(' \+ encodeURIComponent\(this\.path\)/);
+    expect(src).toMatch(/GenomeGroup\(' \+ rqlValue\.encode\(servicePath\)/);
+    expect(src).toMatch(/FeatureGroup\(' \+ rqlValue\.encode\(servicePath\)/);
+    expect(src).not.toMatch(/(Genome|Feature)Group\(' \+ (rqlValue\.encode|encodeURIComponent)\(this\.path\)/);
   });
 
   test('the explorer view does not read user.id unguarded', () => {

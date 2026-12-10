@@ -5,7 +5,8 @@ define([
   'dojo/_base/Deferred', 'dojo/aspect', 'dojo/_base/lang', 'dojo/domReady!', 'dijit/form/NumberTextBox',
   'dojo/query', 'dojo/dom', 'dijit/popup', 'dijit/Tooltip', 'dijit/Dialog', 'dijit/TooltipDialog', '../../DataAPI',
   'dojo/NodeList-traverse', '../../WorkspaceManager', 'dojo/store/Memory', 'dojox/widget/Standby', 'dojo/when', '../AdvancedSearchFields',
-  '../../util/ViralGenomeGroupClassifier'
+  '../../util/ViralGenomeGroupClassifier',
+  '../../util/rqlValue'
 ], function (
   declare, WidgetBase, Topic, on,
   domClass,
@@ -13,7 +14,8 @@ define([
   Deferred, aspect, lang, domReady, NumberTextBox,
   query, dom, popup, Tooltip, Dialog, TooltipDialog, DataAPI,
   children, WorkspaceManager, Memory, Standby, when, AdvancedSearchFields,
-  ViralGenomeGroupClassifier
+  ViralGenomeGroupClassifier,
+  rqlValue
 ) {
   return declare([AppBase], {
     baseClass: 'App ViralGenomeTree',
@@ -1458,7 +1460,7 @@ define([
           this.addFeatureGroupAlphabetChange(obj.filename);
         }
         else if (obj.type === 'genome_group') {
-          var query = 'in(genome_id,GenomeGroup(' + encodeURIComponent(obj.filename) + '))';
+          var query = 'in(genome_id,GenomeGroup(' + rqlValue.encode(obj.filename) + '))';
           DataAPI.queryGenomes(query, { 'limit': 5000 }).then(lang.hitch(this, function (res) {
             var genome_ids = res.items.map(x => x.genome_id);
             var filename = obj.filename;

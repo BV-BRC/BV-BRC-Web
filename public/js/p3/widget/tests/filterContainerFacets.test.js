@@ -14,10 +14,13 @@ function loadAmd(rel) {
   const src = fs.readFileSync(path.join(P3, rel), 'utf8');
   let exported;
   // eslint-disable-next-line no-new-func
-  new Function('define', src)(function (deps, factory) { exported = factory(); });
+  new Function('define', src)(function (deps, factory) {
+    exported = factory.apply(null, deps.map((d) => (d === './rqlValue' ? loadAmd('util/rqlValue.js') : undefined)));
+  });
   return exported;
 }
 
+const rqlValue = loadAmd('util/rqlValue.js');
 const facetQuery = loadAmd('util/facetQuery.js');
 
 function loadPanelProto() {
@@ -30,6 +33,7 @@ function loadPanelProto() {
       if (d === 'dojo/_base/declare') return (bases, props) => props;
       if (d === 'dojo/_base/lang') return { hitch: (obj, fn) => fn.bind(obj) };
       if (d === '../util/facetQuery') return facetQuery;
+      if (d === '../util/rqlValue') return rqlValue;
       if (d === 'dojo/on') return () => {};
       return {};
     });

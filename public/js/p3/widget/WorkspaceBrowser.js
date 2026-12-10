@@ -10,7 +10,8 @@ define([
   'dojo/NodeList-traverse', './app/Homology', './app/GenomeAlignment', './app/PhylogeneticTree',
   'dijit/registry', 'dojo/keys', 'dojo/dom-style', 'dojo/Stateful',  'dojo/hash', 'dojo/io-query',
   '../util/FavoriteFolders', '../util/RecentFolders', '../auth/authHeaders', 'dijit/layout/ContentPane',
-  '../util/groupDownload', './download/UnifiedDownloadWizard'
+  '../util/groupDownload', './download/UnifiedDownloadWizard',
+  '../util/rqlValue'
 ], function (
   declare, BorderContainer, on, query,
   domClass, domConstruct, domAttr,
@@ -24,7 +25,9 @@ define([
   registry, keys, domStyle, Stateful, hash, ioQuery,
   FavoriteFolders, RecentFolders,
   authHeader, ContentPane,
-  groupDownload, UnifiedDownloadWizard) {
+  groupDownload, UnifiedDownloadWizard,
+  rqlValue
+) {
 
   var mmc = '<div class="wsActionTooltip" rel="dna">Nucleotide</div><div class="wsActionTooltip" rel="protein">Amino Acid</div>';
   var viewMSATT = new TooltipDialog({
@@ -261,7 +264,7 @@ define([
           Topic.publish('/navigate', { href: '/view/GenomeGroup' + encodePath(selection[0].path) });
         } else {
           var q = selection.map(function (sel) {
-            return 'in(genome_id,GenomeGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(genome_id,GenomeGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
           Topic.publish('/navigate', { href: '/view/GenomeList/?' + q });
@@ -277,7 +280,7 @@ define([
         pressAndHold: function (selection, button, opts, evt) {
 
           var q = selection.map(function (sel) {
-            return 'in(genome_id,GenomeGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(genome_id,GenomeGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
           popup.open({
@@ -294,7 +297,7 @@ define([
           Topic.publish('/navigate', { href: '/view/GenomeGroup' + encodePath(selection[0].path) });
         } else {
           var q = selection.map(function (sel) {
-            return 'in(genome_id,GenomeGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(genome_id,GenomeGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
           Topic.publish('/navigate', { href: '/view/GenomeList/?' + q });
@@ -371,7 +374,7 @@ define([
           Topic.publish('/navigate', { href: '/view/FeatureGroup' + encodePath(selection[0].path) });
         } else {
           var q = selection.map(function (sel) {
-            return 'in(feature_id,FeatureGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(feature_id,FeatureGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
 
@@ -388,7 +391,7 @@ define([
         pressAndHold: function (selection, button, opts, evt) {
 
           var q = selection.map(function (sel) {
-            return 'in(feature_id,FeatureGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(feature_id,FeatureGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
           popup.open({
@@ -405,7 +408,7 @@ define([
           Topic.publish('/navigate', { href: '/view/FeatureGroup' + encodePath(selection[0].path) });
         } else {
           var q = selection.map(function (sel) {
-            return 'in(feature_id,FeatureGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(feature_id,FeatureGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
 
@@ -2941,11 +2944,11 @@ define([
             return;
           case 'genome_group':
             panelCtor = window.App.getConstructor('p3/widget/viewer/WSGenomeGroup');
-            params.query = '?&in(genome_id,GenomeGroup(' + encodeURIComponent(servicePath).replace('(', '%28').replace(')', '%29') + '))';
+            params.query = '?&in(genome_id,GenomeGroup(' + rqlValue.encode(servicePath) + '))';
             break;
           case 'feature_group':
             panelCtor = window.App.getConstructor('p3/widget/viewer/WSFeatureList');
-            params.query = '?&in(feature_id,FeatureGroup(' + encodeURIComponent(servicePath) + '))';
+            params.query = '?&in(feature_id,FeatureGroup(' + rqlValue.encode(servicePath) + '))';
             break;
           case 'model':
             panelCtor = window.App.getConstructor('p3/widget/viewer/Model');
@@ -3158,10 +3161,10 @@ define([
       var query = '';
       switch (obj.type) {
         case 'genome_group':
-          query = '?&in(genome_id,GenomeGroup(' + encodeURIComponent(obj.path).replace('(', '%28').replace(')', '%29') + '))';
+          query = '?&in(genome_id,GenomeGroup(' + rqlValue.encode(obj.path) + '))';
           break;
         case 'feature_group':
-          query = '?&in(feature_id,FeatureGroup(' + encodeURIComponent(obj.path) + '))';
+          query = '?&in(feature_id,FeatureGroup(' + rqlValue.encode(obj.path) + '))';
           break;
       }
       return query;

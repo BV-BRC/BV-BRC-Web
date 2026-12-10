@@ -18,7 +18,10 @@ function loadAmd(file, stubFor) {
 }
 
 const created = [];
-const groupDownload = loadAmd('groupDownload.js', () => ({ create: (o) => { created.push(o); return Object.assign({ id: 'q' }, o); } }));
+const rqlValue = loadAmd('rqlValue.js', () => undefined);
+const groupDownload = loadAmd('groupDownload.js', (d) => (d === './rqlValue'
+  ? rqlValue
+  : ({ create: (o) => { created.push(o); return Object.assign({ id: 'q' }, o); } })));
 
 const G1 = { type: 'genome_group', path: '/u@patricbrc.org/home/Genome Groups/Blochmannia' };
 const G2 = { type: 'genome_group', path: '/u@patricbrc.org/home/Genome Groups/Wigglesworthia (2022)' };
@@ -48,6 +51,13 @@ describe('plan()', () => {
     const p = groupDownload.plan([G2]);
     expect(p.rqlQuery).toContain('Wigglesworthia%20%282022%29');
     expect(p.rqlQuery.match(/\(/g).length).toBe(2); // in( and GenomeGroup( only
+  });
+
+  test("THE POINT: a name with ' ( ) | # and spaces is strictly encoded and never quoted (RQL_VALUES.md rule A6)", () => {
+    const p = groupDownload.plan([{ type: 'genome_group', path: "/u@patricbrc.org/home/Genome Groups/Bob's (2) #1|x" }]);
+    expect(p.rqlQuery).toBe('in(genome_id,GenomeGroup(%2Fu%40patricbrc.org%2Fhome%2FGenome%20Groups%2FBob%27s%20%282%29%20%231%7Cx))');
+    expect(p.rqlQuery).not.toContain("'");
+    expect(p.rqlQuery).not.toContain('%22');
   });
 
   test('the same group selected twice is queried once', () => {

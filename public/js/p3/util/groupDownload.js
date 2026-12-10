@@ -1,7 +1,9 @@
 define([
-  './QueryDescriptor'
+  './QueryDescriptor',
+  './rqlValue'
 ], function (
-  QueryDescriptor
+  QueryDescriptor,
+  rqlValue
 ) {
   /**
    * Download the members of selected workspace groups through the download wizard.
@@ -23,8 +25,8 @@ define([
    * the API accepts it and silently matches nothing (measured: 0 rows against two
    * groups of 8 and 2).
    *
-   * The path is percent-encoded inside the macro, with parentheses encoded too,
-   * since a group name may contain them and RQL would end the argument there.
+   * The path is encoded strictly inside the macro and never quoted (RQL_VALUES.md rule A6):
+   * a group name may contain ( ) ' and RQL would otherwise end the argument there.
    */
   var KINDS = {
     genome_group: { dataType: 'genome', primaryKey: 'genome_id', macro: 'GenomeGroup', noun: 'Genome group', plural: 'genome groups' },
@@ -32,7 +34,7 @@ define([
   };
 
   function encodePath(path) {
-    return encodeURIComponent(path).replace(/\(/g, '%28').replace(/\)/g, '%29');
+    return rqlValue.encode(path);
   }
 
   function baseName(path) {

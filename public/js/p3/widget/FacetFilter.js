@@ -4,12 +4,14 @@ define([
   'dojo/_base/xhr', 'dojo/_base/lang', 'dojo/dom-attr', 'dojo/query',
   'dojo/dom-geometry', 'dojo/dom-style', 'dojo/when', 'dojo/debounce',
   '../util/constructMetadataName',
+  '../util/rqlValue'
 ], function (
   declare, on, Deferred, Templated,
   domClass, domConstruct, WidgetBase, TextBox,
   xhr, lang, domAttr, Query,
   domGeometry, domStyle, when, debounce,
-  constructMetadataName
+  constructMetadataName,
+  rqlValue
 ) {
 
   return declare([WidgetBase, Templated], {
@@ -158,10 +160,10 @@ define([
       if (selected.length < 1) {
         this.filter = '';
       } else if (selected.length == 1) {
-        this.filter = 'eq(' + this.category + ',' + encodeURIComponent('"' + selected[0] + '"') + ')';
+        this.filter = 'eq(' + this.category + ',' + rqlValue(selected[0]) + ')';
       } else {
         this.filter = 'or(' + selected.map(function (s) {
-          return 'eq(' + this.category + ',' + encodeURIComponent('"' + s + '"') + ')';
+          return 'eq(' + this.category + ',' + rqlValue(s) + ')';
         }, this).join(',') + ')';
       }
 

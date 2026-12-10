@@ -6,7 +6,9 @@ function loadAmd(rel) {
   const src = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
   let exported;
   // eslint-disable-next-line no-new-func
-  new Function('define', src)(function (deps, factory) { exported = factory(); });
+  new Function('define', src)(function (deps, factory) {
+    exported = factory.apply(null, deps.map((d) => (d === './rqlValue' ? loadAmd('rqlValue.js') : undefined)));
+  });
   return exported;
 }
 
@@ -39,6 +41,18 @@ describe('buildFilter', () => {
 
   test('keyword parentheses are escaped', () => {
     expect(F.keywordClause('a(b)')).toBe('keyword(a%28b%29)');
+  });
+
+  test('a keyword with no letter or digit is dropped, so a stray & cannot break the whole search', () => {
+    expect(F.buildFilter({}, ['Bird', '&', '(x)', '-', 'co'])).toBe('and(keyword(Bird),keyword(%28x%29),keyword(co))');
+    expect(F.buildFilter({}, ['&'])).toBe('');
+    expect(F.buildFilter({}, ['\u682a\u5f0f'])).toBe('keyword(%E6%A0%AA%E5%BC%8F)');
+  });
+
+  test("THE POINT: an apostrophe, ! and * are encoded too (encodeURIComponent leaves them bare)", () => {
+    expect(F.keywordClause("O'Brien")).toBe('keyword(O%27Brien)');
+    expect(F.keywordClause('a!b*c')).toBe('keyword(a%21b%2Ac)');
+    expect(F.keywordClause('a&b 100%')).toBe('keyword(a%26b%20100%25)');
   });
 });
 
