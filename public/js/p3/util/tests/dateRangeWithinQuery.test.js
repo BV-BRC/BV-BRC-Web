@@ -69,3 +69,18 @@ describe('what is still rewritten, and what is left alone', () => {
     expect(rewrite(null)).toBeNull();
   });
 });
+
+
+describe('between() with an open end is the same Within range as gt() / lt()', () => {
+  // the forms moved from gt/lt to between(*) so they no longer depend on how the API fixes gt/lt
+  test('From only: between(f,x,*) == gt(f,x)', () => {
+    const x = '2023-01-01T00%3A00%3A00Z';
+    expect(rewrite('between(collection_date_dr,' + x + ',*)')).toBe(rewrite('gt(collection_date_dr,' + x + ')'));
+    expect(solrRange(rewrite('between(collection_date_dr,' + x + ',*)'))).toBe('2023-01-01T00:00:00Z TO *');
+  });
+  test('To only: between(f,*,y) == lt(f,y), including the end-of-day close', () => {
+    const y = '2024-12-31T23%3A59%3A59Z';
+    expect(rewrite('between(collection_date_dr,*,' + y + ')')).toBe(rewrite('lt(collection_date_dr,' + y + ')'));
+    expect(solrRange(rewrite('between(collection_date_dr,*,' + y + ')'))).toBe('* TO 2024-12-31T23:59:59.999Z');
+  });
+});

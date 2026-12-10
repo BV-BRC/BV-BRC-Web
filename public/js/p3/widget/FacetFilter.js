@@ -256,9 +256,9 @@ define([
       if (!isNaN(lowerBound) && !isNaN(upperBound)) {
         filter = 'between(' + this.category + ',' + lowerBound + ',' + upperBound + ')';
       } else if (!isNaN(lowerBound)) {
-        filter = 'gt(' + this.category + ',' + lowerBound + ')';
+        filter = 'between(' + this.category + ',' + lowerBound + ',*)';
       } else if (!isNaN(upperBound)) {
-        filter = 'lt(' + this.category + ',' + upperBound + ')';
+        filter = 'between(' + this.category + ',*,' + upperBound + ')';
       }
 
       this.filter = filter;

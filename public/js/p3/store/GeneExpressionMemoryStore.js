@@ -151,23 +151,23 @@ define([
 
       if (uf > 0 && df < 0)
       {
-        range += '&or(gt(log_ratio,'  + uf + '),lt(log_ratio,'  + df + '))';
+        range += '&or(between(log_ratio,' + uf + ',*),between(log_ratio,*,' + df + '))';
       }
       else if (uf > 0) {
-        range += '&gt(log_ratio,'  + uf + ')';
+        range += '&between(log_ratio,' + uf + ',*)';
       }
       else if (df < 0) {
-        range += '&lt(log_ratio,'  + df + ')';
+        range += '&between(log_ratio,*,' + df + ')';
       }
       if (uz > 0 && dz < 0)
       {
-        range += '&or(gt(z_score,'  + uz + '),lt(z_score,'  + dz + '))';
+        range += '&or(between(z_score,' + uz + ',*),between(z_score,*,' + dz + '))';
       }
       else if (uz > 0) {
-        range += '&gt(z_score,'  + uz + ')';
+        range += '&between(z_score,' + uz + ',*)';
       }
       else if (dz < 0) {
-        range += '&lt(z_score,'  + dz + ')';
+        range += '&between(z_score,*,' + dz + ')';
       }
       // var q = this.state.search + range + "&select(pid,feature_id,refseq_locus_tag,pid,expname,accession,pmid,genome_id,strain,mutant,condition,timepoint,avg_intensity,log_ratio,z_score)&sort(+expname)&limit(25000)";
       var q = this.state.search + range + '&sort(+expname)&limit(25000)';

@@ -184,9 +184,9 @@ define([
       if (collectionDateFromStr && collectionDateToStr) {
         genomeQueryArr.push('between(collection_date_dr,' + encodeURIComponent(toSolrDateLower(collectionDateFromStr)) + ',' + encodeURIComponent(toSolrDateUpper(collectionDateToStr)) + ')')
       } else if (collectionDateFromStr) {
-        genomeQueryArr.push('gt(collection_date_dr,' + encodeURIComponent(toSolrDateLower(collectionDateFromStr)) + ')')
+        genomeQueryArr.push('between(collection_date_dr,' + encodeURIComponent(toSolrDateLower(collectionDateFromStr)) + ',*)')
       } else if (collectionDateToStr) {
-        genomeQueryArr.push('lt(collection_date_dr,' + encodeURIComponent(toSolrDateUpper(collectionDateToStr)) + ')')
+        genomeQueryArr.push('between(collection_date_dr,*,' + encodeURIComponent(toSolrDateUpper(collectionDateToStr)) + ')')
       }
 
       const genomeLengthFromValue = parseInt(this.genomeLengthFromNode.get('value'))
@@ -194,9 +194,9 @@ define([
       if (!isNaN(genomeLengthFromValue) && !isNaN(genomeLengthToValue)) {
         genomeQueryArr.push(`between(genome_length,${genomeLengthFromValue},${genomeLengthToValue})`)
       } else if (!isNaN(genomeLengthFromValue)) {
-        genomeQueryArr.push(`gt(genome_length,${genomeLengthFromValue})`)
+        genomeQueryArr.push(`between(genome_length,${genomeLengthFromValue},*)`)
       } else if (!isNaN(genomeLengthToValue)) {
-        genomeQueryArr.push(`lt(genome_length,${genomeLengthToValue})`)
+        genomeQueryArr.push(`between(genome_length,*,${genomeLengthToValue})`)
       }
 
       const genomeCompleteCheckbox = this.genomeCompleteNode.get('value')
