@@ -16,8 +16,10 @@ define([
   return declare([WidgetBase, Templated, WidgetsInTemplate], {
     templateString: '',
     dataKey: null,
-    _Searches: {},
-    _SearchesIdx: 0,
+    constructor: function () {
+      this._Searches = {}
+      this._SearchesIdx = 0
+    },
     postCreate: function () {
       this.inherited(arguments)
 
