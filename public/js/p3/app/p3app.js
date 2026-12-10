@@ -9,7 +9,8 @@ define([
   '../jsonrpc', '../panels', '../WorkspaceManager', '../DataAPI', 'dojo/keys',
   'dijit/ConfirmDialog', '../util/PathJoin', 'dojo/request', '../widget/WorkspaceController',
   'p3/widget/copilot/ChatButton', '../util/RecentFolders', '../util/FavoriteFolders', '../auth/authHeaders',
-  '../widget/ThrottleBanner', '../util/fullCollectionDateUrl', '../util/SavedSearchManager', '../util/savedSearchUrl'
+  '../widget/ThrottleBanner', '../util/fullCollectionDateUrl', '../util/SavedSearchManager', '../util/savedSearchUrl',
+  '../util/rqlHashFilter'
 
 ], function (
   declare,
@@ -22,7 +23,7 @@ define([
   Drawer, ContentPane,
   RPC, Panels, WorkspaceManager, DataAPI, Keys,
   ConfirmDialog, PathJoin, xhr, WorkspaceController, ChatButton, RecentFolders, FavoriteFolders,
-  authHeader, ThrottleBanner, fullCollectionDateUrl, SavedSearchManager, savedSearchUrl) {
+  authHeader, ThrottleBanner, fullCollectionDateUrl, SavedSearchManager, savedSearchUrl, rqlHashFilter) {
   return declare([App], {
     panels: Panels,
     activeWorkspace: null,
@@ -155,7 +156,8 @@ define([
           hps.forEach(function (t) {
             var tup = t.split('=');
             if (tup[0] && tup[1]) {
-              newState.hashParams[tup[0]] = tup[1];
+              // the filter goes to the API as is: encode a bare ' left by an older link (RQL_VALUES.md)
+              newState.hashParams[tup[0]] = tup[0] === 'filter' ? rqlHashFilter(tup[1]) : tup[1];
             }
           });
           // console.log("newState.hashParams: ", newState.hashParams)
