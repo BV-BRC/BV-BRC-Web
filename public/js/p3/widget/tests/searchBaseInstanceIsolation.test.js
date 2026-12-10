@@ -12,6 +12,10 @@ function loadSearchBase() {
     };
     return { index, condition, getValues: () => condition };
   });
+  const rqlSource = fs.readFileSync(path.join(__dirname, '../../util/rqlValue.js'), 'utf8');
+  let rqlValue;
+  // eslint-disable-next-line no-new-func
+  new Function('define', rqlSource)((_names, factory) => { rqlValue = factory(); });
   const dependencies = {
     'dojo/_base/declare': (_bases, methods) => {
       function SearchForm() {
@@ -24,7 +28,7 @@ function loadSearchBase() {
     'dojo/_base/lang': { hitch: (scope, method) => scope[method].bind(scope) },
     'dojo/on': () => {},
     'dojo/dom-construct': { place: () => {} },
-    './TextInputEncoder': encodeURIComponent,
+    'p3/util/rqlValue': rqlValue,
     '../AdvancedSearchFields': { genome: [{ field: 'host_name', type: 'str', search: true }] },
     '../AdvancedSearchRowForm': createRow
   };
@@ -48,10 +52,10 @@ test('new search forms start with their own criteria and row index', () => {
   const second = new SearchBase();
   createRow.mock.results[2].value.condition.value = 'Fixture';
 
-  expect(second.buildQuery()).toBe('eq(host_name,Fixture)');
-  expect(first.buildQuery()).toBe('eq(host_name,Human)&eq(host_name,Non-human)');
+  expect(second.buildQuery()).toBe('eq(host_name,%22Fixture%22)');
+  expect(first.buildQuery()).toBe('eq(host_name,%22Human%22)&eq(host_name,%22Non-human%22)');
 
   second.createAdvancedSearchRow();
   expect(createRow.mock.calls.map(([options]) => options.index)).toEqual([0, 1, 0, 1]);
-  expect(first.buildQuery()).toBe('eq(host_name,Human)&eq(host_name,Non-human)');
+  expect(first.buildQuery()).toBe('eq(host_name,%22Human%22)&eq(host_name,%22Non-human%22)');
 });
