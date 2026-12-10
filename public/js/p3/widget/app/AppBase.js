@@ -94,6 +94,33 @@ define([
     // so turning it off also strips 'App', and every '.App ...' style (field
     // widths, Selected Libraries, Selected Genomes) drops away until reload.
     // Put 'App' back whenever the template gave the form one.
+    // Every service form gets the serviceForm class, which the shared
+    // "modern look" styles key on. Search pages use the same box classes
+    // but don't extend AppBase, so they keep their own look.
+    buildRendering: function () {
+      this.inherited(arguments);
+      if (this.containerNode) {
+        domClass.add(this.containerNode, 'serviceForm');
+      }
+    },
+
+    // Submit is the primary action (solid blue); Reset and Cancel are
+    // secondary (white, blue outline), as on the influenza search page.
+    // Called from startup (Docking's postCreate skips the base one).
+    tagSubmitButtons: function () {
+      // ID Mapper isn't a job: its Map button is the primary action.
+      ['submitButton', 'mapButton'].forEach(function (name) {
+        if (this[name] && this[name].domNode) {
+          domClass.add(this[name].domNode, 'primaryButton');
+        }
+      }, this);
+      ['resetButton', 'cancelButton'].forEach(function (name) {
+        if (this[name] && this[name].domNode) {
+          domClass.add(this[name].domNode, 'secondaryButton');
+        }
+      }, this);
+    },
+
     _checkIfSingleChild: function () {
       this.inherited(arguments);
       if (this.containerNode && /(^|\s)App(\s|$)/.test(this.baseClass || '')) {
@@ -227,6 +254,7 @@ define([
       }
 
       this.gethelp();
+      this.tagSubmitButtons();
       this.setupHelpText();
       Topic.subscribe('/upload', lang.hitch(this, 'onUploadMessage'));
       Topic.subscribe('/UploaderDialog', lang.hitch(this, function (msg) {

@@ -44,15 +44,15 @@
 
               <div class="appRow">
                 <div style="width:85%;display:inline-block;">
-                  <label class="paramlabel" style="font-weight: bold;">Paired read library</label>
+                  <label class="paramlabel" style="font-weight: bold;">Paired Read Library</label>
                 </div>
               </div>
               <div class="appRow">
-                <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_file1pair" data-dojo-attach-point="read1" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'READ FILE 1'"></div>
+                <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_file1pair" data-dojo-attach-point="read1" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'Read file 1'"></div>
               </div>
               <div class="appRow">
                 <div data-dojo-attach-point="read2block">
-                  <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_file2pair" data-dojo-attach-point="read2" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'READ FILE 2'"></div>
+                  <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_file2pair" data-dojo-attach-point="read2" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'Read file 2'"></div>
                 </div>
               </div>
               <div class="appRow" style="display: none;">
@@ -73,7 +73,7 @@
                 </div>
                 <div class="appRow" data-dojo-attach-point="advrow2">
                   <div class="appRowSegment" style="margin:0 0 0 0">
-                    <label class="paramlabel">Mate paired</label><br>
+                    <label class="paramlabel">Mate Paired</label><br>
                     <select data-dojo-type="dijit/form/Select" name="read_orientation_outward" data-dojo-attach-point="read_orientation_outward" required="false">
                       <option value="false">False</option>
                       <option value="true">True</option>
@@ -92,11 +92,11 @@
 
               <div class="appRow">
                 <div style="width:85%;display:inline-block;">
-                  <label class="paramlabel" style="font-weight: bold;">Single read library</label>
+                  <label class="paramlabel" style="font-weight: bold;">Single Read Library</label>
                 </div>
               </div>
               <div class="appRow">
-                <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_readfile" data-dojo-attach-point="single_end_libsWidget" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'READ FILE'"></div>
+                <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_readfile" data-dojo-attach-point="single_end_libsWidget" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'Read file'"></div>
               </div>
               <div class="appRow" style="display: none;">
                 <div class="appRowSegment" data-dojo-attach-point="advanced3">
@@ -121,7 +121,7 @@
 
               <div class="appRow">
                 <div style="width:85%;display:inline-block;">
-                  <label class="paramlabel" style="font-weight: bold;">SRA run accession</label> <i data-dojo-attach-point="srr_accession_validation_message"></i>
+                  <label class="paramlabel" style="font-weight: bold;">SRA Run Accession</label> <i data-dojo-attach-point="srr_accession_validation_message"></i>
                 </div>
               </div>
               <div class="appRow">
@@ -269,12 +269,12 @@
               </div>
             <div style="margin-left:10px">
               <div style="margin-bottom:8px">
-                <label class="paramlabel">Min. contig length</label>
+                <label class="paramlabel">Min. Contig Length</label>
                 <br>
                 <div class="insertspinner" name="min_contig_len" data-dojo-type="dijit/form/NumberSpinner" data-dojo-attach-point="min_contig_len" data-dojo-props="value:300, smallDelta:10, constraints:{min:100,max:100000,places:0}, invalidMessage:'Please provide an integer value'"></div>
               </div>
               <div style="margin-bottom:8px">
-                <label class="paramlabel">Min. contig coverage</label>
+                <label class="paramlabel">Min. Contig Coverage</label>
                 <br>
                 <div class="insertspinner" name="min_contig_cov" data-dojo-type="dijit/form/NumberSpinner" data-dojo-attach-point="min_contig_cov" data-dojo-props="value:5, smallDelta:5, constraints:{min:0,max:100000,places:0}, invalidMessage:'Please provide an integer value'"></div>
               </div>

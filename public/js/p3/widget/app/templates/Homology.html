@@ -25,7 +25,7 @@
         </div>
         <div id="Program_box" style="width:97%; margin-top:10px;" class="appBox appShadow">
             <div class="headerrow">
-                <label class="appBoxLabel">Search program</label>
+                <label class="appBoxLabel">Search Program</label>
                 <div name="search-program" class="infobox iconbox infobutton dialoginfo">
                     <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
                 </div>
@@ -66,7 +66,7 @@
         <div class="appBox appShadow">
             <div class="headerrow">
                 <div style="width:85%;display:inline-block;">
-                    <label class="appBoxLabel">Query source</label>
+                    <label class="appBoxLabel">Query Source</label>
                     <div name="query-source" class="infobox iconbox infobutton dialoginfo">
                         <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
                     </div>
@@ -76,15 +76,15 @@
                     <input id="${id}_input_sequence" type="radio" data-dojo-type="dijit/form/RadioButton"
                         data-dojo-attach-point="input_sequence" name="input" value="input_sequence"
                         data-dojo-attach-event="onChange:onInputChange" checked />
-                    <label for="${id}_input_sequence">Enter sequence</label>
+                    <label for="${id}_input_sequence">Enter Sequence</label>
                     <input id="${id}_input_fasta" type="radio" data-dojo-type="dijit/form/RadioButton"
                         data-dojo-attach-point="input_fasta" name="input" value="input_fasta"
                         data-dojo-attach-event="onChange:onInputChange" />
-                    <label for="${id}_input_fasta">Select FASTA file</label>
+                    <label for="${id}_input_fasta">Select FASTA File</label>
                     <input id="${id}_input_group" type="radio" data-dojo-type="dijit/form/RadioButton"
                         data-dojo-attach-point="input_group" name="input" value="input_group"
                         data-dojo-attach-event="onChange:onInputChange" />
-                    <label for="${id}_input_group">Select feature group</label>
+                    <label for="${id}_input_group">Select Feature Group</label>
                 </div>
                 <table data-dojo-attach-point="sequence_table" style="width:100%; display:none">
                     <tr>
@@ -186,7 +186,7 @@
                 <div class="warning" data-dojo-attach-point="genome_id_message"></div>
             </div>
             <div class="appBox hidden" data-dojo-attach-point="genome_group_wrapper">
-                <label class="paramlabel">Select genome group: </label><br />
+                <label class="paramlabel">Select Genome Group </label><br />
                 <div name="genome_group" data-dojo-attach-event="onChange:validate"
                     data-dojo-attach-point="genome_group" data-dojo-type="p3/widget/WorkspaceObjectSelector"
                     required="false" style="width: 650px"
@@ -195,7 +195,7 @@
                 <div class="warning" data-dojo-attach-point="genome_group_message"></div>
             </div>
             <div class="appBox hidden" data-dojo-attach-point="feature_group_wrapper">
-                <label class="paramlabel">Select feature group: </label><br />
+                <label class="paramlabel">Select Feature Group </label><br />
                 <div name="feature_group" data-dojo-attach-event="onChange:validate"
                     data-dojo-attach-point="feature_group" data-dojo-type="p3/widget/WorkspaceObjectSelector"
                     required="false" style="width: 650px"
@@ -212,7 +212,7 @@
                 <div class="warning" data-dojo-attach-point="taxonomy_message"></div>
             </div>
             <div class="appBox hidden" data-dojo-attach-point="fasta_wrapper">
-                <label class="paramlabel">Select fasta file: </label><br />
+                <label class="paramlabel">Select FASTA File </label><br />
                 <div name="db_fasta_file" data-dojo-attach-event="onChange:validate" required="false"
                     data-dojo-type="p3/widget/WorkspaceObjectSelector" style="width: 650px"
                     data-dojo-attach-point="db_fasta_file"
@@ -246,7 +246,7 @@
         </div>
         <div class="appRow" style="text-align:center">
             <div class="appRowSegment" data-dojo-attach-point="advanced">
-                <label class="largelabel">Advanced options</label>
+                <label class="largelabel">Advanced Options</label>
                 <div class="iconbox" style="margin-left:0">
                     <i data-dojo-attach-point="advancedOptionIcon" class="fa icon-caret-left fa-1"></i>
                 </div>
@@ -258,7 +258,7 @@
                     <label class="appBoxLabel">BLAST Parameters</label>
                 </div>
                 <div class="left third">
-                    <label class="paramlabel">Max hits: </label><br />
+                    <label class="paramlabel">Max Hits</label><br />
                     <select name="max_target" style="width: 100px" data-dojo-type="dijit/form/Select"
                         data-dojo-attach-point="max_hits">
                         <option value="1">1</option>
@@ -271,7 +271,7 @@
                     </select>
                 </div>
                 <div class="left third">
-                    <label class="paramlabel">E value threshold: </label><br />
+                    <label class="paramlabel">E-value Threshold </label><br />
                     <select name="threshold" type="text" value="0.0001" style="width:50px"
                         data-dojo-type="dijit/form/Select" data-dojo-attach-point="evalue">
                         <option value="0.0001" selected="selected">0.0001</option>
@@ -314,7 +314,7 @@
             </div>
             <div id="${id}_live_job_check123" value=true data-dojo-type="dijit/form/CheckBox" checked
                 data-dojo-attach-point="live_job" data-dojo-attach-event="onChange:setLiveJob"></div>
-            <label for="${id}_live_job_check123">View results</label>
+            <label for="${id}_live_job_check123">View Results</label>
         </div>
     </div>
 </form>

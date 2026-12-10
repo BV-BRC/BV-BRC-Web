@@ -46,15 +46,15 @@
                 <div class="readField" data-dojo-attach-event="onChange:onSuggestNameChange" data-dojo-type="p3/widget/GenomeNameSelector" name="comp_genome_id" maxHeight="200" required="false" data-dojo-attach-point="comp_genome_id"></div>
               </div>
               <div class="appRow">
-                <label class="paramlabel" style="font-weight: bold;">And/or select protein fasta file</label><br>
+                <label class="paramlabel" style="font-weight: bold;">And/Or Select Protein FASTA File</label><br>
                 <div style="width:300px" data-dojo-type="p3/widget/WorkspaceObjectSelector" name="user_genomes_fasta" required="false" data-dojo-attach-point="user_genomes_fasta" data-dojo-props="type:['feature_protein_fasta'],multi:false,promptMessage:'Select or Upload protein fasta file to your workspace for Comparison',missingMessage:'User genome file is optional.', placeHolder:'Optional'"></div>
               </div>
               <div class="appRow">
-                <label class="paramlabel" style="font-weight: bold;">And/or select feature group</label><br>
+                <label class="paramlabel" style="font-weight: bold;">And/Or Select Feature Group</label><br>
                 <div style="width:300px" data-dojo-type="p3/widget/WorkspaceObjectSelector" name="user_genomes_featuregroup" required="false" data-dojo-attach-point="user_genomes_featuregroup" data-dojo-props="type:['feature_group'],multi:false,promptMessage:'Select a feature group from your workspace for Comparison',missingMessage:'Feature group is optional.', placeHolder:'Optional'"></div>
               </div>
               <div class="appRow">
-                <label class="paramlabel" style="font-weight: bold;">And/or select genome group</label><br>
+                <label class="paramlabel" style="font-weight: bold;">And/Or Select Genome Group</label><br>
                 <div style="width:300px" data-dojo-type="p3/widget/WorkspaceObjectSelector" name="user_genomes_genomegroup" required="false" data-dojo-attach-point="user_genomes_genomegroup" data-dojo-props="type:['genome_group'],multi:false,promptMessage:'Select a genome group from your workspace for Comparison',missingMessage:'Genome group is optional.', placeHolder:'Optional'"></div>
               </div>
             </div>
@@ -98,11 +98,11 @@
           <div class="standardField" data-dojo-attach-event="onChange:onSuggestNameChange" data-dojo-type="p3/widget/GenomeNameSelector" name="ref_genome_id" maxHeight="200" required="false" data-dojo-attach-point="ref_genome_id"></div>
         </div>
         <div class="appRow">
-          <label class="paramlabel">Or a fasta file</label><br>
+          <label class="paramlabel">Or a FASTA File</label><br>
           <div class="standardField" data-dojo-attach-event="onChange:onSuggestNameChange" data-dojo-type="p3/widget/WorkspaceObjectSelector" name="ref_user_genomes_fasta" required="false" data-dojo-attach-point="ref_user_genomes_fasta" data-dojo-props="type:['feature_protein_fasta'],multi:false,promptMessage:'Select or Upload protein fasta file to your workspace for Comparison',missingMessage:'User genome file is optional.', placeHolder:'Optional'"></div>
         </div>
         <div class="appRow">
-          <label class="paramlabel">Or a feature group</label><br>
+          <label class="paramlabel">Or a Feature Group</label><br>
           <div class="standardField" data-dojo-attach-event="onChange:onSuggestNameChange" data-dojo-type="p3/widget/WorkspaceObjectSelector" name="ref_user_genomes_featuregroup" required="false" data-dojo-attach-point="ref_user_genomes_featuregroup" data-dojo-props="type:['feature_group'],multi:false,promptMessage:'Select a feature group',missingMessage:'Feature group is optional.', placeHolder:'Optional'"></div>
         </div>
       </div>
@@ -126,7 +126,7 @@
         </div>
         <div class="appRow">
           <div class="appRow" data-dojo-attach-point="advanced">
-            <label>Advanced Parameters (optional)</label>
+            <label>Advanced Parameters (Optional)</label>
             <div class="iconbox" style="margin-left:0px">
               <i data-dojo-attach-point="advicon" class="fa icon-caret-left fa-1"></i>
             </div>
@@ -134,17 +134,15 @@
         </div>
         <div class="appRow" data-dojo-attach-point="advrow" style="display: none">
           <div class="halfAppRow">
-            <label class="paramlabel">Minimum %
-              coverage</label><br>
+            <label class="paramlabel">Minimum % Coverage</label><br>
             <div class="insertspinner" name="min_seq_cov" data-dojo-type="dijit/form/NumberSpinner" value="30" data-dojo-attach-point="insert_size_mean" data-dojo-props="smallDelta:5, constraints:{min:10,max:100,places:0}"></div>
           </div>
           <div class="half2AppRow">
-            <label class="paramlabel">Blast E-value</label><br>
+            <label class="paramlabel">BLAST E-value</label><br>
             <div data-dojo-type="dijit/form/ValidationTextBox" name="max_e_val" value="1e-5" style="width:100%" required="false" data-dojo-props="intermediateChanges:true,promptMessage:'E value is optional, default is set to 1e-5',missingMessage:'E value is optional, default is set to 1e-5.',trim:true,placeHolder:'1e-5'"></div>
           </div>
           <div class="halfAppRow">
-            <label class="paramlabel">Minimum %
-                identity</label><br>
+            <label class="paramlabel">Minimum % Identity</label><br>
             <div class="insertspinner" name="min_ident" data-dojo-type="dijit/form/NumberSpinner" value="10" data-dojo-attach-point="min_ident" data-dojo-props="smallDelta:5, constraints:{min:10,max:100,places:0}"></div>
           </div>
         </div>

@@ -82,7 +82,7 @@
                 <div class="appsublabel">Filled in from the read file name.</div>
                 <div data-dojo-type="dijit/form/ValidationTextBox"
                   data-dojo-attach-point="input_sample_id" class="readField" required="false"
-                  data-dojo-props="intermediateChanges:true,trim:true,placeHolder:'SAMPLE ID'"></div>
+                  data-dojo-props="intermediateChanges:true,trim:true,placeHolder:'Sample ID'"></div>
               </div>
               <div class="appRow">
                 <label class="paramlabel" style="font-weight: bold;">Sample Date</label><br>
@@ -93,7 +93,7 @@
               </div>
 
               <div class="appRow">
-                <label class="paramlabel" style="font-weight: bold;">Paired read library</label>
+                <label class="paramlabel" style="font-weight: bold;">Paired Read Library</label>
               </div>
               <div class="appRow">
                 <div data-dojo-type="p3/widget/WorkspaceObjectSelector"
@@ -101,7 +101,7 @@
                   data-dojo-attach-point="read1"
                   style="width:300px"
                   required="false"
-                  data-dojo-props="type:['reads'],multi:false,placeHolder:'READ FILE 1'"
+                  data-dojo-props="type:['reads'],multi:false,placeHolder:'Read file 1'"
                   data-dojo-attach-event="change:setPairedId"
                 ></div>
               </div>
@@ -111,23 +111,23 @@
                   data-dojo-attach-point="read2"
                   style="width:300px"
                   required="false"
-                  data-dojo-props="type:['reads'],multi:false,placeHolder:'READ FILE 2'"
+                  data-dojo-props="type:['reads'],multi:false,placeHolder:'Read file 2'"
                 ></div>
               </div>
               <div class="appRow">
-                <label class="paramlabel" style="font-weight: bold;">Single read library</label>
+                <label class="paramlabel" style="font-weight: bold;">Single Read Library</label>
               </div>
               <div class="appRow">
                 <div data-dojo-type="p3/widget/WorkspaceObjectSelector"
                   name="libdat_readfile"
                   data-dojo-attach-point="single_end_libsWidget"
                   style="width:300px" required="false"
-                  data-dojo-props="type:['reads'],multi:false,placeHolder:'READ FILE'"
+                  data-dojo-props="type:['reads'],multi:false,placeHolder:'Read file'"
                   data-dojo-attach-event="change:setSingleId"
                 ></div>
               </div>
               <div class="appRow">
-                <label class="paramlabel" style="font-weight: bold;">SRA run accession</label>  <i data-dojo-attach-point="srr_accession_validation_message"></i>
+                <label class="paramlabel" style="font-weight: bold;">SRA Run Accession</label>  <i data-dojo-attach-point="srr_accession_validation_message"></i>
               </div>
               <div class="appRow">
                 <div data-dojo-type="dijit/form/ValidationTextBox"

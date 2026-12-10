@@ -55,15 +55,15 @@
 
               <div class="appRow">
                 <div style="width:85%;display:inline-block;">
-                  <label class="paramlabel" style="font-weight: bold;">Paired read library</label>
+                  <label class="paramlabel" style="font-weight: bold;">Paired Read Library</label>
                 </div>
               </div>
               <div class="appRow">
-                <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_file1pair" data-dojo-attach-point="read1" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'READ FILE 1'"></div>
+                <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_file1pair" data-dojo-attach-point="read1" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'Read file 1'"></div>
               </div>
               <div class="appRow">
                 <div data-dojo-attach-point="read2block">
-                  <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_file2pair" data-dojo-attach-point="read2" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'READ FILE 2'"></div>
+                  <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_file2pair" data-dojo-attach-point="read2" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'Read file 2'"></div>
                 </div>
               </div>
 
@@ -82,11 +82,11 @@
 
               <div class="appRow">
                 <div style="width:85%;display:inline-block;">
-                  <label class="paramlabel" style="font-weight: bold;">Single read library</label>
+                  <label class="paramlabel" style="font-weight: bold;">Single Read Library</label>
                 </div>
               </div>
               <div class="appRow">
-                <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_readfile" data-dojo-attach-point="single_end_libsWidget" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'READ FILE'"></div>
+                <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="libdat_readfile" data-dojo-attach-point="single_end_libsWidget" style="width:300px" required="false" data-dojo-props="type:['reads'],multi:false,placeHolder:'Read file'"></div>
               </div>
               <div class="appRow" data-dojo-attach-point="advrow">
                 <div class="appRowSegment" style="margin:0 0 0 17px">
@@ -103,7 +103,7 @@
 
               <div class="appRow">
                 <div style="width:85%;display:inline-block;">
-                  <label class="paramlabel" style="font-weight: bold;">SRA run accession</label>  <i data-dojo-attach-point="srr_accession_validation_message"></i>
+                  <label class="paramlabel" style="font-weight: bold;">SRA Run Accession</label>  <i data-dojo-attach-point="srr_accession_validation_message"></i>
                 </div>
                 <div data-dojo-type="dijit/form/ValidationTextBox" data-dojo-attach-point="srr_accession" style="width: 260px" required="false" data-dojo-props="intermediateChanges:true, missingMessage:'You must provide an accession', trim:true, placeHolder:'SRR'"></div>
               </div>

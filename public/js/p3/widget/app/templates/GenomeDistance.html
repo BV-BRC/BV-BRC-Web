@@ -30,7 +30,7 @@
                          </div>
                 </div>
                 <div class="appRow">
-                    <div class="paramlabel">Search by genome name or genome ID</div>
+                    <div class="paramlabel">Search by Genome Name or Genome ID</div>
                     <div data-dojo-attach-event="onChange:onSuggestNameChange"
                         data-dojo-type="p3/widget/GenomeNameSelector" data-dojo-attach-point="genome_id"
                         class="standardField">
@@ -39,7 +39,7 @@
                 </div>
 
                 <div class="appRow" data-dojo-attach-point="fasta_wrapper">
-                    <label class="paramlabel">OR Upload FASTA/FASTQ</label>
+                    <label class="paramlabel">Or Upload FASTA/FASTQ</label>
                     <div name="fasta"></div>
 
                     <div class="warning" data-dojo-attach-point="fasta_message"></div>
@@ -48,7 +48,7 @@
 
             <div class="appRow" style="text-align:center">
                 <div class="appRowSegment" data-dojo-attach-point="advanced">
-                    <label class="largelabel">Advanced options</label>
+                    <label class="largelabel">Advanced Options</label>
                     <div class="iconbox" style="margin-left:0">
                         <i data-dojo-attach-point="advancedOptionIcon" class="fa icon-caret-down fa-1"></i>
                     </div>
@@ -64,7 +64,7 @@
                             </div>
                     </div>
                     <div class="left" style="width:20%">
-                        <label class="paramlabel">Max hits: </label><br />
+                        <label class="paramlabel">Max Hits</label><br />
                         <select name="max_target" style="width: 100px" data-dojo-type="dijit/form/Select"
                             data-dojo-attach-point="max_hits">
                             <option value="1">1</option>
@@ -76,7 +76,7 @@
                     </div>
 
                     <div class="left" style="width:20%">
-                        <label class="paramlabel">P value threshold: </label><br />
+                        <label class="paramlabel">P-value Threshold</label><br />
                         <div data-dojo-type="dijit/form/Select" data-dojo-attach-point="pvalue" style="width:60px">
                             <option value="0.001">0.001</option>
                             <option value="0.01">0.01</option>
@@ -85,7 +85,7 @@
                         </div>
                     </div>
                     <div class="left" style="width:20%">
-                        <label class="paramlabel">Distance: </label><br />
+                        <label class="paramlabel">Distance</label><br />
                         <div data-dojo-type="dijit/form/Select" data-dojo-attach-point="distance" style="width:60px">
                             <option value="0.01">0.01</option>
                             <option value="0.05">0.05</option>
@@ -96,24 +96,24 @@
                     </div>
 
                     <div class="left">
-                        <label class="paramlabel">Organism type:</label><br />
+                        <label class="paramlabel">Organism Type</label><br />
                         <div data-dojo-type="dijit/form/CheckBox" data-dojo-attach-point="org_bacterial"
                             data-dojo-attach-event="onChange:onParamChange" name="org_bacterial" checked="checked"
                             value="bacterial"></div>
-                        <label>Bacterial and archaeal genomes</label>
+                        <label>Bacterial and Archaeal Genomes</label>
                         <br />
                         <div data-dojo-type="dijit/form/CheckBox" data-dojo-attach-point="org_viral" name="org_viral"
                             data-dojo-attach-event="onChange:onParamChange" checked="checked" value="viral"></div>
-                        <label>Viral genomes</label>
+                        <label>Viral Genomes</label>
                         <br />
-                        <label class="paramlabel">Scope:</label><br />
+                        <label class="paramlabel">Scope</label><br />
                         <div data-dojo-type="dijit/form/RadioButton" data-dojo-attach-point="scope_ref" name="scope"
                             checked="checked" value="ref"></div>
-                        <label>Reference and representative genomes</label>
+                        <label>Reference and Representative Genomes</label>
                         <br />
                         <div data-dojo-type="dijit/form/RadioButton" data-dojo-attach-point="scope_all" name="scope"
                             value="all"></div>
-                        <label>All public genomes</label>
+                        <label>All Public Genomes</label>
 
                     </div>
                     <div class="clear"></div>
