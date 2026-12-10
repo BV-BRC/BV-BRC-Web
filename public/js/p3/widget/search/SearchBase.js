@@ -91,9 +91,9 @@ define([
           if (!isNaN(lowerBound) && !isNaN(upperBound)) {
             q = `between(${condition.column},${lowerBound},${upperBound})`;
           } else if (!isNaN(lowerBound) && isNaN(upperBound)) {
-            q = `gt(${condition.column},${lowerBound})`
+            q = `between(${condition.column},${lowerBound},*)`
           } else if (isNaN(lowerBound) && !isNaN(upperBound)) {
-            q = `lt(${condition.column},${upperBound})`
+            q = `between(${condition.column},*,${upperBound})`
           } else {
             // both NaN, skip
             return
@@ -140,9 +140,9 @@ define([
           if (lowerBound && upperBound) {
             q = `between(${condition.column},${lowerBound},${upperBound})`;
           } else if (lowerBound && !upperBound) {
-            q = `gt(${condition.column},${lowerBound})`;
+            q = `between(${condition.column},${lowerBound},*)`;
           } else if (!lowerBound && upperBound) {
-            q = `lt(${condition.column},${upperBound})`;
+            q = `between(${condition.column},*,${upperBound})`;
           } else {
             // both bounds are invalid, skip
             return;

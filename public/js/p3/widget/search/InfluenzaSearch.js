@@ -1120,9 +1120,9 @@ define([
       if (lower && upper) {
         return 'between(' + field + ',' + encodeURIComponent(lower) + ',' + encodeURIComponent(upper) + ')';
       } else if (lower) {
-        return 'gt(' + field + ',' + encodeURIComponent(lower) + ')';
+        return 'between(' + field + ',' + encodeURIComponent(lower) + ',*)';
       } else if (upper) {
-        return 'lt(' + field + ',' + encodeURIComponent(upper) + ')';
+        return 'between(' + field + ',*,' + encodeURIComponent(upper) + ')';
       }
       return null;
     },
@@ -1133,9 +1133,9 @@ define([
       if (!isNaN(fromVal) && !isNaN(toVal)) {
         return 'between(' + field + ',' + fromVal + ',' + toVal + ')';
       } else if (!isNaN(fromVal)) {
-        return 'gt(' + field + ',' + fromVal + ')';
+        return 'between(' + field + ',' + fromVal + ',*)';
       } else if (!isNaN(toVal)) {
-        return 'lt(' + field + ',' + toVal + ')';
+        return 'between(' + field + ',*,' + toVal + ')';
       }
       return null;
     },

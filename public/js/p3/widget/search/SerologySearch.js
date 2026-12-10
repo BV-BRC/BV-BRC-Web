@@ -115,10 +115,10 @@ define([
         queryArr.push(`between(collection_year,${collectionYearFromValue},${collectionYearToValue})`)
       } else if (!isNaN(collectionYearFromValue)) {
         // gt
-        queryArr.push(`gt(collection_year,${collectionYearFromValue})`)
+        queryArr.push(`between(collection_year,${collectionYearFromValue},*)`)
       } else if (!isNaN(collectionYearToValue)) {
         // lt
-        queryArr.push(`lt(collection_year,${collectionYearToValue})`)
+        queryArr.push(`between(collection_year,*,${collectionYearToValue})`)
       }
 
       const collectionDateFromValue = parseInt(this.collectionDateFromNode.get('value'))
@@ -128,10 +128,10 @@ define([
         queryArr.push(`between(collection_date,${collectionDateFromValue},${collectionDateToValue})`)
       } else if (!isNaN(collectionDateFromValue)) {
         // gt
-        queryArr.push(`gt(collection_date,${collectionDateFromValue})`)
+        queryArr.push(`between(collection_date,${collectionDateFromValue},*)`)
       } else if (!isNaN(collectionDateToValue)) {
         // lt
-        queryArr.push(`lt(collection_date,${collectionDateToValue})`)
+        queryArr.push(`between(collection_date,*,${collectionDateToValue})`)
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()

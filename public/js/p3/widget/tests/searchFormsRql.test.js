@@ -131,3 +131,50 @@ describe('hostile text typed into every box of every search form', () => {
     expect(q).toContain('eq(patric_id,fig%7C83332.12.peg.1)');
   });
 });
+
+
+// One-sided ranges. The API's gt/lt have their brackets swapped (gt behaves as >=, lt as <=; see PLAN-rql-range-operators.md)
+// and are being fixed. A form that means "from X" / "to Y" must say so with between(), which is inclusive before and after the fix.
+function buildRange(name, values) {
+  const proto = loadForm(name);
+  const proxy = new Proxy(Object.create(proto), {
+    get(target, prop) {
+      if (typeof prop === 'string' && /Node$/.test(prop)) return { get: () => (values[prop] === undefined ? '' : values[prop]), set: () => {} };
+      if (typeof prop === 'string' && /^_build/.test(prop)) return () => [];
+      return target[prop];
+    }
+  });
+  const q = proto.buildQuery.call(proxy);
+  return Array.isArray(q) ? q.join('&') : String(q);
+}
+const OPEN = /(^|[&,(])(gt|lt|ge|le)\(/;
+
+describe('one-sided ranges are inclusive between(), not gt/lt', () => {
+  const YEAR = ['AntibioticSearch', 'GenomicSequenceSearch', 'TranscriptomicExperimentSearch', 'StrainSearch', 'SurveillanceSearch', 'SerologySearch'];
+  const LENGTH = ['AntibioticSearch', 'GenomicSequenceSearch', 'TranscriptomicExperimentSearch', 'GenomeSearch', 'GenomicFeatureSearch', 'ProteinSearch'];
+
+  test.each(YEAR)('%s: collection year From / To / both', (name) => {
+    expect(buildRange(name, { collectionYearFromNode: '2020' })).toContain('between(collection_year,2020,*)');
+    expect(buildRange(name, { collectionYearToNode: '2015' })).toContain('between(collection_year,*,2015)');
+    expect(buildRange(name, { collectionYearFromNode: '2015', collectionYearToNode: '2020' })).toContain('between(collection_year,2015,2020)');
+  });
+
+  test.each(LENGTH)('%s: genome length From / To / both', (name) => {
+    expect(buildRange(name, { genomeLengthFromNode: '4000000' })).toContain('between(genome_length,4000000,*)');
+    expect(buildRange(name, { genomeLengthToNode: '4500000' })).toContain('between(genome_length,*,4500000)');
+    expect(buildRange(name, { genomeLengthFromNode: '4000000', genomeLengthToNode: '4500000' })).toContain('between(genome_length,4000000,4500000)');
+  });
+
+  test.each(['GenomeSearch', 'GenomicFeatureSearch', 'ProteinSearch'])('%s: collection date From / To', (name) => {
+    expect(buildRange(name, { collectionDateFromNode: '2020' })).toMatch(/between\(collection_date_dr,[^,()]+,\*\)/);
+    expect(buildRange(name, { collectionDateToNode: '2022' })).toMatch(/between\(collection_date_dr,\*,[^,()]+\)/);
+  });
+
+  test.each(FORMS)('%s never emits gt/lt/ge/le', (name) => {
+    const q = buildRange(name, { genomeLengthFromNode: '1', genomeLengthToNode: '2', collectionYearFromNode: '2015', collectionYearToNode: '2020',
+      collectionDateFromNode: '2020', collectionDateToNode: '2022' });
+    expect(q).not.toMatch(OPEN);
+    const one = buildRange(name, { genomeLengthFromNode: '1', collectionYearFromNode: '2015', collectionDateFromNode: '2020' });
+    expect(one).not.toMatch(OPEN);
+  });
+});

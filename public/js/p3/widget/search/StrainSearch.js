@@ -105,10 +105,10 @@ define([
         queryArr.push(`between(collection_year,${collectionYearFromValue},${collectionYearToValue})`)
       } else if (!isNaN(collectionYearFromValue)) {
         // gt
-        queryArr.push(`gt(collection_year,${collectionYearFromValue})`)
+        queryArr.push(`between(collection_year,${collectionYearFromValue},*)`)
       } else if (!isNaN(collectionYearToValue)) {
         // lt
-        queryArr.push(`lt(collection_year,${collectionYearToValue})`)
+        queryArr.push(`between(collection_year,*,${collectionYearToValue})`)
       }
 
       const segmentArr = [];

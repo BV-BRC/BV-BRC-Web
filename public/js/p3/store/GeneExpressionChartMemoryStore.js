@@ -187,23 +187,23 @@ define([
 
       if (uf > 0 && df < 0)
       {
-        range += '&or(gt(log_ratio,'  + uf + '),lt(log_ratio,'  + df + '))';
+        range += '&or(between(log_ratio,' + uf + ',*),between(log_ratio,*,' + df + '))';
       }
       else if (uf > 0) {
-        range += '&gt(log_ratio,'  + uf + ')';
+        range += '&between(log_ratio,' + uf + ',*)';
       }
       else if (df < 0) {
-        range += '&lt(log_ratio,'  + df + ')';
+        range += '&between(log_ratio,*,' + df + ')';
       }
       if (uz > 0 && dz < 0)
       {
-        range += '&or(gt(z_score,'  + uz + '),lt(z_score,'  + dz + '))';
+        range += '&or(between(z_score,' + uz + ',*),between(z_score,*,' + dz + '))';
       }
       else if (uz > 0) {
-        range += '&gt(z_score,'  + uz + ')';
+        range += '&between(z_score,' + uz + ',*)';
       }
       else if (dz < 0) {
-        range += '&lt(z_score,'  + dz + ')';
+        range += '&between(z_score,*,' + dz + ')';
       }
 
       range += 'facet((range,log_ratio),(range,z_score),(range.other,before),(range.other,after),(range.start,-2),(range.end,2),(range.gap,0.5),(mincount,1))&limit(1)';

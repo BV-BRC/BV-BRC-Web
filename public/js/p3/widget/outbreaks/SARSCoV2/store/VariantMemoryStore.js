@@ -149,16 +149,16 @@ define([
         range += `&eq(month,${sanitizeInput(_self.tgState.month)})`;
       }
       if (_self.tgState.min_total_isolates > 0) {
-        range += `&gt(total_isolates,${_self.tgState.min_total_isolates})`;
+        range += `&between(total_isolates,${_self.tgState.min_total_isolates},*)`;
       }
       if (_self.tgState.min_lineage_count > 0) {
-        range += `&gt(lineage_count,${_self.tgState.min_lineage_count})`;
+        range += `&between(lineage_count,${_self.tgState.min_lineage_count},*)`;
       }
       if (_self.tgState.min_prevalence > 0) {
-        range += `&gt(prevalence,${_self.tgState.min_prevalence})`;
+        range += `&between(prevalence,${_self.tgState.min_prevalence},*)`;
       }
       if (_self.tgState.min_growth_rate > 0) {
-        range += `&gt(growth_rate,${_self.tgState.min_growth_rate})`;
+        range += `&between(growth_rate,${_self.tgState.min_growth_rate},*)`;
       }
       const q = this.state.search + range + '&sort(-prevalence)&limit(25000)';
 
