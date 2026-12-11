@@ -1,4 +1,4 @@
-define([], function () {
+define(['./rqlValue'], function (rqlValue) {
   return function parseExpression(expression, field) {
     // console.log("Parse Expression: ", expression, field);
 
@@ -70,19 +70,19 @@ define([], function () {
 
             if (expField) {
               if (preOp == 'not') {
-                exprs.push('ne(' + encodeURIComponent(expField) + ','  + encodeURIComponent(exp) + ')');
+                exprs.push('ne(' + rqlValue.encode(expField) + ','  + rqlValue.encode(exp) + ')');
                 preOp = false;
               } else {
                 if (ors && ors.length > 1) {
-                  exprs.push('in(' + encodeURIComponent(expField) + ',(' + ors.map(encodeURIComponent).join(',') + '))');
+                  exprs.push('in(' + rqlValue.encode(expField) + ',(' + ors.map(function (v) { return rqlValue.encode(v); }).join(',') + '))');
                   ors = false;
                 } else {
-                  exprs.push('eq(' + encodeURIComponent(expField) + ','  + encodeURIComponent(exp) + ')');
+                  exprs.push('eq(' + rqlValue.encode(expField) + ','  + rqlValue.encode(exp) + ')');
                 }
               }
               expField = '';
             } else {
-              var e = 'keyword(' + encodeURIComponent(exp) + ')';
+              var e = 'keyword(' + rqlValue.encode(exp) + ')';
 
               if (preOp == 'not') {
                 exprs.push('not(' + e + ')');
@@ -133,23 +133,23 @@ define([], function () {
     if (exp) {
       if (preOp == 'not') {
         if (expField) {
-          exprs.push('ne(' + encodeURIComponent(expField) + ',' + encodeURIComponent(exp) + ')');
+          exprs.push('ne(' + rqlValue.encode(expField) + ',' + rqlValue.encode(exp) + ')');
         } else {
-          exprs.push('not(keyword(' + encodeURIComponent(exp) + '))');
+          exprs.push('not(keyword(' + rqlValue.encode(exp) + '))');
         }
         preOp = false;
       } else {
         if (expField) {
-          e = 'eq(' + encodeURIComponent(expField) + ','  + encodeURIComponent(exp) + ')';
+          e = 'eq(' + rqlValue.encode(expField) + ','  + rqlValue.encode(exp) + ')';
           expField = '';
         } else {
-          e = 'keyword(' + encodeURIComponent(exp) + ')';
+          e = 'keyword(' + rqlValue.encode(exp) + ')';
         }
 
         if (ors) {
           if (field) {
             ors.push(exp);
-            exprs.push('in(' + encodeURIComponent(field) + ',(' + ors.map(encodeURIComponent).join(',') + '))');
+            exprs.push('in(' + rqlValue.encode(field) + ',(' + ors.map(function (v) { return rqlValue.encode(v); }).join(',') + '))');
           } else {
             ors.push(e);
             exprs.push('or(' + ors.join(',') + ')');
