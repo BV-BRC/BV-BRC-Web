@@ -93,5 +93,31 @@ define([], function () {
     return words.length ? strict(words.join(' ')) : '';
   };
 
+  /**
+   * A wildcard pattern the user asked for (RQL_VALUES.md rule A5): `*` matches any run of characters and `?` exactly one.
+   * Sent unquoted, with the wildcards as %2A / %3F and everything else strictly encoded. Quoting a pattern would make the
+   * wildcard a literal character, so a literal value is rqlValue(), never this.
+   *
+   * It refuses what cannot work, because none of it is an error from the API, only silently wrong rows:
+   *   - no * or ?          not a pattern (use rqlValue)
+   *   - white space        a pattern is one token
+   *   - on a string_ci field (product, gene, genome_name, taxon_name) punctuation: the analyzer splits the stored value into
+   *     word parts and a pattern matches within one, so `ammonia-lyase*` matches nothing. Letters, digits (and non-ASCII
+   *     letters) only.
+   * On a string field (pdb_id, feature_type) the whole value is matched, case-sensitively, and punctuation is fine.
+   *   pattern('lyase*', { fieldType: 'string_ci' })  ->  lyase%2A      pattern('*RNA')  ->  %2ARNA
+   */
+  rqlValue.pattern = function (s, opts) {
+    s = String(s);
+    if (!/[*?]/.test(s)) throw new Error('rqlValue.pattern: no * or ?; use rqlValue() for a literal value');
+    if (/\s/.test(s)) throw new Error('rqlValue.pattern: a pattern cannot contain white space');
+    if (opts && opts.fieldType === 'string_ci' && /[^A-Za-z0-9*?\u0080-\uFFFF]/.test(s)) {
+      throw new Error('rqlValue.pattern: on a string_ci field punctuation makes a pattern match nothing');
+    }
+    return s.split(/([*?])/).map(function (p) {
+      return p === '*' ? '%2A' : p === '?' ? '%3F' : strict(p);
+    }).join('');
+  };
+
   return rqlValue;
 });

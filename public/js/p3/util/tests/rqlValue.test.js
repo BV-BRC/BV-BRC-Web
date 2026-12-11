@@ -141,3 +141,28 @@ describe('rqlValue.keyword: a keyword box as Lucene-safe text, strictly encoded'
     expect(rqlValue.keyword('株式')).toBe('%E6%A0%AA%E5%BC%8F');
   });
 });
+
+describe('rqlValue.pattern: a wildcard pattern the user asked for (RQL_VALUES.md A5)', () => {
+  test('wildcards become %2A and %3F, unquoted; the rest is strictly encoded', () => {
+    expect(rqlValue.pattern('*RNA')).toBe('%2ARNA');
+    expect(rqlValue.pattern('lyase*', { fieldType: 'string_ci' })).toBe('lyase%2A');
+    expect(rqlValue.pattern('?RNA')).toBe('%3FRNA');
+    expect(rqlValue.pattern('*Esch*coli*', { fieldType: 'string_ci' })).toBe('%2AEsch%2Acoli%2A');
+  });
+
+  test('on a string field punctuation is fine and is encoded: a whole-value match', () => {
+    expect(rqlValue.pattern('PATRIC.83332.12.NC_000962.CDS.1*', { fieldType: 'string' })).toBe('PATRIC.83332.12.NC_000962.CDS.1%2A');
+    expect(rqlValue.pattern("AF-A0(x)'*", { fieldType: 'string' })).toBe('AF-A0%28x%29%27%2A');
+  });
+
+  test('THE POINT: it refuses what would silently match nothing', () => {
+    expect(() => rqlValue.pattern('plain')).toThrow(/no \* or \?/);
+    expect(() => rqlValue.pattern('Histidine ammonia-lyase*')).toThrow(/white space/);
+    expect(() => rqlValue.pattern('ammonia-lyase*', { fieldType: 'string_ci' })).toThrow(/punctuation/);
+    expect(() => rqlValue.pattern('(x)*', { fieldType: 'string_ci' })).toThrow(/punctuation/);
+  });
+
+  test('non-ASCII letters are allowed on a string_ci field', () => {
+    expect(rqlValue.pattern('*Côte*', { fieldType: 'string_ci' })).toBe('%2AC%C3%B4te%2A');
+  });
+});

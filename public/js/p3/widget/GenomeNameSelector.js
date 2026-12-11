@@ -3,14 +3,14 @@ define([
   'dojo/store/JsonRest', 'dojo/dom-construct', 'dijit/TooltipDialog',
   'dojo/on', 'dijit/popup', 'dojo/_base/lang', 'dojo/dom-construct',
   'dijit/form/CheckBox', 'dojo/string', 'dojo/when', 'dijit/form/_AutoCompleterMixin',
-  '../util/PathJoin', 'dojo/request', 'dojo/store/Memory', '../auth/authHeaders'
+  '../util/PathJoin', 'dojo/request', 'dojo/store/Memory', '../auth/authHeaders', '../util/selectorQuery'
 ], function (
   FilteringSelect, declare,
   Store, domConstr, TooltipDialog,
   on, popup, lang, domConstr, Checkbox,
   string, when, AutoCompleterMixin,
   PathJoin, request, Memory,
-  authHeader) {
+  authHeader, selectorQuery) {
 
   return declare([FilteringSelect, AutoCompleterMixin], {
     apiServiceUrl: window.App.dataServiceURL,
@@ -57,21 +57,21 @@ define([
 
         if (query[_self.searchAttr] && query[_self.searchAttr] != '') {
 
-          // strip the non-alphanumeric characters from the query string
-          searchAttrStripped = '*'.concat(query[_self.searchAttr].toString().replace(/[`~!@#$%^&*()_|+\-=?;:'",<>\s]/g, ''), '*');
-          // unfooling the highlighting `~!@#$%^&*()_|+\-=?;:'",<>\s]/g, ''), '*');
-
-
-          if (_self.extraSearch) {
-            var components = ['eq(' + _self.searchAttr + ',' + searchAttrStripped + ')'];
-            _self.extraSearch.forEach(lang.hitch(this, function (attr) {
-              components.push('eq(' + attr, searchAttrStripped + ')');
-            }));
-            q = '?or(' + components.join(',') + ')';
+          // Wildcard patterns, strictly encoded (util/selectorQuery.js): the name takes letters and digits only, joined; an id
+          // field (genome_id) keeps its punctuation, so 83332.12 still finds that genome.
+          var typedText = query[_self.searchAttr].toString();
+          searchAttrStripped = selectorQuery.containsPattern(typedText);
+          var components = searchAttrStripped ? ['eq(' + _self.searchAttr + ',' + searchAttrStripped + ')'] : [];
+          (_self.extraSearch || []).forEach(function (attr) {
+            var pattern = selectorQuery.containsStringPattern(typedText);
+            if (pattern) {
+              components.push('eq(' + attr + ',' + pattern + ')');
+            }
+          });
+          if (components.length < 1) {
+            return [];
           }
-          else {
-            q = '?eq(' + _self.searchAttr + ',' + searchAttrStripped + ')';
-          }
+          q = components.length === 1 ? '?' + components[0] : '?or(' + components.join(',') + ')';
         }
         else {
           return [];
