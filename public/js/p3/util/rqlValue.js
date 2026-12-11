@@ -68,9 +68,12 @@ define([], function () {
    * word made only of operators, and a leading or trailing AND / OR / NOT are dropped. Dots, pipes, slashes inside a
    * word, apostrophes, ampersands and so on are kept: they are data (EC 4.2.1.17, fig|83332.12.peg.1, A/Texas/37/2024).
    * Returns '' when nothing is left; the caller should then not send keyword().
+   * { wildcards: true } keeps * and ? (they go out as %2A and %3F and stay wildcards); a lone * is kept as it is.
    */
-  rqlValue.keyword = function (text) {
-    var t = String(text).replace(/[[\]{}:~^*?]/g, ' ');
+  rqlValue.keyword = function (text, opts) {
+    var keepWildcards = !!(opts && opts.wildcards);
+    if (keepWildcards && String(text).trim() === '*') return strict('*');
+    var t = String(text).replace(keepWildcards ? /[[\]{}:~^]/g : /[[\]{}:~^*?]/g, ' ');
     if ((t.match(/"/g) || []).length % 2) t = t.replace(/"/g, ' ');
     // balanced parentheses are fine for Solr; anything else is not
     var depth = 0;

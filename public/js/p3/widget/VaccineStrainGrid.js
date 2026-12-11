@@ -1,10 +1,10 @@
 define([
   'dojo/_base/declare',
-  './PriorityPathogenGrid'
+  './PriorityPathogenGrid',
+  '../util/rqlValue'
 ], function (
   declare,
-  PriorityPathogenGrid
-) {
+  PriorityPathogenGrid, rqlValue) {
 
   // Module-level cache: accession -> Promise<genome_id|null>
   // One HTTP request per unique accession across the whole session.
@@ -14,7 +14,7 @@ define([
     if (!(accession in _genomeIdCache)) {
       var base = (window.App && window.App.dataAPI) || 'https://www.bv-brc.org/api/';
       if (base[base.length - 1] !== '/') { base += '/'; }
-      var url = base + 'genome/?eq(genbank_accessions,' + encodeURIComponent(accession) + ')' +
+      var url = base + 'genome/?eq(genbank_accessions,' + rqlValue(accession) + ')' +
                 '&select(genome_id)&limit(1)';
       _genomeIdCache[accession] = fetch(url, { headers: { accept: 'application/json' } })
         .then(function (r) { return r.json(); })

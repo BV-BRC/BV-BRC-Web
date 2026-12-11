@@ -12,7 +12,8 @@ function load(rel, deps) {
 
 const TextInputEncoder = load('widget/search/TextInputEncoder.js');
 const fullCollectionDatePattern = load('util/fullCollectionDatePattern.js');
-const Q = load('util/irdSequenceQuery.js', [TextInputEncoder, fullCollectionDatePattern]);
+const rqlValue = load('util/rqlValue.js');
+const Q = load('util/irdSequenceQuery.js', [TextInputEncoder, fullCollectionDatePattern, rqlValue]);
 
 const q = (state) => Q.buildQuery(state).query;
 const A = 'eq(taxon_lineage_ids,2955291)';

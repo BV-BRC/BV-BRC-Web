@@ -7,9 +7,13 @@ const path = require('path');
  * Solr DateRange Within query. The bound handling is the point of these tests.
  */
 const src = fs.readFileSync(path.join(__dirname, '..', 'dateRangeWithinQuery.js'), 'utf8');
+const rqlSrc = fs.readFileSync(path.join(__dirname, '..', 'rqlValue.js'), 'utf8');
+let rqlValue;
+// eslint-disable-next-line no-new-func
+new Function('define', rqlSrc)(function (deps, factory) { rqlValue = factory(); });
 let rewrite;
 // eslint-disable-next-line no-new-func
-new Function('define', src)(function (deps, factory) { rewrite = factory(); });
+new Function('define', src)(function (deps, factory) { rewrite = factory(rqlValue); });
 
 /** The range the rewrite hands to Solr, decoded: "[lower TO upper]". */
 function solrRange(q) {
@@ -82,5 +86,12 @@ describe('between() with an open end is the same Within range as gt() / lt()', (
     const y = '2024-12-31T23%3A59%3A59Z';
     expect(rewrite('between(collection_date_dr,*,' + y + ')')).toBe(rewrite('lt(collection_date_dr,' + y + ')'));
     expect(solrRange(rewrite('between(collection_date_dr,*,' + y + ')'))).toBe('* TO 2024-12-31T23:59:59.999Z');
+  });
+
+  test('THE POINT: the keyword text is strictly encoded, so an open end is %2A and no ( ) \' ! * goes out bare', () => {
+    const q = rewrite('gt(collection_date_dr,2023-01-01T00%3A00%3A00.000Z)');
+    const text = /^keyword\((.*)\)$/.exec(q)[1];
+    expect(text).toContain('%2A');
+    expect(/[()'!*]/.test(text)).toBe(false);
   });
 });

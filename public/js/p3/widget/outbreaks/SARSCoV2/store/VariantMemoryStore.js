@@ -1,12 +1,13 @@
 define([
   'dojo/_base/declare', 'dojo/_base/lang', 'dojo/_base/Deferred',
   'dojo/request', 'dojo/when', 'dojo/Stateful', 'dojo/topic',
-  'dojo/store/util/QueryResults', '../../../../store/ArrangeableMemoryStore', '../../../../auth/authHeaders'
+  'dojo/store/util/QueryResults', '../../../../store/ArrangeableMemoryStore', '../../../../auth/authHeaders',
+  '../../../../util/rqlValue'
 ], function (
   declare, lang, Deferred,
   request, when, Stateful, Topic,
   QueryResults, ArrangeableMemoryStore,
-  authHeader) {
+  authHeader, rqlValue) {
 
   let tgState = {
     sequence_features: '',
@@ -20,14 +21,18 @@ define([
     keyword: ''
   };
 
-  function sanitizeInput(input) {
-    if (input === '*') {
-      return input;
-    } else if (input.includes(' ')) {
-      return encodeURIComponent(`"${input}"`);
-    } else {
-      return encodeURIComponent(input);
-    }
+  // &eq(field,value) for a value picked from a facet list: a literal, quoted and strictly encoded.
+  // '*' (the "Any" choice) is the wildcard.
+  function eqClause(field, value) {
+    return '&eq(' + field + ',' + (value === '*' ? '*' : rqlValue(value)) + ')';
+  }
+
+  // The keyword box: text with more than one word is searched as a phrase, as it always was. Lucene syntax is
+  // cleaned out and * ? stay wildcards. '' means there is nothing to search for.
+  function keywordValue(input) {
+    var text = String(input).trim();
+    if (/\s/.test(text) && text.charAt(0) !== '"') text = '"' + text.replace(/"/g, ' ') + '"';
+    return rqlValue.keyword(text, { wildcards: true });
   }
 
   return declare([ArrangeableMemoryStore, Stateful], {
@@ -134,19 +139,20 @@ define([
 
       let range = '';
       if (_self.tgState.keyword !== '') {
-        range += `&keyword(${sanitizeInput(_self.tgState.keyword)})`;
+        var kw = keywordValue(_self.tgState.keyword);
+        if (kw) range += `&keyword(${kw})`;
       }
       if (_self.tgState.sequence_features !== '') {
-        range += `&eq(sequence_features,${sanitizeInput(_self.tgState.sequence_features)})`;
+        range += eqClause('sequence_features', _self.tgState.sequence_features);
       }
       if (_self.tgState.country !== '') {
-        range += `&eq(country,${sanitizeInput(_self.tgState.country)})`;
+        range += eqClause('country', _self.tgState.country);
       }
       if (_self.tgState.region !== '') {
-        range += `&eq(region,${sanitizeInput(_self.tgState.region)})`;
+        range += eqClause('region', _self.tgState.region);
       }
       if (_self.tgState.month !== '') {
-        range += `&eq(month,${sanitizeInput(_self.tgState.month)})`;
+        range += eqClause('month', _self.tgState.month);
       }
       if (_self.tgState.min_total_isolates > 0) {
         range += `&between(total_isolates,${_self.tgState.min_total_isolates},*)`;

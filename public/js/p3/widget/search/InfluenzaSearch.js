@@ -1076,7 +1076,7 @@ define([
 
       function range(pattern, start, end) {
         if (start && end && start > end) return null;
-        return 'and(eq(collection_date,' + encodeURIComponent(pattern) + '),between(collection_date,'
+        return 'and(eq(collection_date,' + rqlValue.encode(pattern) + '),between(collection_date,'
           + (start || '*') + ',' + (end || '*') + '))';
       }
 
@@ -1197,7 +1197,7 @@ define([
       var fullCollectionDate = this.fullCollectionDateNode.get('value');
       var collDateQ = this._buildCollectionDateQuery();
       if (collDateQ) q.push(collDateQ);
-      if (fullCollectionDate && !collDateQ) q.push('eq(collection_date,' + encodeURIComponent(fullCollectionDatePattern) + ')');
+      if (fullCollectionDate && !collDateQ) q.push('eq(collection_date,' + rqlValue.encode(fullCollectionDatePattern) + ')');
 
       // Season
       pushEq(q, 'season', this.seasonNode);
@@ -1372,7 +1372,7 @@ define([
       segments.forEach(function (segment) {
         values.push(segment, SEGMENT_NUMBERS[segment]);
       });
-      return 'in(segment,(' + values.join(',') + '))';
+      return 'in(segment,(' + values.map(rqlValue.encode).join(',') + '))';
     },
 
     _buildSegmentQuery: function () {

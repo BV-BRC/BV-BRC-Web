@@ -1,12 +1,12 @@
 define([
   'dojo/_base/declare', 'dojo/on',
   'dojo/store/Memory',
-  './PageGrid', './GridSelector'
+  './PageGrid', './GridSelector',
+  '../util/rqlValue'
 ], function (
   declare, on,
   Memory,
-  Grid, selector
-) {
+  Grid, selector, rqlValue) {
 
   // Module-level promise cache: "rank:name" -> Promise<taxon_id|null>
   // One HTTP request per unique (rank, name) pair across the whole session.
@@ -18,7 +18,7 @@ define([
       var base = (window.App && window.App.dataAPI) || 'https://www.bv-brc.org/api/';
       if (base[base.length - 1] !== '/') { base += '/'; }
       var url = base + 'taxonomy/?eq(taxon_rank,' + rank + ')' +
-                '&eq(taxon_name,' + encodeURIComponent(name) + ')' +
+                '&eq(taxon_name,' + rqlValue(name) + ')' +
                 '&select(taxon_id)';
       _taxonIdCache[key] = fetch(url, { headers: { accept: 'application/json' } })
         .then(function (r) { return r.json(); })

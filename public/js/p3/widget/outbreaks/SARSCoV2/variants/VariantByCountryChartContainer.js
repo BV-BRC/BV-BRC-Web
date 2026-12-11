@@ -2,13 +2,14 @@ define([
   'dojo/_base/declare', 'dojo/_base/lang', 'dojo/_base/Deferred',
   'dojo/dom-construct', 'dojo/when', 'dojo/request',
   'dijit/layout/BorderContainer', 'dijit/layout/ContentPane', 'dijit/form/Select',
-  '../../../D3VerticalBarChart', '../../../D3StackedAreaChart', '../../../../auth/authHeaders'
+  '../../../D3VerticalBarChart', '../../../D3StackedAreaChart', '../../../../auth/authHeaders',
+  '../../../../util/rqlValue'
 ], function (
   declare, lang, Deferred,
   domConstruct, when, xhr,
   BorderContainer, ContentPane, Select,
   VBarChart, StackedAreaChart,
-  authHeader) {
+  authHeader, rqlValue) {
 
   return declare([BorderContainer], {
     gutters: false,
@@ -151,7 +152,7 @@ define([
         select_country.on('change', lang.hitch(this, function (value) {
           if (value == '') return;
           this.set('state', lang.mixin(this.state, {
-            search: 'eq(country,' + encodeURIComponent( `"${value}"` ) + ')'
+            search: 'eq(country,' + rqlValue(value) + ')'
           }))
         }))
         var label_select_country = domConstruct.create('label', {
@@ -241,7 +242,7 @@ define([
             return a
           }, [])
           const keyLabels = reduced.slice(0, 10);
-          const subq = '&in(aa_variant,(' + keyLabels.map((el) => encodeURIComponent(`"${el}"`)).join(',') + '))'
+          const subq = '&in(aa_variant,' + rqlValue.list(keyLabels) + ')'
 
           xhr.post(window.App.dataServiceURL + '/spike_variant/', {
             data: state.search + subq + '&ne(aa_variant,D614G)&eq(region,All)&ne(month,All)&eq(month,*)&select(aa_variant,prevalence,month)&limit(25000)',

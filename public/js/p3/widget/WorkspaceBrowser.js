@@ -1795,7 +1795,7 @@ define([
         });
         var url = '/view/TranscriptomicsExperiment/?';
         if (eids && eids.length > 0) {
-          url = url + 'in(eid,(' + eids.join(',') + '))';
+          url = url + 'in(eid,(' + eids.map(rqlValue.encode).join(',') + '))';
         }
         if (wsExps && wsExps.length > 0) {
           url = url + '&wsExpId=' + wsExps.join(',');

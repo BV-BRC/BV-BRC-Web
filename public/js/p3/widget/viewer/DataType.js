@@ -3,14 +3,14 @@ define([
   'dojo/dom-construct', 'dojo/query', 'dojo/dom-class', 'dojo/dom-style',
   'dijit/layout/ContentPane', 'dijit/_WidgetBase', 'dijit/_TemplatedMixin',
   'd3/d3',
-  './Base', '../../util/PathJoin', '../D3StackedBarChart', '../D3HistogramChart', '../D3HorizontalBarChart'
+  './Base', '../../util/PathJoin', '../D3StackedBarChart', '../D3HistogramChart', '../D3HorizontalBarChart',
+  '../../util/rqlValue'
 ], function (
   declare, lang, when, request, String, Topic,
   domConstruct, domQuery, domClass, domStyle,
   ContentPane, WidgetBase, Templated,
   d3,
-  ViewerBase, PathJoin, StackedBarChart, HistogramChart, HorizontalBarChart
-) {
+  ViewerBase, PathJoin, StackedBarChart, HistogramChart, HorizontalBarChart, rqlValue) {
 
   var pathwayNavBarHtml = [
     "<span class='label'>Scale</span>",
@@ -835,9 +835,9 @@ define([
           var url = '/view/Taxonomy/2#view_tab=genomes&filter=';
 
           if (target === 'dlp-genomes-chart-tab1') {
-            url += 'eq(host_name,' + encodeURIComponent(d.label) + ')';
+            url += 'eq(host_name,' + rqlValue(d.label) + ')';
           } else {
-            url += 'eq(isolation_country,' + encodeURIComponent(d.label) + ')';
+            url += 'eq(isolation_country,' + rqlValue(d.label) + ')';
           }
           Topic.publish('/navigate', { href: url });
 
@@ -877,9 +877,9 @@ define([
           var url = '/view/Taxonomy/2#view_tab=genomes&filter=';
 
           if (target === 'dlp-genomes-chart-tab1') {
-            url += 'eq(host_name,' + encodeURIComponent(d.label) + ')';
+            url += 'eq(host_name,' + rqlValue(d.label) + ')';
           } else {
-            url += 'eq(isolation_country,' + encodeURIComponent(d.label) + ')';
+            url += 'eq(isolation_country,' + rqlValue(d.label) + ')';
           }
           Topic.publish('/navigate', { href: url });
         })
@@ -911,7 +911,7 @@ define([
           })
           .attr('y', 178)
           .on('click', function (d) {
-            var url = '/view/Taxonomy/2#view_tab=genomes&filter=eq(isolation_country,' + encodeURIComponent(d.label) + ')';
+            var url = '/view/Taxonomy/2#view_tab=genomes&filter=eq(isolation_country,' + rqlValue(d.label) + ')';
             Topic.publish('/navigate', { href: url });
           })
           .on('mouseover', function (d) {
@@ -1363,7 +1363,7 @@ define([
         .attr('ry', 3)
         .on('click', function (d) {
 
-          var url = '/view/Taxonomy/2#view_tab=transcriptomics&filter=eq(organism,' + encodeURIComponent(d.label) + ')';
+          var url = '/view/Taxonomy/2#view_tab=transcriptomics&filter=eq(organism,' + rqlValue(d.label) + ')';
           Topic.publish('/navigate', { href: url });
         });
 
@@ -1377,7 +1377,7 @@ define([
           return d.label;
         })
         .on('click', function (d) {
-          var url = '/view/Taxonomy/2#view_tab=transcriptomics&filter=eq(organism,' + encodeURIComponent(d.label) + ')';
+          var url = '/view/Taxonomy/2#view_tab=transcriptomics&filter=eq(organism,' + rqlValue(d.label) + ')';
           Topic.publish('/navigate', { href: url });
         });
       bars.append('text').attr('class', 'label2')
@@ -1389,7 +1389,7 @@ define([
           return d.count + ' Experiments';
         })
         .on('click', function (d) {
-          var url = '/view/Taxonomy/2#view_tab=transcriptomics&filter=eq(organism,' + encodeURIComponent(d.label) + ')';
+          var url = '/view/Taxonomy/2#view_tab=transcriptomics&filter=eq(organism,' + rqlValue(d.label) + ')';
           Topic.publish('/navigate', { href: url });
         });
     },

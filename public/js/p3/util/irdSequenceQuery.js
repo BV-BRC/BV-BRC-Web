@@ -1,6 +1,7 @@
 define([
-  '../widget/search/TextInputEncoder', './fullCollectionDatePattern'
-], function (TextInputEncoder, fullCollectionDatePattern) {
+  '../widget/search/TextInputEncoder', './fullCollectionDatePattern',
+  './rqlValue'
+], function (TextInputEncoder, fullCollectionDatePattern, rqlValue) {
 
   /**
    * Query building for the IRD-style influenza sequence search (Option C,
@@ -237,11 +238,11 @@ define([
     if (state.collectionDate) {
       // Full ISO dates compare correctly as strings on the raw field.
       push(q, range('collection_date',
-        present(state.collectionDate.from) ? encodeURIComponent(String(state.collectionDate.from).trim()) : null,
-        present(state.collectionDate.to) ? encodeURIComponent(String(state.collectionDate.to).trim()) : null));
+        present(state.collectionDate.from) ? rqlValue.encode(String(state.collectionDate.from).trim()) : null,
+        present(state.collectionDate.to) ? rqlValue.encode(String(state.collectionDate.to).trim()) : null));
     }
     if (state.fullCollectionDate) {
-      q.push('eq(collection_date,' + encodeURIComponent(fullCollectionDatePattern) + ')');
+      q.push('eq(collection_date,' + rqlValue.encode(fullCollectionDatePattern) + ')');
     }
     push(q, eqClause('season', state.season));
 
@@ -264,7 +265,9 @@ define([
   }
 
   function keywordClause(state) {
-    return present(state.keyword) ? 'keyword(' + TextInputEncoder(sanitizeInput(String(state.keyword))) + ')' : null;
+    // Lucene syntax in what was typed is cleaned out (it is a 400 otherwise); '' means nothing is left to search for.
+    var kw = present(state.keyword) ? rqlValue.keyword(String(state.keyword)) : '';
+    return kw ? 'keyword(' + kw + ')' : null;
   }
 
   function strainQuery(state) {
@@ -303,7 +306,7 @@ define([
     if (segs.length) {
       // On the sequence only. Also putting it in genome() would make the join
       // non-taxonomic, and "Flu A, HA" alone is over the API's join limit.
-      seq.push(segs.length === 1 ? 'eq(segment,' + segs[0] + ')' : 'in(segment,(' + segs.join(',') + '))');
+      seq.push(segs.length === 1 ? 'eq(segment,' + rqlValue.encode(segs[0]) + ')' : 'in(segment,(' + segs.map(rqlValue.encode).join(',') + '))');
     }
 
     push(seq, numericRange('length', state.length));
@@ -319,7 +322,7 @@ define([
         return 'and(eq(segment,' + s + '),' + numericRange('length', perSegment[s]) + ')';
       });
       var unbounded = SEGMENTS.filter(function (s) { return bounded.indexOf(s) === -1; });
-      if (unbounded.length) alts.push('in(segment,(' + unbounded.join(',') + '))');
+      if (unbounded.length) alts.push('in(segment,(' + unbounded.map(rqlValue.encode).join(',') + '))');
       seq.push('or(' + alts.join(',') + ')');
     }
 
