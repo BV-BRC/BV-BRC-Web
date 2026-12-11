@@ -50,6 +50,7 @@ define([
         return;
       }
       this.inherited(arguments);
+      this.autoFormatDate(this.sample_level_date);
       var _self = this;
       _self.defaultPath = WorkspaceManager.getDefaultFolder() || _self.activeWorkspacePath;
       _self.output_path.set('value', _self.defaultPath);
@@ -299,12 +300,9 @@ define([
                     if (chkPassed) {
                       var infoLabels = {
                         title: { label: 'Title', value: 1 },
-                        platform: { label: 'Platform', value: 1 },
-                        sample_id: {label: 'Sample ID' , value: 1 },
-                        primers: {label: 'Sample Primers', value: 1},
-                        primer_version: {label: 'Primer Version', value: 1},
-                        sample_level_date: {label: 'Date', value: 1}
+                        platform: { label: 'Platform', value: 1 }
                       };
+                      lang.mixin(infoLabels, this.libraryInfoLabels);
                       lang.mixin(infoLabels, this.sraInfoLabels);
                       lang.mixin(lrec, this.sraMetadata(xmlParser.parse(xml_resp)));
                       lrec.title = title
@@ -391,12 +389,9 @@ define([
       if (chkPassed) {
         var infoLabels = {
           platform: { label: 'Platform', value: 1 },
-          read: { label: 'Read File', value: 1 },
-          sample_id: {label: 'Sample ID' , value: 1 },
-          primers: {label: 'Sample Primers', value: 1},
-          primer_version: {label: 'Primer Version', value: 1},
-          sample_level_date: {label: 'Date', value: 1}
+          read: { label: 'Read File', value: 1 }
         };
+        lang.mixin(infoLabels, this.libraryInfoLabels);
         lrec.sample_id = this.input_sample_id.getValue();
         // clear the sample id for next input
         this.input_sample_id.reset()
@@ -453,12 +448,9 @@ define([
         var infoLabels = {
           platform: { label: 'Platform', value: 1 },
           read1: { label: 'Read1', value: 1 },
-          read2: { label: 'Read2', value: 1 },
-          sample_id: {label: 'Sample ID' , value: 1 },
-          primers: {label: 'Sample Primers', value: 1},
-          primer_version: {label: 'Primer Version', value: 1},
-          sample_level_date: {label: 'Date', value: 1}
+          read2: { label: 'Read2', value: 1 }
         };
+        lang.mixin(infoLabels, this.libraryInfoLabels);
         lrec.sample_id = this.input_sample_id.getValue();
         // clear the sample id for nex input
         this.input_sample_id.reset()

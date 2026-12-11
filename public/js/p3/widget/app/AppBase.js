@@ -499,6 +499,148 @@ define([
       _sra_host: { label: 'Host', value: 1 }
     },
 
+    // Types the slashes into an MM/DD/YYYY box as the user enters digits:
+    // "12" becomes "12/", "5" becomes "05/" (no month starts with 5), and
+    // "1/" becomes "01/". A pasted 2024-01-07 becomes 01/07/2024. Deleting
+    // and editing mid-text are left alone so the cursor never jumps.
+    autoFormatDate: function (widget) {
+      var box = widget && widget.textbox;
+      if (!box) {
+        return;
+      }
+      var format = function (v) {
+        var iso = v.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (iso) {
+          v = iso[2] + '/' + iso[3] + '/' + iso[1];
+        }
+        var m = '';
+        var d = '';
+        var y = '';
+        var field = 0;
+        v.split('').forEach(function (ch) {
+          if (/\d/.test(ch)) {
+            if (field === 0) {
+              m += ch;
+              if (m.length === 2 || (m.length === 1 && ch > '1')) {
+                m = ('0' + m).slice(-2);
+                field = 1;
+              }
+            } else if (field === 1) {
+              d += ch;
+              if (d.length === 2 || (d.length === 1 && ch > '3')) {
+                d = ('0' + d).slice(-2);
+                field = 2;
+              }
+            } else if (y.length < 4) {
+              y += ch;
+            }
+          } else if (ch === '/') {
+            if (field === 0 && m.length === 1) {
+              m = '0' + m;
+              field = 1;
+            } else if (field === 1 && d.length === 1) {
+              d = '0' + d;
+              field = 2;
+            }
+          }
+        });
+        return m + (field >= 1 ? '/' + d : '') + (field >= 2 ? '/' + y : '');
+      };
+      on(box, 'input', function (evt) {
+        var type = evt.inputType || '';
+        if (type.indexOf('delete') === 0 || box.selectionStart < box.value.length) {
+          return;
+        }
+        var out = format(box.value);
+        if (out !== box.value) {
+          box.value = out;
+          box.setSelectionRange(out.length, out.length);
+        }
+      });
+    },
+
+    // Optional per-library fields some forms collect (Taxonomic
+    // Classification, RNA-Seq, SARS-CoV-2 Wastewater). Shown in the row's ⓘ
+    // when the library has them.
+    libraryInfoLabels: {
+      sample_id: { label: 'Sample ID', value: 1 },
+      primers: { label: 'Primers', value: 1 },
+      primer_version: { label: 'Primer Version', value: 1 },
+      sample_level_date: { label: 'Sample Date', value: 1 }
+    },
+
+    // Re-run rows only have the accession. Look the run up at NCBI, the
+    // same lookup that checks a run when it's added, and fill in the row's ⓘ
+    // the way a newly added run shows it. If NCBI no longer has the run, the
+    // row gets a warning; it is not removed and the job can still be
+    // submitted. A slow or failed lookup (timeout, rate limit, NCBI down)
+    // says nothing about the run, so it leaves the row as it is.
+    loadSraDetails: function (lrec, accession) {
+      if (!accession) {
+        return;
+      }
+      var flagMissing = lang.hitch(this, function () {
+        lrec._sraMissing = true;
+        if (lrec._row) {
+          domClass.add(lrec._row, 'sraMissing');
+        }
+        if (lrec._infoDialog) {
+          lrec._infoDialog.set('content', '<b>NCBI has no record of this run.</b></br>'
+            + 'Check the accession, or remove it with the x.</br>'
+            + this.libraryInfoContent(lrec, lrec._infoLabels, lrec._infoFirst));
+        }
+      });
+      // Not srrValidationUrl: the SARS-CoV-2 forms point that at esearch,
+      // which has no run details.
+      xhr.get(lang.replace('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?retmax=10&db=sra&id={0}', [accession]), {
+        headers: { 'X-Requested-With': null },
+        timeout: 15000,
+        handleAs: 'text'
+      }).then(lang.hitch(this, function (xml_text) {
+        var doc;
+        try {
+          doc = xmlParser.parse(xml_text);
+        } catch (e) {
+          return;
+        }
+        if (!doc.getElementsByTagName('EXPERIMENT_PACKAGE').length) {
+          flagMissing();
+          return;
+        }
+        var meta = this.sraMetadata(doc);
+        var title = '';
+        try {
+          title = doc.evaluate('string(//STUDY/DESCRIPTOR/STUDY_TITLE)', doc, null, XPathResult.STRING_TYPE, null).stringValue.trim();
+        } catch (e) {
+          title = '';
+        }
+        if (title) {
+          meta._sra_title = title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+        lang.mixin(lrec, meta);
+        if (lrec._infoDialog) {
+          lrec._infoDialog.set('content', this.libraryInfoContent(lrec, lrec._infoLabels, lrec._infoFirst));
+        }
+      }), function (err) {
+        // NCBI answers 400 for an accession it doesn't have (the add check
+        // relies on the same answer). 429 is its rate limit, not a verdict.
+        var status = err && err.response && err.response.status;
+        if (status >= 400 && status < 500 && status !== 429) {
+          flagMissing();
+        }
+      });
+    },
+
+    libraryInfoContent: function (lrec, infoLabels, first) {
+      var advInfo = first ? [first] : [];
+      Object.keys(infoLabels).forEach(function (key) {
+        if (lrec[key] && lrec[key] != 'false') {
+          advInfo.push(infoLabels[key].value ? infoLabels[key].label + ':' + lrec[key] : infoLabels[key].label);
+        }
+      });
+      return advInfo.join('</br>');
+    },
+
     sraMetadata: function (doc) {
       var meta = {};
       if (!doc || !doc.evaluate) {
@@ -576,7 +718,7 @@ define([
       if (chkPassed) {
         var infoLabels = lang.mixin({
           title: { label: 'Title', value: 1 }
-        }, this.sraInfoLabels);
+        }, this.sraInfoLabels, this.libraryInfoLabels);
         lang.mixin(lrec, meta || {});
         if (maybeSampleID){
           lrec.sample_id = maybeSampleID;
@@ -923,6 +1065,7 @@ define([
           interleaved: { label: 'Interleaved', value: 0 },
           read_orientation_outward: { label: 'Mate Paired', value: 0 }
         };
+        lang.mixin(infoLabels, this.libraryInfoLabels);
         this.addLibraryRowFormFill(lrec, infoLabels, 'pairdata');
       }));
       local_job.single_end_libs.forEach(lang.hitch(this, function (single_lib) {
@@ -932,6 +1075,7 @@ define([
           platform: { label: 'Platform', value: 1 },
           read: { label: 'Read File', value: 1 }
         };
+        lang.mixin(infoLabels, this.libraryInfoLabels);
         this.addLibraryRowFormFill(lrec, infoLabels, 'singledata');
       }));
       // load SRA names: can be in eithers srr_ids (list of ids) or sra_libs/srr_libs (list of key-item entries)
@@ -942,20 +1086,16 @@ define([
           // this.setupLibraryData(lrec,srr_id,'srr_accession');
           lrec._id = this.makeLibraryIDFormFill(srr_id, lrec.type);
           lrec.id = this.makeLibraryIDFormFill(srr_id, lrec.type);
-          var infoLabels = {
-            title: { label: 'Title', value: 1 }
-          };
-          this.addLibraryRowFormFill(lrec, infoLabels, 'srrdata');
+          this.addLibraryRowFormFill(lrec, this.sraRerunInfoLabels(), 'srrdata');
+          this.loadSraDetails(lrec, srr_id);
         }));
       }
       if (local_job.sra_libs) {
         local_job.sra_libs.forEach(lang.hitch(this, function (sra_lib) {
           var lrec = { _type: 'srr_accession', type: 'srr_accession', title: sra_lib['srr_accession'] };
           this.setupLibraryData(lrec, sra_lib, 'srr_accession');
-          var infoLabels = {
-            title: { label: 'Title', value: 1 }
-          };
-          this.addLibraryRowFormFill(lrec, infoLabels, 'srrdata');
+          this.addLibraryRowFormFill(lrec, this.sraRerunInfoLabels(), 'srrdata');
+          this.loadSraDetails(lrec, sra_lib.srr_accession);
         }));
       }
       // Some services' formatRerunJson() alias sra_libs to the same array as srr_libs;
@@ -964,12 +1104,18 @@ define([
         local_job.srr_libs.forEach(lang.hitch(this, function (sra_lib) {
           var lrec = { _type: 'srr_accession', type: 'srr_accession', title: sra_lib['srr_accession'] };
           this.setupLibraryData(lrec, sra_lib, 'srr_accession');
-          var infoLabels = {
-            title: { label: 'Title', value: 1 }
-          };
-          this.addLibraryRowFormFill(lrec, infoLabels, 'srrdata');
+          this.addLibraryRowFormFill(lrec, this.sraRerunInfoLabels(), 'srrdata');
+          this.loadSraDetails(lrec, sra_lib.srr_accession);
         }));
       }
+    },
+
+    // A re-run SRA row's title is its accession, already the row's name, so
+    // the ⓘ shows the study title from the SRA record instead.
+    sraRerunInfoLabels: function () {
+      return lang.mixin({
+        _sra_title: { label: 'Title', value: 1 }
+      }, this.sraInfoLabels, this.libraryInfoLabels);
     },
 
     addLibraryRowFormFill: function (lrec, infoLabels, mode) {
@@ -977,43 +1123,39 @@ define([
       lrec._row = tr;
       lrec.row = tr;
       var td = domConstruct.create('td', { 'class': 'textcol ' + mode, libID: this.libCreated, innerHTML: '' }, tr);
-      var advInfo = [];
+      var first = '';
       switch (mode) {
         case 'pairdata':
           td.innerHTML = "<div class='libraryrow'>" + this.makeLibraryNameFormFill(lrec, 'paired') + '</div>';
-          advInfo.push('Paired Library');
+          first = 'Paired Library';
           break;
         case 'singledata':
           td.innerHTML = "<div class='libraryrow'>" + this.makeLibraryNameFormFill(lrec, 'single') + '</div>';
-          advInfo.push('Single Library');
+          first = 'Single Library';
           break;
         case 'srrdata':
           td.innerHTML = "<div class='libraryrow'>" + this.makeLibraryNameFormFill(lrec, 'srr_accession') + '</div>';
-          advInfo.push('SRA run accession');
+          first = 'SRA run accession';
           break;
         default:
           console.error('wrong data type', lrec, infoLabels, mode);
           break;
       }
       // fill out the html of the info mouse over
-      Object.keys(infoLabels).forEach(lang.hitch(this, function (key) {
-        if (lrec[key] && lrec[key] != 'false') {
-          if (infoLabels[key].value) {
-            advInfo.push(infoLabels[key].label + ':' + lrec[key]);
-          }
-          else {
-            advInfo.push(infoLabels[key].label);
-          }
-        }
-      }));
-      if (advInfo.length) {
+      var content = this.libraryInfoContent(lrec, infoLabels, first);
+      if (content) {
         var tdinfo = domConstruct.create('td', { innerHTML: "<i class='fa icon-info fa-1' />" }, tr);
         var ihandle = new TooltipDialog({
-          content: advInfo.join('</br>'),
+          content: content,
           onMouseLeave: function () {
             popup.close(ihandle);
           }
         });
+        // Kept so loadSraDetails can fill in the ⓘ later ('_' keys are never
+        // sent with the job).
+        lrec._infoDialog = ihandle;
+        lrec._infoLabels = infoLabels;
+        lrec._infoFirst = first;
         on(tdinfo, 'mouseover', function () {
           popup.open({
             popup: ihandle,

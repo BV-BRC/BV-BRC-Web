@@ -805,7 +805,9 @@ define([
         var advPairInfo = [];
         if (lrec.condition) {
           advPairInfo.push('Condition:' + lrec.condition);
-        }        this.addLibraryInfo(lrec, { 'read': { 'label': this.read.searchBox.get('displayedValue') } }, tr);
+        }
+        lrec.sample_id = this.single_sample_id.get('displayedValue');
+        this.addLibraryInfo(lrec, lang.mixin({ 'read': { 'label': this.read.searchBox.get('displayedValue') } }, this.libraryInfoLabels), tr);
         if (advPairInfo.length) {
           var condition_icon = this.getConditionIcon(lrec.condition);
           lrec.design = true;
@@ -972,7 +974,8 @@ define([
         if (lrec.condition) {
           advPairInfo.push('Condition:' + lrec.condition);
         }
-        this.addLibraryInfo(lrec, { 'read1': { 'label': this.read1.searchBox.get('displayedValue') }, 'read2': { 'label': this.read2.searchBox.get('displayedValue') } }, tr);
+        lrec.sample_id = this.paired_sample_id.get('displayedValue');
+        this.addLibraryInfo(lrec, lang.mixin({ 'read1': { 'label': this.read1.searchBox.get('displayedValue') }, 'read2': { 'label': this.read2.searchBox.get('displayedValue') } }, this.libraryInfoLabels), tr);
         if (advPairInfo.length) {
           lrec.design = true;
           var condition_icon = this.getConditionIcon(lrec.condition);

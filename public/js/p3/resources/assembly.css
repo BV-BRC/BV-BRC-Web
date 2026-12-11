@@ -781,6 +781,20 @@ div.appsublabel {
 .serviceForm .appBox .dijitComboBox .dijitArrowButtonInner {
     border-color: transparent;
 }
+/* The white (or, on an error, tinted) panel inside every text box is
+   square, and its corners showed past the rounded border once the box was
+   focused and its border turned blue. Round it to sit inside the border;
+   on boxes with an arrow or spinner column only the left side. */
+.serviceForm .appBox .dijitTextBox .dijitInputContainer {
+    border-radius: 3px;
+}
+.serviceForm .appBox .dijitComboBox .dijitInputContainer,
+.serviceForm .appBox .dijitSpinner .dijitInputContainer {
+    border-radius: 3px 0 0 3px;
+}
+.serviceForm .appBox .dijitTextBox .dijitValidationContainer {
+    border-radius: 0 3px 3px 0;
+}
 /* Number spinners: clip the up/down arrow column to the rounded edge. */
 .serviceForm .appBox .dijitSpinner .dijitSpinnerButtonContainer {
     border-radius: 0 3px 3px 0;
@@ -1054,4 +1068,40 @@ div.appsublabel {
 .serviceForm .appBox .infobox i.icon-info-circle {
   font-size: 16px;
   vertical-align: -1px;
+}
+
+/* Re-run SRA row that NCBI no longer has (AppBase.loadSraDetails): the
+   name turns amber and the ⓘ becomes an amber ! badge, drawn in CSS. The
+   row's ⓘ says what's wrong. */
+.serviceForm .librarytable tr.sraMissing .libraryrow {
+    color: #8a4b00;
+}
+.serviceForm .librarytable tr.sraMissing i.icon-info {
+    position: relative;
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #b86e00;
+    vertical-align: -2px;
+}
+.serviceForm .librarytable tr.sraMissing i.icon-info::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 3px;
+    width: 2px;
+    height: 5px;
+    border-radius: 1px;
+    background: #fff;
+}
+.serviceForm .librarytable tr.sraMissing i.icon-info::after {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 9px;
+    width: 2px;
+    height: 2px;
+    border-radius: 50%;
+    background: #fff;
 }
