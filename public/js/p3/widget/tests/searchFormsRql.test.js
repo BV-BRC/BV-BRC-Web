@@ -85,6 +85,13 @@ describe('hostile text typed into every box of every search form', () => {
     expect(structural).toEqual([]);
   });
 
+  // Every free-text box now goes out strictly encoded. The one thing the linter still notes is a typed id box (genome_id,
+  // taxon_id, ...) holding several words: an id is encoded but deliberately not quoted, and a real id has no spaces.
+  test.each(FORMS)('%s: nothing typed is left bare, unquoted or misencoded (RQL_VALUES.md)', (name) => {
+    const left = lint(build(name)).filter((f) => !(f.rule === 'A1' && /_id$/.test(f.field)));
+    expect(left).toEqual([]);
+  });
+
   test.each(['AntibioticSearch', 'GenomicSequenceSearch', 'TranscriptomicExperimentSearch'])(
     '%s sends host and country quoted and strictly encoded (nothing left to lint)', (name) => {
       const q = build(name);
@@ -129,5 +136,150 @@ describe('hostile text typed into every box of every search form', () => {
     const q = String(proto.buildQuery.call(proxy));
     expect(q).toContain('eq(genome_id,83332.12)');
     expect(q).toContain('eq(patric_id,fig%7C83332.12.peg.1)');
+  });
+});
+
+
+// One-sided ranges. The API's gt/lt have their brackets swapped (gt behaves as >=, lt as <=; see PLAN-rql-range-operators.md)
+// and are being fixed. A form that means "from X" / "to Y" must say so with between(), which is inclusive before and after the fix.
+function buildRange(name, values) {
+  const proto = loadForm(name);
+  const proxy = new Proxy(Object.create(proto), {
+    get(target, prop) {
+      if (typeof prop === 'string' && /Node$/.test(prop)) return { get: () => (values[prop] === undefined ? '' : values[prop]), set: () => {} };
+      if (typeof prop === 'string' && /^_build/.test(prop)) return () => [];
+      return target[prop];
+    }
+  });
+  const q = proto.buildQuery.call(proxy);
+  return Array.isArray(q) ? q.join('&') : String(q);
+}
+const OPEN = /(^|[&,(])(gt|lt|ge|le)\(/;
+
+describe('one-sided ranges are inclusive between(), not gt/lt', () => {
+  const YEAR = ['AntibioticSearch', 'GenomicSequenceSearch', 'TranscriptomicExperimentSearch', 'StrainSearch', 'SurveillanceSearch', 'SerologySearch'];
+  const LENGTH = ['AntibioticSearch', 'GenomicSequenceSearch', 'TranscriptomicExperimentSearch', 'GenomeSearch', 'GenomicFeatureSearch', 'ProteinSearch'];
+
+  test.each(YEAR)('%s: collection year From / To / both', (name) => {
+    expect(buildRange(name, { collectionYearFromNode: '2020' })).toContain('between(collection_year,2020,*)');
+    expect(buildRange(name, { collectionYearToNode: '2015' })).toContain('between(collection_year,*,2015)');
+    expect(buildRange(name, { collectionYearFromNode: '2015', collectionYearToNode: '2020' })).toContain('between(collection_year,2015,2020)');
+  });
+
+  test.each(LENGTH)('%s: genome length From / To / both', (name) => {
+    expect(buildRange(name, { genomeLengthFromNode: '4000000' })).toContain('between(genome_length,4000000,*)');
+    expect(buildRange(name, { genomeLengthToNode: '4500000' })).toContain('between(genome_length,*,4500000)');
+    expect(buildRange(name, { genomeLengthFromNode: '4000000', genomeLengthToNode: '4500000' })).toContain('between(genome_length,4000000,4500000)');
+  });
+
+  test.each(['GenomeSearch', 'GenomicFeatureSearch', 'ProteinSearch'])('%s: collection date From / To', (name) => {
+    expect(buildRange(name, { collectionDateFromNode: '2020' })).toMatch(/between\(collection_date_dr,[^,()]+,\*\)/);
+    expect(buildRange(name, { collectionDateToNode: '2022' })).toMatch(/between\(collection_date_dr,\*,[^,()]+\)/);
+  });
+
+  test.each(FORMS)('%s never emits gt/lt/ge/le', (name) => {
+    const q = buildRange(name, { genomeLengthFromNode: '1', genomeLengthToNode: '2', collectionYearFromNode: '2015', collectionYearToNode: '2020',
+      collectionDateFromNode: '2020', collectionDateToNode: '2022' });
+    expect(q).not.toMatch(OPEN);
+    const one = buildRange(name, { genomeLengthFromNode: '1', collectionYearFromNode: '2015', collectionDateFromNode: '2020' });
+    expect(one).not.toMatch(OPEN);
+  });
+});
+
+// SFVTSearch builds its filter asynchronously and from multi-selects (arrays), so it gets its own driver.
+async function buildSFVT(values) {
+  const proto = loadForm('SFVTSearch');
+  const ARRAYS = ['geneNode', 'subtypeNode', 'subtypeHNode', 'subtypeNNode', 'sequenceFeatureTypeNode', 'additionalMetadataNode'];
+  const proxy = new Proxy(Object.create(proto), {
+    get(target, prop) {
+      if (prop === 'sfvtSequenceMessage') return { innerHTML: '' };
+      if (typeof prop === 'string' && /Node$/.test(prop)) {
+        const dflt = ARRAYS.includes(prop) ? [] : '';
+        return { get: (k) => (k === 'options' ? [] : (values[prop] === undefined ? dflt : values[prop])), value: '' };
+      }
+      return target[prop];
+    }
+  });
+  const q = await proto.buildFilter.call(proxy);
+  return Array.isArray(q) ? q.join('&') : String(q);
+}
+
+describe('SFVTSearch', () => {
+  test('values from the multi-selects are quoted and strictly encoded', async () => {
+    const q = await buildSFVT({ geneNode: ['HA'], additionalMetadataNode: ["Bird's flu (H5)"], sequenceFeatureTypeNode: ['Receptor binding'] });
+    expect(q).toBe("and(eq(gene,%22HA%22),eq(sf_category,%22Receptor%20binding%22),eq(additional_metadata,%22Bird%27s%20flu%20%28H5%29%22))");
+    expect(lint(q)).toEqual([]);
+  });
+
+  test('several values are an or() of encoded eq() clauses', async () => {
+    const q = await buildSFVT({ geneNode: ['HA', 'NA', 'M1 (matrix)'] });
+    expect(q).toBe('or(eq(gene,%22HA%22),eq(gene,%22NA%22),eq(gene,%22M1%20%28matrix%29%22))');
+    expect(lint(q)).toEqual([]);
+  });
+
+  test('the keyword box is cleaned for Solr and encoded', async () => {
+    expect(await buildSFVT({ keywordNode: "Bird's [x] kinase (EC 2.7.1.1)" })).toBe('keyword(Bird%27s%20x%20kinase%20%28EC%202.7.1.1%29)');
+    expect(await buildSFVT({ keywordNode: '[] ()' })).toBe('');
+  });
+
+  test('a clean query stays clean for every combination', async () => {
+    const q = await buildSFVT({ keywordNode: "O'Brien & Sons 100%", geneNode: ['HA', 'NA'], subtypeHNode: ['H1', 'H3'], subtypeNNode: ['N1'],
+      sequenceFeatureTypeNode: ['A', 'B (x)'], additionalMetadataNode: ["a'b", 'c,d'] });
+    expect(lint(q)).toEqual([]);
+    expect(q).not.toMatch(/['"!]/);
+  });
+});
+
+describe('Advanced Search rows (SearchBase)', () => {
+  function rows(conditions) {
+    const proto = loadForm('SearchBase');
+    const self = Object.create(proto);
+    self._Searches = {};
+    conditions.forEach((c, i) => { self._Searches[i] = { getValues: () => c }; });
+    return proto._buildAdvancedQuery.call(self);
+  }
+
+  test('"is" keeps its all-the-words meaning, strictly encoded; "is not" is a quoted phrase', () => {
+    const out = rows([
+      { type: 'str', op: '', column: 'product', value: "Enoyl-CoA (EC 4.2.1.17) it's" },
+      { type: 'str', op: 'NOT', column: 'gene', value: "O'Brien & Sons" }
+    ]);
+    expect(out[0]).toBe('and(eq(product,%22Enoyl-CoA%22),eq(product,%22%28EC%22),eq(product,%224.2.1.17%29%22),eq(product,%22it%27s%22))');
+    expect(out[1]).toBe('ne(gene,%22O%27Brien%20%26%20Sons%22)');
+    out.forEach((q) => expect(lint(q)).toEqual([]));
+  });
+
+  test('a single word is a single eq(), and numeric rows are unchanged', () => {
+    expect(rows([{ type: 'str', op: '', column: 'gene', value: 'lacZ' }])).toEqual(['eq(gene,%22lacZ%22)']);
+    expect(rows([{ type: 'numeric', column: 'contigs', from: '1', to: '' }])).toEqual(['between(contigs,1,*)']);
+  });
+});
+
+describe('InfluenzaSearch accessions', () => {
+  test('an accession is quoted and strictly encoded, with no hand-made backslash escaping', () => {
+    const proto = loadForm('InfluenzaSearch');
+    const self = Object.create(proto);
+    self._getAccessions = () => ['CY121680', 'AB(1)', "X'Y"];
+    const q = proto._buildAccessionQuery.call(self, 'genbank_accessions');
+    expect(q).toBe('in(genbank_accessions,(%22CY121680%22,%22AB%281%29%22,%22X%27Y%22))');
+    expect(lint(q)).toEqual([]);
+  });
+});
+
+describe('search boxes query fields that exist', () => {
+  // Both of these queried a field their collection does not have, so any text typed into them was a 400 from the API
+  // (subsystem has role_name, protein_structure has title). scripts/audit-search-form-fields.js checks every form against the API.
+  test('Subsystem Search: the Role box is role_name, the whole role as a quoted value', () => {
+    const q = buildRange('SubsystemSearch', { subsystemRoleNode: 'Shikimate kinase I (EC 2.7.1.71)' });
+    expect(q).toContain('eq(role_name,%22Shikimate%20kinase%20I%20%28EC%202.7.1.71%29%22)');
+    expect(q).not.toContain('subsystem_role');
+    expect(lint(q)).toEqual([]);
+  });
+
+  test('Protein Structure Search: the Description box searches title, every word', () => {
+    const q = buildRange('ProteinStructureSearch', { descriptionNode: 'HIV-1 protease (D25N)' });
+    expect(q).toContain('and(eq(title,%22HIV-1%22),eq(title,%22protease%22),eq(title,%22%28D25N%29%22))');
+    expect(q).not.toContain('description');
+    expect(lint(q)).toEqual([]);
   });
 });

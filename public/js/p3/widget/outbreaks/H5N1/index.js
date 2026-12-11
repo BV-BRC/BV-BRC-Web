@@ -5,7 +5,7 @@ define([
   'dojo/text!./Data.html', 'dojo/text!./CommandLineTool.html', '../OutbreaksTabContainer', './genomes/GenomesGridContainer',
   'dojo/text!./OutbreaksGeoMapInfo.html',
   'dojo/text!./Clustering.html', '../OutbreaksPhylogenyTreeViewer', '../OutbreaksGeoMap', '../OutbreaksGeoMapInfo',
-  'dojo/text!./GeoMapHeader.html', 'dojo/text!./GeoMapFooter.html', '../../../auth/authHeaders'
+  'dojo/text!./GeoMapHeader.html', 'dojo/text!./GeoMapFooter.html', '../../../auth/authHeaders', '../../../util/rqlValue', '../locationFilter'
 ], function (
   declare, lang, xhr, domParser, domConstruct,
   PathJoin, TabViewerBase, OutbreaksOverview, OutbreaksTab,
@@ -14,7 +14,7 @@ define([
   OutbreaksGeoMapInfoTemplate,
   ClusteringTemplate, OutbreaksPhylogenyTreeViewer, OutbreaksGeoMap, OutbreaksGeoMapInfo,
   GeoMapHeaderTemplate, GeoMapFooterTemplate,
-  authHeader) {
+  authHeader, rqlValue, outbreakLocationFilter) {
   return declare([TabViewerBase], {
     perspectiveLabel: '',
     perspectiveIconClass: '',
@@ -210,7 +210,7 @@ define([
       this.viewer.addChild(this.clt);
 
       // Fetch geomap data
-      xhr.get(PathJoin(this.apiServiceUrl, 'genome') + '/?eq(taxon_id,11320)&eq(subtype,"H5N1")&in(collection_year,("2024","2025","2026"))&in(genome_status,("Complete","Partial"))&eq(segment,4)&select(genome_name,isolation_country,state_province,host_common_name)&limit(100000)', {
+      xhr.get(PathJoin(this.apiServiceUrl, 'genome') + '/?eq(taxon_id,11320)&eq(subtype,"H5N1")&in(collection_year,("2024","2025","2026"))&in(genome_status,("Complete","Partial"))&eq(segment,HA)&select(genome_name,isolation_country,state_province,host_common_name)&limit(100000)', {
         headers: {
           accept: 'application/json',
           'Content-Type': 'application/rqlquery+x-www-form-urlencoded',
@@ -219,10 +219,11 @@ define([
         },
         handleAs: 'json'
       }).then(lang.hitch(this, async function (genomes) {
-        const addMetadata = (location, genome) => {
+        const addMetadata = (location, genome, parts) => {
           // Initialize the location in distinctLocations if not already present
           if (!distinctLocations[location]) {
             distinctLocations[location] = {
+              locationFilter: outbreakLocationFilter(parts.state, parts.country),
               genomeNames: [],
               hostCommonNames: {}
             };
@@ -271,12 +272,12 @@ define([
 
           // Add metadata for full location (e.g., "NY, US")
           if (fullLocation) {
-            addMetadata(fullLocation, genome);
+            addMetadata(fullLocation, genome, { state: stateLocation, country: countryLocation });
           }
 
           // Add metadata for country-only location (e.g., "US")
           if (countryLocation) {
-            addMetadata(countryLocation, genome);
+            addMetadata(countryLocation, genome, { country: countryLocation });
           }
         });
 
@@ -335,15 +336,12 @@ define([
         sortedHostCommonNames[key] = hostCommonNames[key];
       });
       item.metadata.hostCommonNames = sortedHostCommonNames;
+      // one row per host for the popup template; value is the strictly encoded, quoted host for the link
+      item.metadata.hostRows = Object.keys(sortedHostCommonNames).map(function (name) {
+        return { name: name, count: sortedHostCommonNames[name], value: rqlValue(name) };
+      });
       // ,eq(state_province,"{{ metadata.stateProvince }}"
-      const location = item.metadata.location;
-      const stateCountry = location.split(',');
-      let locationFilter = ''
-      if (stateCountry.length === 1) {
-        locationFilter = `,eq(isolation_country,"${stateCountry[0].trim()}")`;
-      } else {
-        locationFilter = `,eq(state_province,"${stateCountry[0].trim()}"),eq(isolation_country,"${stateCountry[1].trim()}")`;
-      }
+      const locationFilter = item.metadata.locationFilter;
 
       let content = new OutbreaksGeoMapInfo(Object.assign({}, contentValues, {
         templateString: OutbreaksGeoMapInfoTemplate,

@@ -65,13 +65,13 @@ describe('applyRange', () => {
     expect(emitted[0].payload.filter).toBe('between(collection_year,2019,2023)');
   });
 
-  test('one end typed gives gt() or lt()', () => {
+  test('one end typed gives an open between(), inclusive before and after the API fixes gt/lt', () => {
     let f = makeFacet('2019', '');
     f.applyRange();
-    expect(emitted[0].payload.filter).toBe('gt(collection_year,2019)');
+    expect(emitted[0].payload.filter).toBe('between(collection_year,2019,*)');
     f = makeFacet('', '2023');
     f.applyRange();
-    expect(emitted[0].payload.filter).toBe('lt(collection_year,2023)');
+    expect(emitted[0].payload.filter).toBe('between(collection_year,*,2023)');
   });
 
   test('a range committed earlier and then cleared is cleared on the next APPLY', () => {

@@ -3,7 +3,6 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/EpitopeSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
   'p3/util/rqlValue',
@@ -12,10 +11,9 @@ define([
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
-  rqlValue
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -42,8 +40,9 @@ define([
       let queryArr = []
 
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const pathogenGroupValue = this.pathogenGroupNode.get('value')
@@ -73,7 +72,7 @@ define([
 
       const proteinNameValue = this.proteinNameNode.get('value')
       if (proteinNameValue !== '') {
-        queryArr.push(`eq(protein_name,${TextInputEncoder(sanitizeInput(proteinNameValue))})`)
+        queryArr.push(rqlValue.words('protein_name', proteinNameValue))
       }
 
       const proteinAccessionValue = this.proteinAccessionNode.get('value')

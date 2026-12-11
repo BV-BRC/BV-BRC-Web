@@ -3,7 +3,6 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/PathwaySearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
   'p3/util/rqlValue',
@@ -12,10 +11,9 @@ define([
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
-  rqlValue
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -64,8 +62,9 @@ define([
 
       // pathway specific search
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const genomeIDValue = this.genomeIDNode.get('value')
@@ -85,7 +84,7 @@ define([
 
       const pathwayNameValue = this.pathwayNameNode.get('value')
       if (pathwayNameValue !== '') {
-        queryArr.push(`eq(pathway_name,"${TextInputEncoder(sanitizeInput(pathwayNameValue))}")`)
+        queryArr.push(`eq(pathway_name,${rqlValue(pathwayNameValue.trim())})`)
       }
 
       const pathwayClassValue = this.pathwayClassNode.get('value')
@@ -100,7 +99,7 @@ define([
 
       const ecDescriptionValue = this.ecDescriptionNode.get('value')
       if (ecDescriptionValue !== '') {
-        queryArr.push(`eq(ec_description,"${TextInputEncoder(sanitizeInput(ecDescriptionValue))}")`)
+        queryArr.push(`eq(ec_description,${rqlValue(ecDescriptionValue.trim())})`)
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()

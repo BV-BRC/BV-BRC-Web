@@ -631,7 +631,7 @@ define([
             tq += '&ne(annotation,brc1)&ne(feature_type,source)';
             break;
           case 'taxonomy':
-            tq += '&gt(genomes,1)';
+            tq += '&between(genomes,1,*)';
             break;
         }
 

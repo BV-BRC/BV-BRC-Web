@@ -3,20 +3,16 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/SerologySearch.html',
-  './TextInputEncoder',
-  './FacetStoreBuilder'
+  './FacetStoreBuilder',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
+  rqlValue,
 ) {
-
-  function sanitizeInput(str) {
-    return str.replace(/\(|\)|\.|\*|\||\[|\]/g, '')
-  }
 
   return declare([SearchBase], {
     templateString: template,
@@ -64,48 +60,49 @@ define([
       let queryArr = []
 
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const testTypeValue = this.testTypeNode.get('value')
       if (testTypeValue !== '') {
-        queryArr.push(`eq(test_type,"${TextInputEncoder(sanitizeInput(testTypeValue))}")`)
+        queryArr.push(`eq(test_type,${rqlValue(testTypeValue.trim())})`)
       }
 
       const testResultValue = this.testResultNode.get('value')
       if (testResultValue !== '') {
-        queryArr.push(`eq(test_result,"${TextInputEncoder(sanitizeInput(testResultValue))}")`)
+        queryArr.push(`eq(test_result,${rqlValue(testResultValue.trim())})`)
       }
 
       const serotypeValue = this.serotypeNode.get('value')
       if (serotypeValue !== '') {
-        queryArr.push(`eq(serotype,"${TextInputEncoder(sanitizeInput(serotypeValue))}")`)
+        queryArr.push(`eq(serotype,${rqlValue(serotypeValue.trim())})`)
       }
 
       const hostTypeValue = this.hostTypeNode.get('value')
       if (hostTypeValue !== '') {
-        queryArr.push(`eq(host_type,"${TextInputEncoder(sanitizeInput(hostTypeValue))}")`)
+        queryArr.push(`eq(host_type,${rqlValue(hostTypeValue.trim())})`)
       }
 
       const hostCommonNameValue = this.hostCommonNameNode.get('value')
       if (hostCommonNameValue !== '') {
-        queryArr.push(`eq(host_common_name,"${TextInputEncoder(sanitizeInput(hostCommonNameValue))}")`)
+        queryArr.push(`eq(host_common_name,${rqlValue(hostCommonNameValue.trim())})`)
       }
 
       const hostSpeciesValue = this.hostSpeciesNode.get('value')
       if (hostSpeciesValue !== '') {
-        queryArr.push(`eq(host_species,"${TextInputEncoder(sanitizeInput(hostSpeciesValue))}")`)
+        queryArr.push(`eq(host_species,${rqlValue(hostSpeciesValue.trim())})`)
       }
 
       const geographicGroupValue = this.geographicGroupNode.get('value')
       if (geographicGroupValue !== '') {
-        queryArr.push(`eq(geographic_group,"${TextInputEncoder(sanitizeInput(geographicGroupValue))}")`)
+        queryArr.push(`eq(geographic_group,${rqlValue(geographicGroupValue.trim())})`)
       }
 
       const collectionCountryValue = this.collectionCountryNode.get('value')
       if (collectionCountryValue !== '') {
-        queryArr.push(`eq(collection_country,"${TextInputEncoder(sanitizeInput(collectionCountryValue))}")`)
+        queryArr.push(`eq(collection_country,${rqlValue(collectionCountryValue.trim())})`)
       }
 
       const collectionYearFromValue = parseInt(this.collectionYearFromNode.get('value'))
@@ -115,10 +112,10 @@ define([
         queryArr.push(`between(collection_year,${collectionYearFromValue},${collectionYearToValue})`)
       } else if (!isNaN(collectionYearFromValue)) {
         // gt
-        queryArr.push(`gt(collection_year,${collectionYearFromValue})`)
+        queryArr.push(`between(collection_year,${collectionYearFromValue},*)`)
       } else if (!isNaN(collectionYearToValue)) {
         // lt
-        queryArr.push(`lt(collection_year,${collectionYearToValue})`)
+        queryArr.push(`between(collection_year,*,${collectionYearToValue})`)
       }
 
       const collectionDateFromValue = parseInt(this.collectionDateFromNode.get('value'))
@@ -128,10 +125,10 @@ define([
         queryArr.push(`between(collection_date,${collectionDateFromValue},${collectionDateToValue})`)
       } else if (!isNaN(collectionDateFromValue)) {
         // gt
-        queryArr.push(`gt(collection_date,${collectionDateFromValue})`)
+        queryArr.push(`between(collection_date,${collectionDateFromValue},*)`)
       } else if (!isNaN(collectionDateToValue)) {
         // lt
-        queryArr.push(`lt(collection_date,${collectionDateToValue})`)
+        queryArr.push(`between(collection_date,*,${collectionDateToValue})`)
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()
