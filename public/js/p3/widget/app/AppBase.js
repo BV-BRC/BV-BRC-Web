@@ -483,7 +483,71 @@ define([
       return valid;
     },
 
-    onAddSRRHelper: function (title) {
+    // Details from an SRA record (NCBI efetch XML) for the ⓘ on an SRA row
+    // in Selected Libraries. Keys start with '_' so no form sends them with
+    // the job: the forms that send a row's fields skip '_' keys.
+    sraInfoLabels: {
+      _sra_organism: { label: 'Organism', value: 1 },
+      _sra_layout: { label: 'Library Layout', value: 1 },
+      _sra_platform: { label: 'Platform', value: 1 },
+      _sra_instrument: { label: 'Instrument', value: 1 },
+      _sra_strategy: { label: 'Library Strategy', value: 1 },
+      _sra_source: { label: 'Library Source', value: 1 },
+      _sra_sample: { label: 'Sample Name', value: 1 },
+      _sra_date: { label: 'Collection Date', value: 1 },
+      _sra_location: { label: 'Location', value: 1 },
+      _sra_host: { label: 'Host', value: 1 }
+    },
+
+    sraMetadata: function (doc) {
+      var meta = {};
+      if (!doc || !doc.evaluate) {
+        return meta;
+      }
+      var str = function (path) {
+        try {
+          return (doc.evaluate('string(' + path + ')', doc, null, XPathResult.STRING_TYPE, null).stringValue || '').trim();
+        } catch (e) {
+          return '';
+        }
+      };
+      var esc = function (v) {
+        return v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      };
+      // ILLUMINA -> Illumina, OXFORD_NANOPORE -> Oxford Nanopore
+      var words = function (v) {
+        return v.toLowerCase().split('_').map(function (w) {
+          return w.charAt(0).toUpperCase() + w.slice(1);
+        }).join(' ');
+      };
+      var attr = function (tag) {
+        return str("(//SAMPLE/SAMPLE_ATTRIBUTES/SAMPLE_ATTRIBUTE[translate(TAG,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='" + tag + "']/VALUE)[1]");
+      };
+      var platform = str('name((//EXPERIMENT/PLATFORM/*)[1])');
+      var layout = str('name((//LIBRARY_DESCRIPTOR/LIBRARY_LAYOUT/*)[1])');
+      var values = {
+        _sra_organism: str('(//SAMPLE/SAMPLE_NAME/SCIENTIFIC_NAME)[1]'),
+        _sra_layout: layout ? words(layout) : '',
+        _sra_platform: platform ? words(platform) : '',
+        _sra_instrument: str('(//EXPERIMENT/PLATFORM/*/INSTRUMENT_MODEL)[1]'),
+        _sra_strategy: str('(//LIBRARY_DESCRIPTOR/LIBRARY_STRATEGY)[1]'),
+        _sra_source: str('(//LIBRARY_DESCRIPTOR/LIBRARY_SOURCE)[1]'),
+        _sra_sample: str('(//SAMPLE/TITLE)[1]') || str('(//SAMPLE/@alias)[1]'),
+        _sra_date: attr('collection_date'),
+        _sra_location: attr('geo_loc_name'),
+        _sra_host: attr('host')
+      };
+      // Submitters fill missing attributes with placeholders; leave those out.
+      var empty = /^(missing|not collected|not applicable|not provided|unknown|n\/?a|none|-)$/i;
+      Object.keys(values).forEach(function (key) {
+        if (values[key] && !empty.test(values[key])) {
+          meta[key] = esc(values[key]);
+        }
+      });
+      return meta;
+    },
+
+    onAddSRRHelper: function (title, meta) {
       this.srr_accession.set('state', '');
       if (!(typeof this.exp_design === 'undefined')) {
         // For the Rnaseq service.
@@ -510,9 +574,10 @@ define([
         chkPassed = this.checkForInvalidChars(maybeSampleID);
       }
       if (chkPassed) {
-        var infoLabels = {
+        var infoLabels = lang.mixin({
           title: { label: 'Title', value: 1 }
-        };
+        }, this.sraInfoLabels);
+        lang.mixin(lrec, meta || {});
         if (maybeSampleID){
           lrec.sample_id = maybeSampleID;
           console.log(lrec.sample_id)
@@ -748,7 +813,7 @@ define([
                 runs.forEach(lang.hitch(this, function(item) {
                   try {
                     this.srr_accession.setValue(item);
-                    this.onAddSRRHelper(title);
+                    this.onAddSRRHelper(title, this.sraMetadata(xml_resp));
                   } catch (e) {
                     this.srr_accession.set('disabled', false);
                     this.srr_accession_validation_message.innerHTML = ' Failed to add ' + accession;

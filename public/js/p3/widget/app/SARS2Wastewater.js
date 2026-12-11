@@ -3,13 +3,13 @@ define([
   'dojo/on', 'dojo/request', 'dojo/dom-class', 'dojo/dom-construct',
   'dojo/text!./templates/SARS2Wastewater.html', 'dojo/NodeList-traverse', 'dojo/store/Memory',
   'dijit/popup', 'dijit/TooltipDialog', 'dijit/Dialog',
-  './AppBase', '../../WorkspaceManager'
+  './AppBase', '../../WorkspaceManager', 'dojox/xml/parser'
 ], function (
   declare, array, Topic, WidgetBase, lang, Deferred,
   on, xhr, domClass, domConstruct,
   Template, children, Memory,
   popup, TooltipDialog, Dialog,
-  AppBase, WorkspaceManager
+  AppBase, WorkspaceManager, xmlParser
 ) {
 
   return declare([AppBase], {
@@ -305,6 +305,8 @@ define([
                         primer_version: {label: 'Primer Version', value: 1},
                         sample_level_date: {label: 'Date', value: 1}
                       };
+                      lang.mixin(infoLabels, this.sraInfoLabels);
+                      lang.mixin(lrec, this.sraMetadata(xmlParser.parse(xml_resp)));
                       lrec.title = title
                       lrec.sample_id = this.input_sample_id.getValue();
                       // clear the sample id for the next input

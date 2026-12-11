@@ -355,9 +355,10 @@ define([
                     var lrec = { _type: 'srr_accession', title: title };
                     var chkPassed = this.ingestAttachPoints(['srr_accession'], lrec);
                     if (chkPassed) {
-                      var infoLabels = {
+                      var infoLabels = lang.mixin({
                         title: { label: 'Title', value: 1 }
-                      };
+                      }, this.sraInfoLabels);
+                      lang.mixin(lrec, this.sraMetadata(xmlParser.parse(xml_resp)));
                       this.addLibraryRow(lrec, infoLabels, 'srrdata');
                     }
                     this.srr_accession_validation_message.innerHTML = '';
