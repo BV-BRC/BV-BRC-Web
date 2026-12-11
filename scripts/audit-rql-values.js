@@ -51,6 +51,7 @@ const grades = {};
 for (const s of result.sites) grades[s.grade] = (grades[s.grade] || 0) + 1;
 console.log('scanned ' + result.files + ' files, ' + result.sites.length + ' value sites');
 console.log('  ok (rqlValue):     ' + (grades.ok || 0));
+console.log('  ok-reviewed:       ' + (grades['ok-reviewed'] || 0) + '   (a human read it; rql-reviewed: <reason> in the code)');
 console.log('  ok-id / ok-enum:   ' + (grades['ok-id'] || 0) + ' / ' + (grades['ok-enum'] || 0) + '   (ids, numbers and closed vocabularies need no quoting)');
 console.log('  FLAG:              ' + (grades.flag || 0) + '   (free text, definitely not quoted and strictly encoded)');
 console.log('  REVIEW:            ' + (grades.review || 0) + '   (value or field is a variable; cannot tell from this expression)');
