@@ -3,7 +3,6 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/GenomicFeatureSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
   './HostGroups',
@@ -18,7 +17,6 @@ define([
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
   hostGroupStore,
@@ -27,7 +25,7 @@ define([
   popup,
   on,
   dom,
-  rqlValue
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -221,7 +219,7 @@ define([
 
       const lineageValue = this.lineageNode.get('value')
       if (lineageValue !== '') {
-        genomeQueryArr.push(`eq(lineage,${lineageValue})`)
+        genomeQueryArr.push(`eq(lineage,${rqlValue(lineageValue)})`)
       }
 
       if (genomeQueryArr.length > 0) {
@@ -230,8 +228,9 @@ define([
 
       // genome feature specific search
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       // const featureTypeValue = this.featureTypeNode.get('value')
@@ -252,12 +251,12 @@ define([
 
       const geneValue = this.geneNode.get('value')
       if (geneValue !== '') {
-        queryArr.push(`eq(gene,${TextInputEncoder(sanitizeInput(geneValue))})`)
+        queryArr.push(rqlValue.words('gene', geneValue))
       }
 
       const productValue = this.productNode.get('value')
       if (productValue !== '') {
-        queryArr.push(`eq(product,${TextInputEncoder(sanitizeInput(productValue))})`)
+        queryArr.push(rqlValue.words('product', productValue))
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()

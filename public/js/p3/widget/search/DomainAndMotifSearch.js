@@ -3,7 +3,6 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/DomainAndMotifSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
   'p3/util/rqlValue',
@@ -12,7 +11,6 @@ define([
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
   rqlValue,
@@ -60,8 +58,9 @@ define([
 
       // protein feature specific search
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const genomeIDValue = this.genomeIDNode.get('value')
@@ -86,7 +85,7 @@ define([
 
       const descriptionValue = this.descriptionNode.get('value')
       if (descriptionValue !== '') {
-        queryArr.push(`eq(description,"${TextInputEncoder(sanitizeInput(descriptionValue))}")`)
+        queryArr.push(`eq(description,${rqlValue(descriptionValue.trim())})`)
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()

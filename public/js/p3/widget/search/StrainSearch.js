@@ -3,7 +3,6 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/StrainSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './StrainPathogenGroups',
   './HostGroups',
@@ -13,11 +12,10 @@ define([
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
   hostGroupStore,
-  rqlValue
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -63,8 +61,9 @@ define([
       let queryArr = []
 
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const pathogenGroupValue = this.pathogenGroupNode.get('value')
@@ -89,7 +88,7 @@ define([
 
       const geographicGroupValue = this.geographicGroupNode.get('value')
       if (geographicGroupValue !== '') {
-        queryArr.push(`eq(geographic_group,${geographicGroupValue})`)
+        queryArr.push(`eq(geographic_group,${rqlValue(geographicGroupValue)})`)
       }
 
       const isolationCountryValue = this.isolationCountryNode.get('value')

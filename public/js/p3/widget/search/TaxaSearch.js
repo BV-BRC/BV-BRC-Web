@@ -3,7 +3,6 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/TaxaSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   'p3/util/rqlValue',
 ], function (
@@ -11,7 +10,6 @@ define([
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   rqlValue,
 ) {
@@ -37,8 +35,9 @@ define([
       let queryArr = []
 
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const taxonIDValue = this.taxonIDNode.get('value')
@@ -48,7 +47,7 @@ define([
 
       const taxonNameValue = this.taxonNameNode.get('value')
       if (taxonNameValue !== '') {
-        queryArr.push(`eq(taxon_name,${TextInputEncoder(sanitizeInput(taxonNameValue))})`)
+        queryArr.push(rqlValue.words('taxon_name', taxonNameValue))
       }
 
       const taxonRankValue = this.taxonRankNode.get('value')

@@ -3,7 +3,6 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/SpecialtyGeneSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
   'p3/util/rqlValue',
@@ -12,7 +11,6 @@ define([
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
   rqlValue,
@@ -73,8 +71,9 @@ define([
 
       // specialty gene specific search
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const genomeIDValue = this.genomeIDNode.get('value')
@@ -104,12 +103,12 @@ define([
 
       const geneValue = this.geneNode.get('value')
       if (geneValue !== '') {
-        queryArr.push(`eq(gene,"${TextInputEncoder(sanitizeInput(geneValue))}")`)
+        queryArr.push(`eq(gene,${rqlValue(geneValue.trim())})`)
       }
 
       const productValue = this.productNode.get('value')
       if (productValue !== '') {
-        queryArr.push(`eq(product,"${TextInputEncoder(sanitizeInput(productValue))}")`)
+        queryArr.push(`eq(product,${rqlValue(productValue.trim())})`)
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()
