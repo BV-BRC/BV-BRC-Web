@@ -3,14 +3,14 @@ define([
   'dijit/_WidgetBase', 'dijit/_TemplatedMixin', 'dijit/_WidgetsInTemplateMixin',
   'dojo/on', 'dojo/dom-construct', 'dojo/topic',
   'dijit/popup',
-  './TextInputEncoder',
+  'p3/util/rqlValue',
   '../AdvancedSearchFields', '../AdvancedSearchRowForm'
 ], function (
   declare, lang,
   WidgetBase, Templated, WidgetsInTemplate,
   on, domConstruct, Topic,
   popup,
-  TextInputEncoder,
+  rqlValue,
   AdvancedSearchFields, AdvancedSearchRowForm
 ) {
   return declare([WidgetBase, Templated, WidgetsInTemplate], {
@@ -81,8 +81,10 @@ define([
         let q;
 
         if (condition.type === 'str' && condition.value !== '') {
-          const encodedConditionValue = TextInputEncoder(condition.value)
-          q = `${condition.op === 'NOT' ? 'ne' : 'eq'}(${condition.column},${encodedConditionValue})`
+          // "is": every word of what was typed, in any order, as before; "is not": the text as one quoted phrase
+          q = condition.op === 'NOT'
+            ? `ne(${condition.column},${rqlValue(condition.value.trim())})`
+            : rqlValue.words(condition.column, condition.value)
         } else if (condition.type === 'numeric' || condition.type === 'decimal') {
           // numeric
           const lowerBound = condition.type === 'numeric' ? parseInt(condition.from) : parseFloat(condition.from);

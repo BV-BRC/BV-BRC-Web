@@ -3,7 +3,6 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/SubsystemSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
   'p3/util/rqlValue',
@@ -12,10 +11,9 @@ define([
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
-  rqlValue
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -63,8 +61,9 @@ define([
 
       // subsystem specific search
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const genomeIDValue = this.genomeIDNode.get('value')
@@ -89,7 +88,7 @@ define([
 
       const subsystemRoleValue = this.subsystemRoleNode.get('value')
       if (subsystemRoleValue !== '') {
-        queryArr.push(`eq(subsystem_role,"${TextInputEncoder(sanitizeInput(subsystemRoleValue))}")`)
+        queryArr.push(`eq(subsystem_role,${rqlValue(subsystemRoleValue.trim())})`)
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()

@@ -3,7 +3,6 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/ProteinStructureSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   'p3/util/rqlValue',
 ], function (
@@ -11,9 +10,8 @@ define([
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
-  rqlValue
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -38,8 +36,9 @@ define([
       let queryArr = []
 
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const taxonNameValue = this.taxonNameNode.get('value')
@@ -64,17 +63,17 @@ define([
 
       const descriptionValue = this.descriptionNode.get('value')
       if (descriptionValue !== '') {
-        queryArr.push(`eq(description,${TextInputEncoder(sanitizeInput(descriptionValue))})`)
+        queryArr.push(rqlValue.words('description', descriptionValue))
       }
 
       const geneValue = this.geneNode.get('value')
       if (geneValue !== '') {
-        queryArr.push(`eq(gene,${TextInputEncoder(sanitizeInput(geneValue))})`)
+        queryArr.push(rqlValue.words('gene', geneValue))
       }
 
       const productValue = this.productNode.get('value')
       if (productValue !== '') {
-        queryArr.push(`eq(product,${TextInputEncoder(sanitizeInput(productValue))})`)
+        queryArr.push(rqlValue.words('product', productValue))
       }
 
       const methodValue = this.methodNode.get('value')

@@ -19,6 +19,7 @@ function loadAmd(rel, deps) {
 }
 
 const TextInputEncoder = loadAmd('widget/search/TextInputEncoder.js');
+const rqlValue = loadAmd('util/rqlValue.js');
 const pattern = loadAmd('util/fullCollectionDatePattern.js');
 const irdSequenceQuery = loadAmd('util/irdSequenceQuery.js', [TextInputEncoder, pattern]);
 const irdSearchRunner = loadAmd('util/irdSearchRunner.js', [irdSequenceQuery]);
@@ -52,8 +53,8 @@ function loadWidget(request, published) {
     request, function Memory() {},
     {}, {}, {},
     '<form></form>',
-    () => Promise.resolve(), {}, TextInputEncoder,
-    () => 'TOKEN', irdSequenceQuery, irdSearchRunner
+    () => Promise.resolve(), {},
+    () => 'TOKEN', irdSequenceQuery, irdSearchRunner, rqlValue
   ]);
 }
 
