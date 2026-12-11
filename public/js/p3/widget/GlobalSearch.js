@@ -18,6 +18,14 @@ define([
     // An apostrophe inside a word is data (Bird's-foot, Cote d'Ivoire, O'Brien): keep it, the terms are strictly encoded below.
     // A stray one standing alone, or the quotes around 'a term', add nothing and would only make an empty term.
     query = query.replace(/(^|\s)'+(?=\s|$)/g, ' ').replace(/:/g, ' ');
+    // Solr reads ~ (fuzzy) and ^ (boost) as operators and answers 400 to a bare one, and a quote with no partner. Nobody
+    // types these to mean the operator, so they become spaces; a lone quote is dropped.
+    query = query.replace(/[~^]/g, ' ');
+    if ((query.match(/"/g) || []).length % 2) { query = query.replace(/"/g, ' '); }
+    // An operator with nothing on one side (`coli OR`, `coli NOT`, a lone `OR`) is a Solr syntax error, so it is dropped.
+    // A leading NOT is kept: `NOT phage coli` is a real search.
+    query = query.replace(/^(\s*(or|and)(?=\s|$))+/i, '').replace(/(\s+(or|and|not))+\s*$/i, '').trim();
+    if (!query.match(/[a-z0-9]/i) || /^not$/i.test(query)) { return ''; }
     // A hyphen between letters or digits is part of the word (K-12, H3N2-like, 5-HT): hold it aside so it survives the clean-up below.
     query = query.replace(/([A-Za-z0-9])-(?=[A-Za-z0-9])/g, '$1\u0001');
     // console.log("query", query);
@@ -90,6 +98,7 @@ define([
         console.log('Search Filter: ', searchFilter, 'searchOption=', searchOption);
         var q = processQuery(query, searchOption);
         console.log('Search query q=: ', q);
+        if (!q) { return; }
 
         // var clear = false;
         switch (searchFilter) {
@@ -208,6 +217,7 @@ define([
       }
 
       var q = processQuery(query, searchOption);
+      if (!q) { return; }
       switch (searchFilter) {
         case 'everything':
           Topic.publish('/navigate', { href: '/search/?' + q });

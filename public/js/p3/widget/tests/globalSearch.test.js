@@ -113,4 +113,25 @@ describe('global search', () => {
     expect(search('kinase - protein')).toBe('/search/?and(keyword(kinase),keyword(protein))');
     expect(search('-kinase')).toBe('/search/?keyword(kinase)');
   });
+
+  test('THE POINT: ~ and ^ (Solr operators) and a lone quote no longer make a 400', () => {
+    expect(search('coli~phage')).toBe('/search/?and(keyword(coli),keyword(phage))');
+    expect(search('coli~')).toBe('/search/?keyword(coli)');
+    expect(search('^coli')).toBe('/search/?keyword(coli)');
+    expect(search('coli "phage')).toBe('/search/?and(keyword(coli),keyword(phage))');
+    expect(search('"kinase protein"')).toBe('/search/?keyword(%22kinase%20protein%22)');
+  });
+
+  test('an operator with nothing on one side is dropped; a leading NOT with something after it is kept', () => {
+    expect(search('coli OR')).toBe('/search/?keyword(coli)');
+    expect(search('coli NOT')).toBe('/search/?keyword(coli)');
+    expect(search('OR coli')).toBe('/search/?keyword(coli)');
+    expect(search('NOT phage coli')).toBe('/search/?and(not(keyword(phage)),keyword(coli))');
+  });
+
+  test('text that is only operators searches nothing', () => {
+    expect(search('OR')).toBeUndefined();
+    expect(search('NOT')).toBeUndefined();
+    expect(search('~ ^')).toBeUndefined();
+  });
 });
