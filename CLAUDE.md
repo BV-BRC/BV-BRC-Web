@@ -33,7 +33,17 @@ git submodule update --init
 `buildClient.sh` produces the optimized `public/js/release/` layers served in production (the
 versioned `js/<version>/` paths). It pins the Archaeopteryx submodule, regenerates `bundle2.js`,
 then runs the Dojo build: `public/js/util/buildscripts/build.sh --profile ./release.profile.js
---release`, which optimizes layers with the Closure compiler.
+--release`, which optimizes layers with the Closure compiler. The last step builds the embedded
+Nextstrain (Auspice) viewer, which is the slow part.
+
+**`--skip-auspice` (or `SKIP_AUSPICE=1`) skips that last step.** The Auspice build is independent of
+the Dojo build: its inputs are only `public/js/auspice-custom/` (`index.html`, `extend/`) and the
+installed `auspice` package, its output is the gitignored `public/js/auspice-custom/dist/`, and only the
+`/nextstrain-viewer` route (`app.js`) reads it. Skip it when you have not touched those. The script
+warns if there is no earlier build (the route then shows a "Nextstrain viewer not built" page) or if an
+input is newer than the last build; it still skips. Build it by hand with `npm run build:nextstrain`.
+A fresh host, or any deploy after an `auspice` upgrade, needs the full build once.
+`lib/tests/buildClient.test.js` runs the real script against stub tools.
 
 **ES version constraint (important):** The bundled Closure compiler
 (`public/js/util/closureCompiler/compiler.jar`) is **v20200112**, whose max `--language_in` is
