@@ -4,7 +4,8 @@ define([
   'dojo/dom', 'dojo/topic', 'dijit/form/TextBox', 'dojo/keys', 'dijit/_FocusMixin', 'dijit/focus',
   'dijit/layout/ContentPane', 'dojo/request', '../util/QueryToSearchInput', './GlobalSearch',
   'dijit/_TemplatedMixin', 'dijit/_WidgetsInTemplateMixin', 'dojo/text!./templates/AdvancedSearch.html',
-  '../util/searchToQuery', './formatter', '../auth/authHeaders'
+  '../util/searchToQuery', './formatter', '../auth/authHeaders',
+  '../util/rqlValue'
 ], function (
   declare, WidgetBase, on, domConstruct,
   domClass, base, Button, Registry, lang,
@@ -12,7 +13,7 @@ define([
   ContentPane, Request, queryToSearchInput, GlobalSearch,
   TemplatedMixin, WidgetsInTemplate, Template,
   searchToQuery, formatter,
-  authHeader) {
+  authHeader, rqlValue) {
   return declare([WidgetBase, TemplatedMixin, WidgetsInTemplate], {
     baseClass: 'AdvancedSearch',
     disabled: false,
@@ -264,7 +265,7 @@ define([
 
       docs.forEach(function (doc) {
         out.push("<div class='searchResult'>");
-        out.push(`<div class='resultHead'><a class='navigationLink' href='/view/StrainList/?eq(strain,"${doc.strain}")'>${doc.strain}</a></div>`);
+        out.push(`<div class='resultHead'><a class='navigationLink' href='/view/StrainList/?eq(strain,${rqlValue(doc.strain)})'>${doc.strain}</a></div>`);
         out.push("<div class='resultInfo'>" + doc.species + '</div>');
         out.push('</div>');
       });
@@ -455,7 +456,7 @@ define([
         let url = `/view/${titleCaseType}List/?eq(id,*)#view_tab=${type}`;
         if (testType) {
           const queryKey = type === 'surveillance' ? 'pathogen_test_type' : 'test_type';
-          url += `&filter=and(eq(${queryKey},${encodeURIComponent(testType)}),eq(sample_identifier,${sampleId}))`;
+          url += `&filter=and(eq(${queryKey},${rqlValue(testType)}),eq(sample_identifier,${rqlValue(String(sampleId))}))`;
         }
 
         out.push(`<div class="resultHead"><a class="navigationLinkOut" href="${url}">${headerText}</a></div>`);
@@ -552,7 +553,7 @@ define([
 
       docs.forEach(function (doc) {
         out.push("<div class='searchResult'>");
-        out.push("<div class='resultHead'><a class=\"navigationLink\" href='/view/Antibiotic/?eq(antibiotic_name," + doc.antibiotic_name + ")'>" + doc.antibiotic_name + '</a></div>');
+        out.push("<div class='resultHead'><a class=\"navigationLink\" href='/view/Antibiotic/?eq(antibiotic_name," + rqlValue(doc.antibiotic_name) + ")'>" + doc.antibiotic_name + '</a></div>');
         if (doc.description) {
           out.push("<div class='resultInfo'>" + doc.description[0] +  '</div>');
         }

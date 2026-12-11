@@ -1,12 +1,13 @@
 define([
   'dojo/_base/declare', './TabViewerBase', 'dojo/on',
   'dojo/dom-class', 'dijit/layout/ContentPane', 'dojo/dom-construct',
-  '../PageGrid', '../formatter', '../../util/PathJoin', 'dojo/request', 'dojo/_base/lang', '../DataItemFormatter', '../../auth/authHeaders'
+  '../PageGrid', '../formatter', '../../util/PathJoin', 'dojo/request', 'dojo/_base/lang', '../DataItemFormatter', '../../auth/authHeaders',
+  '../../util/rqlValue'
 ], function (
   declare, TabViewerBase, on,
   domClass, ContentPane, domConstruct,
   Grid, formatter, PathJoin, xhr, lang, DataItemFormatter,
-  authHeader) {
+  authHeader, rqlValue) {
   return declare([TabViewerBase], {
     baseClass: 'ProteinStructure',
     disabled: false,
@@ -76,7 +77,7 @@ define([
       }
 
       if (this.state.eid) {
-        activeQueryState = lang.mixin({}, this.state, { search: 'eq(eid,' + this.state.eid + ')' });
+        activeQueryState = lang.mixin({}, this.state, { search: 'eq(eid,' + rqlValue.encode(this.state.eid) + ')' });
       }
 
       var active = (this.state && this.state.hashParams && this.state.hashParams.view_tab) ? this.state.hashParams.view_tab : 'overview';

@@ -58,7 +58,8 @@ define([
       if (paths.indexOf(g.path) === -1) paths.push(g.path);
     }
     var terms = paths.map(function (p) {
-      return 'in(' + kind.primaryKey + ',' + kind.macro + '(' + encodePath(p) + '))';
+      // rql-reviewed: kind is one of the two fixed KINDS entries; only the path is data, and it is strictly encoded
+      return 'in(' + kind.primaryKey + ',' + kind.macro + '(' + rqlValue.encode(String(p).replace(/^\/public(?=\/)/, '')) + '))';
     });
     return {
       kind: kind,

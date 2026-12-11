@@ -2,13 +2,14 @@ define([
   'dojo/_base/declare', 'dojo/_base/Deferred', 'dojo/request', 'dojo/_base/lang', 'dojo/topic',
   'dojo/dom-construct',
   './_GenomeList', '../Phylogeny', '../../util/PathJoin', '../../store/SFVTViruses',
-  '../TaxonomyTreeGridContainer', '../TaxonomyOverview', '../../util/QueryToEnglish', '../PhylogenyVirus', '../../auth/authHeaders'
+  '../TaxonomyTreeGridContainer', '../TaxonomyOverview', '../../util/QueryToEnglish', '../PhylogenyVirus', '../../auth/authHeaders',
+  '../../util/rqlValue'
 ], function (
   declare, Deferred, xhr, lang, Topic,
   domConstruct,
   GenomeList, Phylogeny, PathJoin, SFVTViruses,
   TaxonomyTreeGrid, TaxonomyOverview, QueryToEnglish, PhylogenyVirus,
-  authHeader) {
+  authHeader, rqlValue) {
   return declare([GenomeList], {
     params: null,
     taxon_id: '',
@@ -196,7 +197,7 @@ define([
             'X-Requested-With': null,
             Authorization: authHeader()
           },
-          data: 'eq(taxon_name,' + taxon_id_or_name + ')&in(taxon_rank,(genus,species))&select(taxon_id,taxon_name,taxon_rank)&limit(1)',
+          data: 'eq(taxon_name,' + rqlValue(taxon_id_or_name) + ')&in(taxon_rank,(genus,species))&select(taxon_id,taxon_name,taxon_rank)&limit(1)',
           handleAs: 'json'
         }).then(function (data) {
           if (data.length == 0) {

@@ -738,7 +738,7 @@ define([
         .attr('width', '6')
         .attr('height', '6')
         .on('click', function (d) {
-          var url = '/view/Taxonomy/2#view_tab=genomes&filter=and(eq(genome_status,WGS),lt(completion_date,' + (d.year + 1) + '-01-01T00%3A00%3A00Z))';
+          var url = '/view/Taxonomy/2#view_tab=genomes&filter=and(eq(genome_status,WGS),lt(completion_date,' + rqlValue.encode(d.year + 1) + '-01-01T00%3A00%3A00Z))';
 
           Topic.publish('/navigate', { href: url });
         })
@@ -770,7 +770,7 @@ define([
         .attr('width', '6')
         .attr('height', '6')
         .on('click', function (d) {
-          var url = '/view/Taxonomy/2#view_tab=genomes&filter=and(eq(genome_status,Complete),lt(completion_date,' + (d.year + 1) + '-01-01T00%3A00%3A00Z))';
+          var url = '/view/Taxonomy/2#view_tab=genomes&filter=and(eq(genome_status,Complete),lt(completion_date,' + rqlValue.encode(d.year + 1) + '-01-01T00%3A00%3A00Z))';
 
           Topic.publish('/navigate', { href: url });
         })

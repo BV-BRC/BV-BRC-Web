@@ -212,6 +212,7 @@ define([
         // re-target. Everything is dropped.
         result.dropped = ['genome(' + existing.inner + ')'].concat(existing.others);
         result.unfiltered = true;
+        // rql-reviewed: MATCH_NOTHING is a constant of this module; the field is chosen from a fixed table
         result.query = 'eq(' + (MATCH_NOTHING_FIELD[dataType] || 'id') + ',' + MATCH_NOTHING + ')';
         return result;
       }
@@ -252,6 +253,7 @@ define([
       // shows no rows while the banner explains why.
       if (!kept.length) {
         result.unfiltered = true;
+        // rql-reviewed: MATCH_NOTHING is a constant of this module; the field is chosen from a fixed table
         result.query = 'eq(' + (MATCH_NOTHING_FIELD[dataType] || 'id') + ',' + MATCH_NOTHING + ')';
         return result;
       }

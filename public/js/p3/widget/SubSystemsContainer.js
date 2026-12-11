@@ -3,14 +3,14 @@ define([
   'dijit/layout/StackContainer', 'dijit/layout/TabController',
   './SubSystemsMemoryGridContainer',
   '../store/SubSystemMemoryStore', '../store/SubsystemsOverviewMemoryStore', 'dojo/topic',
-  './GridSelector', './SubSystemsOverview', 'dojox/widget/Standby'
+  './GridSelector', './SubSystemsOverview', 'dojox/widget/Standby',
+  '../util/rqlValue'
 ], function (
   declare, BorderContainer, lang,
   TabContainer, StackController,
   SubSystemsGridContainer,
   SubSystemMemoryStore, SubsystemsOverviewMemoryStore, Topic,
-  selector, SubSystemsOverview, Standby
-) {
+  selector, SubSystemsOverview, Standby, rqlValue) {
 
   return declare([BorderContainer], {
     gutters: false,
@@ -206,7 +206,7 @@ define([
 
       Topic.subscribe('navigateToSubsystemsSubTab', lang.hitch(this, function (val) {
 
-        var encodedClassKeyword = encodeURIComponent('"' + val + '"');
+        var encodedClassKeyword = rqlValue(val);
         var searchHashParam = 'eq(superclass,' + encodedClassKeyword + ')';
 
         var newState = lang.mixin({}, this.state, {
@@ -220,7 +220,7 @@ define([
 
       Topic.subscribe('navigateToSubsystemsSubTabSuperclass', lang.hitch(this, function (val) {
 
-        var encodedClassKeyword = encodeURIComponent('"' + val + '"');
+        var encodedClassKeyword = rqlValue(val);
         var searchHashParam = 'eq(superclass,' + encodedClassKeyword + ')';
 
         var newState = lang.mixin({}, this.state, {
@@ -234,7 +234,7 @@ define([
 
       Topic.subscribe('navigateToSubsystemsSubTabClass', lang.hitch(this, function (val) {
 
-        var encodedClassKeyword = encodeURIComponent('"' + val + '"');
+        var encodedClassKeyword = rqlValue(val);
         var searchHashParam = 'eq(class,' + encodedClassKeyword + ')';
 
         var newState = lang.mixin({}, this.state, {
@@ -248,7 +248,7 @@ define([
 
       Topic.subscribe('navigateToSubsystemsSubTabSubclass', lang.hitch(this, function (val) {
 
-        var encodedClassKeyword = encodeURIComponent('"' + val + '"');
+        var encodedClassKeyword = rqlValue(val);
         var searchHashParam = 'eq(subclass,' + encodedClassKeyword + ')';
 
         var newState = lang.mixin({}, this.state, {

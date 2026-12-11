@@ -214,7 +214,11 @@ define([
           })
           return;
         }
-        const latest_months = Object.keys(res1.facet_counts.facet_fields.month).sort((a, b) => b - a).slice(0, 3).join(',')
+        const latest_months = Object.keys(res1.facet_counts.facet_fields.month)
+          .sort((a, b) => b - a)
+          .slice(0, 3)
+          .map(rqlValue.encode)
+          .join(',')
 
         xhr.post(window.App.dataServiceURL + '/spike_variant/', {
           data: state.search + `&ne(aa_variant,D614G)&eq(region,All)&in(month,(${latest_months}))&sort(-prevalence)&select(aa_variant,prevalence)&limit(1000)`,

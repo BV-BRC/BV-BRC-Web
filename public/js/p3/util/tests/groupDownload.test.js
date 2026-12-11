@@ -172,4 +172,9 @@ describe('WorkspaceBrowser wiring', () => {
     expect(src).not.toMatch(/downloadTTSelect\b/);
     expect(src).not.toMatch(/limit\(25000\)&http_download/);
   });
+
+  test('the display-only /public prefix is not sent: the Workspace service has never heard of it', () => {
+    const p = groupDownload.plan([{ type: 'genome_group', path: '/public/u@patricbrc.org/home/Genome Groups/G1' }]);
+    expect(p.rqlQuery).toBe('in(genome_id,GenomeGroup(%2Fu%40patricbrc.org%2Fhome%2FGenome%20Groups%2FG1))');
+  });
 });
