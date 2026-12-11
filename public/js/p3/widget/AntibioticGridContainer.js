@@ -2,13 +2,13 @@ define([
   'dojo/_base/declare', './GridContainer',
   './AntibioticGrid', 'dijit/popup',
   'dijit/TooltipDialog', './FacetFilterPanel',
-  'dojo/_base/lang', 'dojo/on', 'dojo/dom-construct', 'dojo/topic'
+  'dojo/_base/lang', 'dojo/on', 'dojo/dom-construct', 'dojo/topic',
+  '../util/rqlValue'
 ], function (
   declare, GridContainer,
   Grid, popup,
   TooltipDialog, FacetFilterPanel,
-  lang, on, domConstruct, Topic
-) {
+  lang, on, domConstruct, Topic, rqlValue) {
 
   var dfc = '<div>Download Table As...</div><div class="wsActionTooltip" rel="text/tsv">Text</div><div class="wsActionTooltip" rel="text/csv">CSV</div><div class="wsActionTooltip" rel="application/vnd.openxmlformats">Excel</div>';
   var downloadTT = new TooltipDialog({
@@ -39,7 +39,7 @@ define([
         },
         function (selection) {
           var sel = selection[0];
-          var query = '?eq(antibiotic_name,' + encodeURIComponent(sel.antibiotic_name) + ')';
+          var query = '?eq(antibiotic_name,' + rqlValue(sel.antibiotic_name) + ')';
 
           Topic.publish('/navigate', { href: '/view/Antibiotic/' + query, target: 'blank' });
         },

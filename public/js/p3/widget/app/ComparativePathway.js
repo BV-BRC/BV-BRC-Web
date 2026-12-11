@@ -4,15 +4,15 @@ define([
   'dojo/text!./templates/ComparativePathway.html', './AppBase', 'dojo/dom-construct',
   'dojo/_base/Deferred', 'dojo/aspect', 'dojo/_base/lang', 'dojo/domReady!', 'dijit/form/NumberTextBox',
   'dojo/query', 'dojo/dom', 'dijit/popup', 'dijit/Tooltip', 'dijit/Dialog', 'dijit/TooltipDialog', 'dojo/NodeList-traverse', '../../WorkspaceManager',
-  '../WorkspaceObjectSelector'
+  '../WorkspaceObjectSelector',
+  '../../util/rqlValue'
 ], function (
   declare, WidgetBase, on, Topic,
   domClass,
   Template, AppBase, domConstruct,
   Deferred, aspect, lang, domReady, NumberTextBox,
   query, dom, popup, Tooltip, Dialog, TooltipDialog, children, WorkspaceManager,
-  WorkspaceObjectSelector
-) {
+  WorkspaceObjectSelector, rqlValue) {
   return declare([AppBase], {
     baseClass: 'App Assembly',
     templateString: Template,
@@ -218,13 +218,13 @@ define([
         if (Object.prototype.hasOwnProperty.call(values, 'keyword') && values.keyword !== '') {
           switch (values.search_on) {
             case 'keyword':
-              filter = '&filter=and(eq(annotation,PATRIC),keyword(' + encodeURIComponent(values.keyword) + '))';
+              filter = '&filter=and(eq(annotation,PATRIC),keyword(' + rqlValue.keyword(values.keyword, { wildcards: true }) + '))';
               break;
             case 'pathway_id':
-              filter = '&filter=and(eq(annotation,PATRIC),eq(pathway_id,' + encodeURIComponent(values.keyword) + '))';
+              filter = '&filter=and(eq(annotation,PATRIC),eq(pathway_id,' + rqlValue.encode(values.keyword) + '))';
               break;
             case 'ec_number':
-              filter = '&filter=and(eq(annotation,PATRIC),eq(ec_number,' + encodeURIComponent(values.keyword) + '))';
+              filter = '&filter=and(eq(annotation,PATRIC),eq(ec_number,' + rqlValue.encode(values.keyword) + '))';
               break;
             default:
               break;

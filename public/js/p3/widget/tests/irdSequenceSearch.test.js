@@ -21,7 +21,7 @@ function loadAmd(rel, deps) {
 const TextInputEncoder = loadAmd('widget/search/TextInputEncoder.js');
 const rqlValue = loadAmd('util/rqlValue.js');
 const pattern = loadAmd('util/fullCollectionDatePattern.js');
-const irdSequenceQuery = loadAmd('util/irdSequenceQuery.js', [TextInputEncoder, pattern]);
+const irdSequenceQuery = loadAmd('util/irdSequenceQuery.js', [TextInputEncoder, pattern, rqlValue]);
 const irdSearchRunner = loadAmd('util/irdSearchRunner.js', [irdSequenceQuery]);
 
 const lang = {

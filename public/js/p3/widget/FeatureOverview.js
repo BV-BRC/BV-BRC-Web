@@ -4,8 +4,8 @@ define([
   'dijit/_WidgetBase', 'dijit/_Templated', 'dijit/Dialog', 'dijit/form/Button',
   '../util/PathJoin', 'dgrid/Grid', 'dgrid/extensions/ColumnResizer',
   './DataItemFormatter', './ExternalItemFormatter', './formatter',
-  './D3SingleGeneViewer', './SelectionToGroup', '../DataAPI', './ServicesTooltipDialog', 'dijit/popup', '../auth/authHeaders'
-
+  './D3SingleGeneViewer', './SelectionToGroup', '../DataAPI', './ServicesTooltipDialog', 'dijit/popup', '../auth/authHeaders',
+  '../util/rqlValue'
 ], function (
   declare, lang, on, xhr, Topic,
   domClass, domConstruct, domQuery, Template,
@@ -13,7 +13,7 @@ define([
   PathJoin, Grid, ColumnResizer,
   DataItemFormatter, ExternalItemFormatter, formatter,
   D3SingleGeneViewer, SelectionToGroup, DataAPI, ServicesTooltipDialog, popup,
-  authHeader) {
+  authHeader, rqlValue) {
 
   var xhrOption = {
     handleAs: 'json',
@@ -686,7 +686,7 @@ define([
 
       // feature structure
       if (this.feature.patric_id) {
-        var url = PathJoin(this.apiServiceUrl, '/misc_niaid_sgc/?eq(gene_symbol_collection,' + encodeURIComponent('"PATRIC_ID:' + this.feature.patric_id + '"') + ')');
+        var url = PathJoin(this.apiServiceUrl, '/misc_niaid_sgc/?eq(gene_symbol_collection,' + rqlValue('PATRIC_ID:' + this.feature.patric_id) + ')');
         xhr.get(url, xhrOption).then(lang.hitch(this, function (data) {
           if (data.length === 0) {
             this.set('featureStructureSubmissionForm');

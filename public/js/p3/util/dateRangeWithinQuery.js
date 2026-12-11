@@ -1,6 +1,6 @@
 'use strict';
 
-define([], function () {
+define(['./rqlValue'], function (rqlValue) {
   // The last second of a day, written 23:59:59 or 23:59:59.000, is the END of
   // the period the caller means ("through 2024-12-31"). In a Solr DateRange
   // Within test the bound is an instant: a record dated only "2024" runs to
@@ -32,7 +32,7 @@ define([], function () {
       // The API expands and re-encodes RQL before parsing it again, leaving !
       // literal. Solr unescapes Unicode inside the quoted _query_ value.
       const solr = `_query_:"{\\u0021field f=collection_date_dr op=Within}[${lower} TO ${upper}]"`;
-      return prefix + 'keyword(' + encodeURIComponent(solr) + ')';
+      return prefix + 'keyword(' + rqlValue.encode(solr) + ')';
     });
   };
 });
