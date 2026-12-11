@@ -1,7 +1,6 @@
 define([
-  '../widget/search/TextInputEncoder', './fullCollectionDatePattern',
-  './rqlValue'
-], function (TextInputEncoder, fullCollectionDatePattern, rqlValue) {
+  './fullCollectionDatePattern', './rqlValue'
+], function (fullCollectionDatePattern, rqlValue) {
 
   /**
    * Query building for the IRD-style influenza sequence search (Option C,
@@ -89,10 +88,6 @@ define([
 
   var LENGTH_FIELD = { strain: 'genome_length', segment: 'length', protein: 'aa_length' };
 
-  function sanitizeInput(str) {
-    return str.replace(/\(|\)|\*|\||\[|\]/g, '');
-  }
-
   function present(v) {
     return v !== undefined && v !== null && String(v).trim() !== '';
   }
@@ -103,18 +98,18 @@ define([
 
   /**
    * eq(field,value), or or(eq,...) for several values. Picked values are
-   * quoted so one with spaces ("North America") stays one term. InfluenzaSearch
-   * quotes lists but not single values; quoting both is the safer reading.
-   * `freeText` URL-encodes a typed value unquoted, as InfluenzaSearch does for
-   * strain name, BioProject and product.
+   * quoted and strictly encoded so one with spaces ("North America") stays one
+   * term and ( ) ' & , survive. `freeText` is a typed value sent unquoted, as
+   * InfluenzaSearch does for strain name, BioProject and product: the words and
+   * word-parts of a name such as A/California/07/2009(H1N1) must all match, in
+   * any order (a quoted phrase would also require them to be adjacent).
    */
   function eqClause(field, v, freeText) {
     if (freeText && !Array.isArray(v)) {
-      return present(v) ? 'eq(' + field + ',' + TextInputEncoder(sanitizeInput(String(v).trim())) + ')' : null;
+      return present(v) ? 'eq(' + field + ',' + rqlValue.encode(String(v).trim()) + ')' : null;
     }
     var terms = values(v).map(function (value) {
-      var clean = sanitizeInput(String(value)).trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-      return 'eq(' + field + ',' + TextInputEncoder('"' + clean + '"') + ')';
+      return 'eq(' + field + ',' + rqlValue(String(value).trim()) + ')';
     });
     if (!terms.length) return null;
     return terms.length === 1 ? terms[0] : 'or(' + terms.join(',') + ')';
@@ -163,8 +158,8 @@ define([
   function dateRange(field, r) {
     if (!r) return null;
     return range(field,
-      present(r.from) ? encodeURIComponent(solrDateLower(r.from)) : null,
-      present(r.to) ? encodeURIComponent(solrDateUpper(r.to)) : null);
+      present(r.from) ? rqlValue.encode(solrDateLower(r.from)) : null,
+      present(r.to) ? rqlValue.encode(solrDateUpper(r.to)) : null);
   }
 
   function accessionClause(field, accessions) {
@@ -174,7 +169,7 @@ define([
       // Sequence records store the base accession separately from its version.
       return String(a).trim().toUpperCase().replace(/\.\d+$/, '');
     }).filter(function (a, i, all) { return a && all.indexOf(a) === i; }).map(function (a) {
-      return TextInputEncoder('"' + a.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"');
+      return rqlValue(a);
     });
     if (!list.length) return null;
     return list.length === 1 ? 'eq(' + field + ',' + list[0] + ')' : 'in(' + field + ',(' + list.join(',') + '))';
@@ -258,7 +253,7 @@ define([
     if (state.segmentSetComplete) {
       // genome_status is sequence completeness, not segment-set completeness:
       // 25,654 alpha genomes have all eight segments and are Partial.
-      SEGMENTS.forEach(function (s) { q.push('eq(segment,' + s + ')'); });
+      SEGMENTS.forEach(function (s) { q.push('eq(segment,' + rqlValue.encode(s) + ')'); });
     }
 
     return q;
@@ -274,7 +269,7 @@ define([
     var g = genomeFilters(state);
     var ids = values(state.genomeIds);
     if (ids.length) {
-      g.push('in(genome_id,(' + ids.map(function (id) { return TextInputEncoder(String(id)); }).join(',') + '))');
+      g.push('in(genome_id,(' + ids.map(function (id) { return rqlValue.encode(String(id)); }).join(',') + '))');
     } else {
       // Only a fallback: see accessionLookup().
       push(g, accessionClause('genbank_accessions', state.accessions));
@@ -282,7 +277,7 @@ define([
     push(g, numericRange('genome_length', state.length));
     // Every selected segment must be on the same genome record.
     validSegments(state.segments).forEach(function (s) {
-      if (!state.segmentSetComplete) g.push('eq(segment,' + s + ')');
+      if (!state.segmentSetComplete) g.push('eq(segment,' + rqlValue.encode(s) + ')');
     });
     // No empty genome(): a bare or empty join has broken the API before
     // (CLAUDE.md, download Pitfall 3).
@@ -319,7 +314,7 @@ define([
     });
     if (bounded.length) {
       var alts = bounded.map(function (s) {
-        return 'and(eq(segment,' + s + '),' + numericRange('length', perSegment[s]) + ')';
+        return 'and(eq(segment,' + rqlValue.encode(s) + '),' + numericRange('length', perSegment[s]) + ')';
       });
       var unbounded = SEGMENTS.filter(function (s) { return bounded.indexOf(s) === -1; });
       if (unbounded.length) alts.push('in(segment,(' + unbounded.map(rqlValue.encode).join(',') + '))');
@@ -339,7 +334,7 @@ define([
     push(f, accessionClause('accession', state.accessions));
     push(f, eqClause('genome_name', state.strainName, true));
     var annotation = state.annotation || 'PATRIC';
-    if (annotation !== 'all') f.push('eq(annotation,' + sanitizeInput(String(annotation)) + ')');
+    if (annotation !== 'all') f.push('eq(annotation,' + rqlValue.encode(String(annotation)) + ')');
     var g = genomeFilters(state, { strainName: true });
     if (g.length) f.push('genome(' + g.join(',') + ')');
     // Genes are symbols (HA, PA-X, PB1-F2), quoted like any list.
@@ -385,11 +380,11 @@ define([
     if (ids.length > MAX_PIVOT_IDS) {
       throw new Error('Select at most ' + MAX_PIVOT_IDS + ' to switch displays; ' + ids.length + ' are selected.');
     }
-    var clause = 'in(' + link + ',(' + ids.map(function (id) { return encodeURIComponent(String(id)); }).join(',') + '))';
+    var clause = 'in(' + link + ',(' + ids.map(function (id) { return rqlValue.encode(String(id)); }).join(',') + '))';
     var query = clause;
     if (to === 'protein') {
       var annotation = (options && options.annotation) || 'PATRIC';
-      query = 'in(feature_type,(CDS,mat_peptide))' + (annotation === 'all' ? '' : '&eq(annotation,' + sanitizeInput(String(annotation)) + ')') + '&' + clause;
+      query = 'in(feature_type,(CDS,mat_peptide))' + (annotation === 'all' ? '' : '&eq(annotation,' + rqlValue.encode(String(annotation)) + ')') + '&' + clause;
     }
     return { collection: COLLECTION[to], query: query };
   }

@@ -2,13 +2,13 @@ define([
   'dojo/_base/declare', 'dojo/_base/lang', 'dojo/dom-construct',
   './TabViewerBase',
   '../AntibioticOverview', '../AMRPanelGridContainer', '../FeatureGridContainer', '../SpecialtyGeneGridContainer',
-  '../../util/QueryToEnglish'
+  '../../util/QueryToEnglish',
+  '../../util/rqlValue'
 ], function (
   declare, lang, domConstruct,
   TabViewerBase,
   AntibioticOverview, AMRPanelGridContainer, FeatureGridContainer, SpecialtyGeneGridContainer,
-  QueryToEnglish
-) {
+  QueryToEnglish, rqlValue) {
 
   return declare([TabViewerBase], {
 
@@ -56,17 +56,17 @@ define([
           break;
         case 'amr':
           activeTab.set('state', lang.mixin({}, this.state, {
-            search: 'eq(antibiotic,' + antibioticName + ')'
+            search: 'eq(antibiotic,' + rqlValue(antibioticName) + ')'
           }));
           break;
         case 'amrGenes':
           activeTab.set('state', lang.mixin({}, this.state, {
-            search: 'keyword(' + antibioticName + ')&eq(property,%22Antibiotic%20Resistance%22)'
+            search: 'keyword(' + rqlValue.keyword(antibioticName) + ')&eq(property,%22Antibiotic%20Resistance%22)'
           }));
           break;
         case 'amrRegions':
           activeTab.set('state', lang.mixin({}, this.state, {
-            search: 'keyword(' + antibioticName + ')&eq(feature_type,classifier_predicted_region)'
+            search: 'keyword(' + rqlValue.keyword(antibioticName) + ')&eq(feature_type,classifier_predicted_region)'
           }));
           break;
         default:

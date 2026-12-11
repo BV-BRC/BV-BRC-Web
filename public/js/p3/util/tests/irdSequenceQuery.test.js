@@ -13,7 +13,7 @@ function load(rel, deps) {
 const TextInputEncoder = load('widget/search/TextInputEncoder.js');
 const fullCollectionDatePattern = load('util/fullCollectionDatePattern.js');
 const rqlValue = load('util/rqlValue.js');
-const Q = load('util/irdSequenceQuery.js', [TextInputEncoder, fullCollectionDatePattern, rqlValue]);
+const Q = load('util/irdSequenceQuery.js', [fullCollectionDatePattern, rqlValue]);
 
 const q = (state) => Q.buildQuery(state).query;
 const A = 'eq(taxon_lineage_ids,2955291)';
@@ -146,16 +146,18 @@ describe('values', () => {
     })).toBe('eq(genome_id,*)');
   });
 
-  test('characters that break RQL are removed', () => {
-    expect(q({ grain: 'strain', passage: 'E2 (egg)' })).toContain('eq(passage,%22E2%20egg%22)');
+  test('THE POINT: ( ) in a value are kept and encoded, not deleted', () => {
+    expect(q({ grain: 'strain', passage: 'E2 (egg)' })).toContain('eq(passage,%22E2%20%28egg%29%22)');
+    expect(q({ grain: 'strain', strainName: 'A/California/07/2009(H1N1)' }))
+      .toContain('eq(genome_name,A%2FCalifornia%2F07%2F2009%28H1N1%29)');
   });
 
   test('free text is encoded, unquoted', () => {
     expect(q({ grain: 'strain', strainName: 'A/California/07' })).toContain('eq(genome_name,A%2FCalifornia%2F07)');
   });
 
-  test('a double quote in a value is escaped', () => {
-    expect(q({ grain: 'strain', country: ['a"b'] })).toContain(encodeURIComponent('"a\\"b"'));
+  test('a double quote in a value is percent-encoded like any other character', () => {
+    expect(q({ grain: 'strain', country: ['a"b'] })).toContain('eq(isolation_country,%22a%22b%22)');
   });
 });
 

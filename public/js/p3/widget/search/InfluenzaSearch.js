@@ -1385,7 +1385,7 @@ define([
       var status = this.sequenceStatusNode && this.sequenceStatusNode.get('value');
       if (status === 'Complete' || status === 'Partial') {
         // Existing sequence annotations use both title case and lower case.
-        seqFilters.push('in(sequence_status,(' + status + ',' + status.toLowerCase() + '))');
+        seqFilters.push('in(sequence_status,(' + rqlValue.encode(status) + ',' + rqlValue.encode(status.toLowerCase()) + '))');
       }
       if (this.completeGenomeNode.get('value')) {
         genomeFilters.push('eq(genome_status,Complete)');

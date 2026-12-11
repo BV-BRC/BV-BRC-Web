@@ -3,14 +3,14 @@ define([
   'dojo/_base/lang', 'dojo/mouse', 'rql/js-array',
   'dojo/topic', 'dojo/query', 'dijit/layout/ContentPane',
   'dijit/popup', 'dijit/TooltipDialog',
-  'dojo/dom-class', 'FileSaver', 'dojo/when'
+  'dojo/dom-class', 'FileSaver', 'dojo/when',
+  '../util/rqlValue'
 ], function (
   declare, on, domConstruct,
   lang, Mouse, rql,
   Topic, query, ContentPane,
   popup, TooltipDialog,
-  domClass, saveAs, when
-) {
+  domClass, saveAs, when, rqlValue) {
 
   return declare([TooltipDialog], {
     containerType: '',
@@ -69,7 +69,7 @@ define([
 
       // console.log('DOWNLOAD TYPE: ', type);
       if (conf.generateDownloadFromStore && this.grid && this.grid.store && type && this['_to' + type]) {
-        var query = 'in(' + pkField + ',(' + sel.join(',') + '))&sort(+' + pkField + ')&limit(2500000)';
+        var query = 'in(' + pkField + ',(' + sel.map(rqlValue.encode).join(',') + '))&sort(+' + pkField + ')&limit(2500000)';
         when(this.grid.store.query({}), lang.hitch(this, function (results) {
 
           if (pkField === 'subsystem_id') {
@@ -104,7 +104,7 @@ define([
           baseUrl += '/';
         }
         baseUrl = baseUrl + dataType + '/';
-        var query = 'in(' + pkField + ',(' + sel.join(',') + '))&sort(+' + sortField + ')&limit(2500000)';
+        var query = 'in(' + pkField + ',(' + sel.map(rqlValue.encode).join(',') + '))&sort(+' + sortField + ')&limit(2500000)';
         // console.log('Download Query: ', query);
 
         baseUrl = baseUrl + '?http_download=true&http_accept=' + accept;

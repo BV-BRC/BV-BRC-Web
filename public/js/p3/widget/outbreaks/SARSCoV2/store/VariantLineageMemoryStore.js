@@ -29,12 +29,11 @@ define([
     return '&eq(' + field + ',' + (value === '*' ? '*' : rqlValue(value)) + ')';
   }
 
-  // The keyword box: text with more than one word is searched as a phrase, as it always was. Lucene syntax is
-  // cleaned out and * ? stay wildcards. '' means there is nothing to search for.
-  function keywordValue(input) {
+  // The keyword box: text with more than one word is searched as a phrase, as it always was.
+  function keywordPhrase(input) {
     var text = String(input).trim();
     if (/\s/.test(text) && text.charAt(0) !== '"') text = '"' + text.replace(/"/g, ' ') + '"';
-    return rqlValue.keyword(text, { wildcards: true });
+    return text;
   }
 
   return declare([ArrangeableMemoryStore, Stateful], {
@@ -141,7 +140,8 @@ define([
 
       let range = '';
       if (_self.tgState.keyword !== '') {
-        var kw = keywordValue(_self.tgState.keyword);
+        // Lucene syntax is cleaned out and * ? stay wildcards; '' means there is nothing to search for
+        var kw = rqlValue.keyword(keywordPhrase(_self.tgState.keyword), { wildcards: true });
         if (kw) range += `&keyword(${kw})`;
       }
       if (_self.tgState.lineage_of_concern !== '') {

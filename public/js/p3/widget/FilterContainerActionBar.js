@@ -658,10 +658,10 @@ define([
       scats.forEach(function (cat) {
         if (selectionMap[cat]) {
           if (selectionMap[cat].length == 1) {
-            ffilter.push('eq(' + encodeURIComponent(cat) + ',' + encodeURIComponent(selectionMap[cat][0]) + ')');
+            ffilter.push('eq(' + cat + ',' + rqlValue(selectionMap[cat][0]) + ')');
           } else if (selectionMap[cat].length > 1) {
             ffilter.push('or(' + selectionMap[cat].map(function (c) {
-              return 'eq(' + encodeURIComponent(cat) + ',' + encodeURIComponent(c) + ')';
+              return 'eq(' + cat + ',' + rqlValue(c) + ')';
             }).join(',') + ')');
           }
         }
@@ -1040,7 +1040,7 @@ define([
         const condition = col.getValues()
         let q;
         if (condition.type === 'str') {
-          q = `${condition.op === 'NOT' ? 'ne' : 'eq'}(${condition.column},${encodeURIComponent(condition.value)})`;
+          q = `${condition.op === 'NOT' ? 'ne' : 'eq'}(${condition.column},${rqlValue(condition.value)})`;
         } else if (condition.type === 'date') {
           // Supports partial dates: YYYY, YYYY-MM, or YYYY-MM-DD
           const encodeDateBound = (dateStr, isUpperBound) => {

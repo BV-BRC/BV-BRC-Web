@@ -315,7 +315,7 @@ define([
       td = domConstruct.create('td', {}, htr);
       if (Object.prototype.hasOwnProperty.call(feature, 'aa_sequence_md5')) {
         domConstruct.create('a', {
-          href: '/view/FeatureList/?eq(aa_sequence_md5,' + feature.aa_sequence_md5 + ')#view_tab=features',
+          href: '/view/FeatureList/?eq(aa_sequence_md5,' + rqlValue.encode(feature.aa_sequence_md5) + ')#view_tab=features',
           target: '_blank',
           textContent: 'View (new tab)'
         }, td);
@@ -329,7 +329,7 @@ define([
       td = domConstruct.create('td', {}, htr);
       if (Object.prototype.hasOwnProperty.call(feature, 'na_sequence_md5')) {
         domConstruct.create('a', {
-          href: '/view/FeatureList/?eq(na_sequence_md5,' + feature.na_sequence_md5 + ')#view_tab=features',
+          href: '/view/FeatureList/?eq(na_sequence_md5,' + rqlValue.encode(feature.na_sequence_md5) + ')#view_tab=features',
           target: '_blank',
           textContent: 'View (new tab)'
         }, td);
@@ -622,7 +622,7 @@ define([
 
       // uniprot mapping
       if (this.feature.gene_id) {
-        var url = PathJoin(this.apiServiceUrl, 'id_ref/?and(eq(id_type,GeneID)&eq(id_value,' + this.feature.gene_id + '))&select(uniprotkb_accession)&limit(0)');
+        var url = PathJoin(this.apiServiceUrl, 'id_ref/?and(eq(id_type,GeneID)&eq(id_value,' + rqlValue.encode(this.feature.gene_id) + '))&select(uniprotkb_accession)&limit(0)');
         xhr.get(url, xhrOption).then(lang.hitch(this, function (data) {
           if (data.length === 0) return;
 
@@ -630,7 +630,7 @@ define([
             return d.uniprotkb_accession;
           });
 
-          var url = PathJoin(this.apiServiceUrl, 'id_ref/?in(uniprotkb_accession,(' + uniprotKbAccessions + '))&select(uniprotkb_accession,id_type,id_value)&ne(id_type,GI)&ne(id_type,CRC64)&ne(id_type,Gene_Name)&ne(id_type,Gene_OrderedLocusName)&ne(id_type,UniPathway)&sort(+id_type,+id_value)&limit(25000)');
+          var url = PathJoin(this.apiServiceUrl, 'id_ref/?in(uniprotkb_accession,(' + uniprotKbAccessions.map(rqlValue.encode).join(',') + '))&select(uniprotkb_accession,id_type,id_value)&ne(id_type,GI)&ne(id_type,CRC64)&ne(id_type,Gene_Name)&ne(id_type,Gene_OrderedLocusName)&ne(id_type,UniPathway)&sort(+id_type,+id_value)&limit(25000)');
           xhr.get(url, xhrOption).then(lang.hitch(this, function (data) {
             if (data.length === 0) return;
 
@@ -651,7 +651,7 @@ define([
       var centerPos = Math.ceil((this.feature.start + this.feature.end + 1) / 2);
       var rangeStart = (centerPos >= 5000) ? (centerPos - 5000) : 0;
       var rangeEnd = (centerPos + 5000);
-      var query = '?and(eq(genome_id,' + this.feature.genome_id + '),eq(accession,' + this.feature.accession + '),eq(annotation,' + this.feature.annotation + '),gt(start,' + rangeStart + '),lt(end,' + rangeEnd + '),ne(feature_type,source))&select(feature_id,patric_id,refseq_locus_tag,strand,feature_type,start,end,na_length,gene,product)&sort(+start)';
+      var query = '?and(eq(genome_id,' + this.feature.genome_id + '),eq(accession,' + rqlValue.encode(this.feature.accession) + '),eq(annotation,' + this.feature.annotation + '),gt(start,' + rangeStart + '),lt(end,' + rangeEnd + '),ne(feature_type,source))&select(feature_id,patric_id,refseq_locus_tag,strand,feature_type,start,end,na_length,gene,product)&sort(+start)';
 
       xhr.get(PathJoin(this.apiServiceUrl, '/genome_feature/' + query), xhrOption).then(lang.hitch(this, function (data) {
         if (data.length === 0) {
@@ -676,7 +676,7 @@ define([
 
       // feature comments
       if (this.feature.refseq_locus_tag) {
-        var url = PathJoin(this.apiServiceUrl, '/structured_assertion/?eq(refseq_locus_tag,' + this.feature.refseq_locus_tag + ')');
+        var url = PathJoin(this.apiServiceUrl, '/structured_assertion/?eq(refseq_locus_tag,' + rqlValue.encode(this.feature.refseq_locus_tag) + ')');
         xhr.get(url, xhrOption).then(lang.hitch(this, function (data) {
           if (data.length === 0) return;
 
@@ -715,7 +715,7 @@ define([
 
       // CDD Search
       if (Object.prototype.hasOwnProperty.call(this.feature, 'aa_sequence_md5')) {
-        var seqQuery = PathJoin(this.apiServiceUrl, 'feature_sequence/?eq(md5,' + this.feature.aa_sequence_md5 + ')&eq(sequence_type,AA)&select(sequence)');
+        var seqQuery = PathJoin(this.apiServiceUrl, 'feature_sequence/?eq(md5,' + rqlValue.encode(this.feature.aa_sequence_md5) + ')&eq(sequence_type,AA)&select(sequence)');
         xhr.get(seqQuery, xhrOption).then(lang.hitch(this, function (data) {
           if (data.length === 0) return;
 

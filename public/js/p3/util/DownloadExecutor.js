@@ -7,7 +7,8 @@ define([
   'dojo/dom-construct',
   'dojo/topic',
   './DownloadFormats',
-  'FileSaver'
+  'FileSaver',
+  './rqlValue'
 ], function (
   declare,
   lang,
@@ -17,8 +18,7 @@ define([
   domConstruct,
   topic,
   DownloadFormats,
-  saveAs
-) {
+  saveAs, rqlValue) {
   /**
    * DownloadExecutor - Centralized download execution utility
    *
@@ -74,7 +74,7 @@ define([
     // Handle record scope
     if (spec.scope === 'selected' && spec.selectedIds && spec.selectedIds.length > 0) {
       // For selected records, use ONLY the ID query - we know exactly which records we want
-      query = 'in(' + pk + ',(' + spec.selectedIds.join(',') + '))';
+      query = 'in(' + pk + ',(' + spec.selectedIds.map(rqlValue.encode).join(',') + '))';
     } else if (spec.scope === 'random' && spec.randomLimit) {
       // For random sampling, use the original query with a limit
       query = cleanQuery(spec.rqlQuery || '', spec.dataType);
