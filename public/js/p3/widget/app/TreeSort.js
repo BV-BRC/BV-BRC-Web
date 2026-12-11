@@ -1,76 +1,88 @@
 define([
    'dojo/_base/declare', 'dojo/_base/lang', 'dojo/_base/Deferred',
-   'dojo/on', 'dojo/query', 'dojo/dom-class', 'dojo/dom-construct', 'dojo/dom-style', 'dojo/topic',
+   'dojo/on', 'dojo/query', 'dojo/dom-class', 'dojo/dom-construct', 'dojo/dom-style', 'dojo/topic', 'dojo/aspect',
    './AppBase', 'dijit/form/CheckBox', 'dijit/Dialog', 'dijit/Tooltip',
    'dojo/text!./templates/TreeSort.html', 'dijit/form/Form',
    '../../util/PathJoin', '../../WorkspaceManager'
 ], function (
    declare, lang, Deferred,
-   on, query, domClass, domConstruct, domStyle, Topic,
+   on, query, domClass, domConstruct, domStyle, Topic, aspect,
    AppBase, Checkbox, Dialog, Tooltip,
    Template, FormMixin, PathJoin, WorkspaceManager
 
 ) {
 
-   const FluSegments = ["PB2", "PB1", "PA", "HA", "NP", "NA", "MP", "NS"];
-
-   // TODO: This could be expanded to include other segmented viruses.
-   const SegmentedViruses = {
-      influenza: {
-         segments: [
-            { name: "PB2", isDefault: false },
-            { name: "PB1", isDefault: false },
-            { name: "PA", isDefault: false },
-            { name: "HA", isDefault: true },
-            { name: "NP", isDefault: false },
-            { name: "NA", isDefault: false },
-            { name: "MP", isDefault: false },
-            { name: "NS", isDefault: false }
-         ]
-      }
-   }
-
    // The result status of FASTA validation.
    const FastaStatus = Object.freeze({
 
-      //--------------------------------------------------------------------------------
-      // Not yet validated
-      //--------------------------------------------------------------------------------
-      NOT_VALIDATED: "NOT_VALIDATED",
+      // The only successful validation status. Most of the expected number of isolates are valid.
+      FASTA_IS_VALID: "FASTA_IS_VALID",
 
-      //--------------------------------------------------------------------------------
-      // Successful validation states
-      //--------------------------------------------------------------------------------
-
-      // All expected strains are valid.
-      ALL_VALID_STRAINS: "ALL_VALID_STRAINS",
-
-      // Most expected strains are valid.
-      MOSTLY_VALID_STRAINS: "MOSTLY_VALID_STRAINS",
+      // Not yet validated (the default status)
+      NOT_YET_VALIDATED: "NOT_YET_VALIDATED",
 
       //--------------------------------------------------------------------------------
       // Failed validation states
       //--------------------------------------------------------------------------------
 
-      // The number of valid names were fewer than expected.
-      FEWER_STRAINS_THAN_EXPECTED: "FEWER_STRAINS_THAN_EXPECTED",
+      EMPTY_FASTA: "EMPTY_FASTA",
 
-      // Strain name parsing error: We used too much of the header as the strain name.
-      NOT_ENOUGH_SEGMENT_SEQUENCES: "NOT_ENOUGH_SEGMENT_SEQUENCES",
+      // Given the number of sequences and segments, the number of valid identifiers is fewer than expected.
+      FEWER_ISOLATES_THAN_EXPECTED: "FEWER_ISOLATES_THAN_EXPECTED",
 
-      // Not enough strains for an analysis.
-      NOT_ENOUGH_STRAINS_FOR_ANALYSIS: "NOT_ENOUGH_STRAINS_FOR_ANALYSIS",
+      // Identifier parsing error: The calculated identifier is only part of the actual identifier and isn't unique.
+      IDS_WITH_DUPLICATE_SEGMENTS: "IDS_WITH_DUPLICATE_SEGMENTS",
 
-      // No valid strains were found.
-      NO_VALID_STRAINS: "NO_VALID_STRAINS",
+      // Identifiers with invalid characters (for example, colons, parentheses, or commas) that FastTree can't handle.
+      IDS_WITH_INVALID_CHARACTERS: "IDS_WITH_INVALID_CHARACTERS",
 
-      // Strain name parsing error: Many of the strains only had a sequence for a single segment, so
-      // we probably included too much text in the calculated strain name.
-      STRAIN_NAMES_WITH_ONE_SEQUENCE: "STRAIN_NAMES_WITH_ONE_SEQUENCE",
+      // Identifier parsing error: Many of the identifiers only had a sequence for a single segment, so
+      // we probably included too much text in the calculated identifier.
+      IDS_WITH_ONE_SEGMENT: "IDS_WITH_ONE_SEGMENT",
 
-      // Strain name parsing error: The calculated strain name is only part of the actual name and isn't unique.
-      TOO_MANY_SEGMENT_SEQUENCES: "TOO_MANY_SEGMENT_SEQUENCES"
+      IDS_WITH_TOO_FEW_SEGMENTS: "IDS_WITH_TOO_FEW_SEGMENTS",
+
+      // Not enough isolates for an analysis (minimum = 10)
+      NOT_ENOUGH_ISOLATES_FOR_ANALYSIS: "NOT_ENOUGH_ISOLATES_FOR_ANALYSIS",
+
+      // No valid isolates were found.
+      NO_VALID_ISOLATES: "NO_VALID_ISOLATES",
+
+      // No valid sequences were found.
+      NO_VALID_SEQUENCES: "NO_VALID_SEQUENCES"
    })
+
+   const FluSegments = ["PB2", "PB1", "PA", "HA", "NP", "NA", "MP", "NS"];
+
+   // An identifier's status when evaluated.
+   const IdentifierStatus = Object.freeze({
+      ID_WITH_DUPLICATE_SEGMENTS: "ID_WITH_DUPLICATE_SEGMENTS",
+      ID_WITH_INVALID_CHARACTERS: "ID_WITH_INVALID_CHARACTERS",
+      ID_WITH_NOT_ENOUGH_SEGMENTS: "ID_WITH_NOT_ENOUGH_SEGMENTS",
+      ID_WITH_ONE_SEGMENT: "ID_WITH_ONE_SEGMENT",
+      ID_WITH_SPACES: "ID_WITH_SPACES",
+      VALID_ID: "VALID_ID"
+   })
+
+   // Types of identifiers that can be used in the headers/deflines of an uploaded FASTA file.
+   const IdentifierType = Object.freeze({
+
+      // A GISAID identifier that starts with "EPI_ISL_" followed by one or more digits.
+      EPI_ISL: "EPI_ISL",
+
+      // Everything before the first space in the FASTA header.
+      FastaID: "FastaID",
+
+      // Everything before the first pipe (|) in the FASTA header.
+      PrePipe: "PrePipe",
+
+      SequenceID: "SequenceID",
+
+      // A strain name that starts with a letter A-D followed by 3 or more fragments separated by slashes and followed by a pipe.
+      StrainName: "StrainName",
+
+      Unknown: "Unknown"
+   });
 
    // An "enum" for inference methods
    const InferenceMethod = Object.freeze({
@@ -99,14 +111,6 @@ define([
       Strain: "strain"
    });
 
-   // Options for the match type control.
-   /*const MatchTypeOptions = [
-      { value: MatchType.Default, label: `Default` },
-      { value: MatchType.EPI, label: `EPI_ISL_XXX field` },
-      { value: MatchType.Regex, label: `Regular expression` },
-      { value: MatchType.Strain, label: `Strain name` }
-   ];*/
-
    // An "enum" for reference tree inference.
    const RefTreeInference = Object.freeze({
       FastTree: "FastTree",
@@ -118,6 +122,155 @@ define([
       { value: RefTreeInference.FastTree, label: `FastTree` },
       { value: RefTreeInference.IQTree, label: `IQ-Tree` }
    ]
+
+   // TODO: This could be expanded to include other segmented viruses.
+   const SegmentedViruses = {
+      influenza: {
+         segments: [
+            { name: "PB2", isDefault: false },
+            { name: "PB1", isDefault: false },
+            { name: "PA", isDefault: false },
+            { name: "HA", isDefault: true },
+            { name: "NP", isDefault: false },
+            { name: "NA", isDefault: false },
+            { name: "MP", isDefault: false },
+            { name: "NS", isDefault: false }
+         ]
+      }
+   }
+
+   // A binary mask that represents segments associated with an isolate.
+   const SegmentMask = Object.freeze({
+      "PB2": 0b10000000,
+      "PB1": 0b01000000,
+      "PA":  0b00100000,
+      "HA":  0b00010000,
+      "NP":  0b00001000,
+      "NA":  0b00000100,
+      "MP":  0b00000010,
+      "NS":  0b00000001
+   })
+
+   // A valid isolate identifier and the FASTA header where it was parsed. This will be displayed in the
+   // summary of FASTA validation results.
+   class ExampleHeader {
+      constructor(header_, identifierType_, validIdentifier_) {
+         this.header = header_;
+         this.identifierType = identifierType_;
+         this.validIdentifier = validIdentifier_;
+      }
+   }
+
+   // Metadata for FASTA file validation.
+   class FastaValidation {
+
+      // C-tor
+      constructor() {
+
+         // Most of these counts are populated while iterating over FASTA headers, but "expectedIsolates" is
+         // calculated after all headers have been parsed.
+         this.counts = {
+
+            // The number of isolates expected based on the number of sequences and segments in the FASTA.
+            expectedIsolates: 0,
+
+            // The number of sequences with an invalid or missing date.
+            invalidDates: 0,
+
+            // The number of sequences with an invalid or missing segment.
+            invalidSegments: 0,
+
+            // The total number of invalid sequences (headers) in the FASTA.
+            invalidSequences: 0,
+
+            // The total number of sequences (headers) in the FASTA.
+            totalSequences: 0,
+
+            // The total number of valid sequences (headers) in the FASTA.
+            validSequences: 0
+         }
+
+         // This will be populated after isolate maps have been evaluated.
+         this.evaluation = null;
+
+         this.exampleHeaders = new Map();
+
+         // The identifier type of the isolate map with the best evaluation.
+         this.identifierType = IdentifierType.Unknown;
+
+         // This is populated based on the isolate map with the best evaluation.
+         this.isValid = false;
+
+         // What populates these?
+         this.errors = [];
+         this.messages = [];
+
+         // Invalid isolates at or below this number will be ignored. This is determined by the
+         // number of expected isolates in the FASTA and the "FASTA error threshold" setting.
+         this.maxInvalidIsolates = 0;
+
+         // The number of correct/valid isolates must be greater than or equal to this number. This is
+         // determined by the number of expected isolates in the FASTA and the "FASTA error threshold" setting.
+         this.minimumValidIsolates = 0;
+
+         // The match type is used by TreeSort to determine the regex used to find identifiers in the FASTA.
+         // It also determines how the regex attribute is populated.
+         this.matchType = MatchType.Default;
+         this.regex = null;
+
+         // All segment names found in the FASTA headers.
+         this.segments = new Map();
+
+         this.status = FastaStatus.NOT_YET_VALIDATED;
+      }
+
+      // Add what will be a single instance with this identifier type.
+      addExampleHeader(header_, identifierType_, validIdentifier_) {
+
+         if (!header_ || !identifierType_ || !validIdentifier_) { return; }
+         if (this.exampleHeaders.has(identifierType_)) { return; }
+
+         this.exampleHeaders.set(identifierType_, new ExampleHeader(header_, identifierType_, validIdentifier_));
+      }
+   }
+
+   // The result of evaluating a non-empty isolate map with a specific identifier type.
+   class IdentifierEvaluation {
+
+      constructor(identifierType_) {
+
+         // Identifiers with a sequence for all segments found in the FASTA file.
+         this.correctSegments = 0;
+
+         // The ratio of correct/valid isolates to the expected isolate count.
+         this.correctVsExpected = 0.0;
+
+         // Identifiers with multiple sequences for the same segment(s).
+         this.duplicateSegments = 0;
+
+         // Some example identifiers.
+         this.exampleIdentifiers = new Map();
+
+         // Identifiers that have invalid characters.
+         this.idsWithInvalidCharacters = 0;
+
+         // Identifiers that contain spaces.
+         this.idsWithSpaces = 0;
+
+         // Identifiers that don't have a sequence for all segments found in the FASTA file.
+         this.notEnoughSegments = 0;
+
+         // Identifiers that only have a sequence for a single segment.
+         this.onlyOneSegment = 0;
+
+         this.identifierType = identifierType_ || IdentifierType.Unknown;
+         this.isValid = false;
+         this.status = FastaStatus.NOT_YET_VALIDATED;
+
+         // Testing an idea...
+         this.segmentBins = new Map();
+      }
+   }
 
 
    return declare([AppBase], {
@@ -142,89 +295,69 @@ define([
       tutorialLink: "tutorial/treesort/treesort.html",
       videoLink: "",
 
-      // An example FASTA header and highlighted strain name for every match type that found a strain name in the FASTA headers.
+      // An example FASTA header and highlighted identifier for every match type that found an identifier in the FASTA headers.
       matchTypeExamples: {},
 
       // Settings and constants used by FASTA file validation.
       settings: {
 
+         // When considering edge cases after parsing the FASTA for isolate names, this threshold determines
+         // whether to attribute discrepancies to (minor) user error or a (serious) parsing error.
+         // Note that this value's range is [0.0, 1.0]
+         FASTA_ERROR_THRESHOLD: 0.9,
+
          // The maximum number of FASTA errors or warnings to display.
          MAX_FASTA_MESSAGES_TO_DISPLAY: 10,
 
-         // The minimum number of strains required to run TreeSort.
-         MIN_STRAIN_COUNT: 10,
+         // The minimum number of isolates required to run TreeSort.
+         MIN_ISOLATE_COUNT: 10
+      },
 
-         // When considering edge cases after parsing the FASTA for strain names, this threshold determines
-         // whether to attribute discrepancies to (harmless) user error or a (serious) parsing error.
-         FASTA_ERROR_THRESHOLD: 0.9,
+      // JavaScript regular expressions used for FASTA header validation.
+      REGEX_JS: {
 
-         //------------------------------------------------------------------------------------------------------
-         // Regular expressions
-         //------------------------------------------------------------------------------------------------------
+         BV_BRC_SEQUENCE_ID: /(\d+(?:\.\d+)?)\.con\.\d+/, // TODO: test this!!!
 
-         // A regex to find FASTA headers/deflines.
-         REGEX_HEADERS: /^>[^\n]*\r?\n/gm,
+         // Either 1) a date with a 4 digit year and 1 or 2 digit month and day or 2) a 4 digit year.
+         DATE: /\|\s*((?:[0-9]{1,2}-[0-9]{1,2}-(?:[0-9]{4}|[0-9]{2})|(?:[0-9]{4}|[0-9]{2})-[0-9]{1,2}-[0-9]{1,2}|[0-9]{4}))/,
 
-         // The required format for segment names in the header (surrounded by pipe symbols).
-         REGEX_SEGMENT: /\|(PB2|PB1|PA|HA|NP|NA|MP|NS)\|/i,
+         // An identifier after the > and before whitespace (a correctly-formatted FASTA header).
+         // NOTE: I think this corresponds to TreeSort's default match type.
+         FASTA_ID: /^>([^|\s]+)/,
 
-         // Regexes used to find the isolate/strain name in a FASTA header.
-         REGEX_STRAIN_NAME: /([ABCD](\/[^/\|]+){3,5})/i,
-         REGEX_EPI_ISL_REGEX: /EPI_ISL_\d+/i
+         // A GISAID identifier that starts with "EPI_ISL_" followed by one or more digits. This corresponds to
+         // TreeSort's "epi" match type.
+         EPI_ISL: /EPI_ISL_\d+/i,
+
+         // FastTree doesn't support these characters in a FASTA header identifier.
+         INVALID_IDENTIFIER_CHARACTERS: /[:\(\),]/,  // /[:,()]/.test("hello, world");
+
+         // An identifier that includes everything before the first | or whitespace.
+         PRE_PIPE_ID: /^>([^|\s]+)/,
+
+         // The segment name within pipes
+         SEGMENT: /\|\s*([A-Za-z]{2}[0-9]?)\s*\|/,
+
+         // An identifier that starts with a letter A-D followed by 3 or more fragments separated by slashes and followed by a pipe.
+         // Note that this whitespace in the strain name should be detected but not allowed.
+         STRAIN_NAME_ID: /([A-D](?:\/[^/|]+){3,})(?=\|)/i
+      },
+
+      // Python regular expressions sent to TreeSort that correspond to the JavaScript regular expressions.
+      // Note that backslashes are escaped so App-TreeSort.pl won't complain.
+      REGEX_PYTHON: {
+
+         BV_BRC_SEQUENCE_ID: "\\d+(?:\\.\\d+)?(?=\\.con\\.\\d+)",
+
+         // An identifier that includes everything before the first |.
+         PRE_PIPE_ID: "^([^|\\s]+)"
       },
 
       // The results of validating the FASTA input file.
-      validatedFASTA: {
+      fastaValidation: null,
 
-         // A list of error messages
-         errors: [],
-
-         // Is the FASTA file valid?
-         isValid: false,
-
-         // The number of strains that don't have a sequence for every segment.
-         notEnoughSegments: 0,
-
-         // The recommended type of regex to use when parsing strain names from FASTA headers (formerly "match type").
-         regexType: null,
-
-         score: 0,
-
-         // All segment names found in the FASTA headers (default to all Influenza segments).
-         segments: FluSegments,
-
-         // The number of total sequences
-         sequenceCount: 0,
-
-         // The status of the FASTA validation.
-         status: FastaStatus.NOT_VALIDATED,
-
-         // The number of strains that have multiples of segments.
-         tooManySegments: 0,
-
-         // The total number of names that were found (valid or invalid).
-         totalNames: 0,
-
-         // The number of valid names
-         validNames: 0,
-
-         // A list of warning messages
-         warnings: []
-      },
-
-      // Certain controls aren't validated after resetting the form or populating from job data.
-      validationContext: {
-
-         // The number of controls that are required and default to an empty value.
-         controlCount: 4,
-
-         // Should we skip validation of these controls?
-         isSuspended: false,
-
-         // The number of controls that haven't been processed to skip validation. When skipping validation, this count is initially set to
-         // "controlCount" and decremented every time a control is skipped. When the value is < 1, isSuspended is set to false.
-         unprocessed: 0
-      },
+      // Created per instance in postCreate; required fields stay required during initialization.
+      validationContext: null,
 
       // TODO: A future version can use this variable to lookup different segments in the SegmentedViruses JSON.
       virusTaxon: "influenza",
@@ -238,9 +371,6 @@ define([
       // Data
       //----------------------------------------------------------------------------------------------------------------------------
       inputSource: InputSource.FastaFileID, // The default input source
-
-      // Keep track of which controls are required based on the dojo/dijit control "required" property.
-      requiredControls: [],
 
       //----------------------------------------------------------------------------------------------------------------------------
       // References to HTML elements/controls
@@ -267,7 +397,7 @@ define([
       inferenceMethodMessageEl: null,
 
       // Match regex elements
-      //matchRegexEl: null,
+      matchRegexEl: null,
       //matchRegexContainerEl: null,
 
       // Match type element
@@ -301,6 +431,70 @@ define([
 
       // The segment checkbox elements.
       segmentCheckboxes: [],
+
+      postCreate: function () {
+         this.validationContext = { isSuspended: true, touched: new Set(), submitted: false };
+         this._fastaValidationRequest = 0;
+         this._validatedFastaPath = "";
+         this._fastaValidationPending = false;
+         this._fastaErrorMessage = "";
+         this.resetValidatedFASTA();
+         this.inherited(arguments);
+         if (!this.fastaFileIdEl) { return; } // The unauthenticated view uses AppLogin.html.
+
+         // Adapt only this form's widget instances. Shared selector behavior remains unchanged elsewhere.
+         this.getValidationFields().forEach(field_ => {
+            const widget = field_.widget;
+            const input = widget.searchBox || widget;
+            if (widget.searchBox) {
+               this.own(aspect.around(widget, "isValid", () => () => this.workspaceSelectionResult(widget, "a valid workspace item").isValid));
+               this.own(aspect.around(widget, "validate", () => () => {
+                  const valid = this.workspaceSelectionResult(widget, "a valid workspace item").isValid;
+                  this.validate();
+                  return valid;
+               }));
+            }
+            // FilteringSelect and NumberTextBox also validate themselves after asynchronous updates.
+            this.own(aspect.after(input, "validate", () => { this.validate(); }, true));
+            this.own(on(widget.domNode, "focusout", event_ => {
+               if (!this.validationContext.isSuspended && !widget.domNode.contains(event_.relatedTarget)) {
+                  this.validationContext.touched.add(field_.name);
+                  this.validate();
+               }
+            }));
+            this.own(on(widget.domNode, "input", () => { this.validate(); }));
+         });
+      },
+
+      restoreSegmentControls: function () {
+         const fastaMode = this.inputSource === InputSource.FastaFileID;
+         const validated = fastaMode && this.fastaValidation.isValid;
+         this.segmentCheckboxes.forEach(checkbox_ => {
+            const available = !validated || this.fastaValidation.segments.has(checkbox_.get("name"));
+            checkbox_.set("disabled", !available);
+            checkbox_.set("checked", available);
+         });
+         if (validated) {
+            this.updateSegmentOptions();
+         } else {
+            this.refSegmentEl.set("options", this.getSegmentOptions());
+            this.refSegmentEl.set("value", this.defaultRefSegment);
+         }
+      },
+
+      resumeValidation: function () {
+
+         if (this._resumeValidationHandle) {
+            this._resumeValidationHandle.remove();
+         }
+
+         // Dijit defers onChange notifications. Resume after the default/rerun assignments settle.
+         this._resumeValidationHandle = this.defer(() => {
+            this._resumeValidationHandle = null;
+            this.validationContext.isSuspended = false;
+            this.validate();
+         }, 0);
+      },
 
 
       // Dynamically generate segment controls and add them to the page.
@@ -357,128 +551,563 @@ define([
          })
       },
 
-      // Create a validation summary for a FASTA file with errors.
-      createInvalidFastaSummary: function () {
 
-         // An alias for convenience.
-         const results = this.validatedFASTA;
+      // Create a summary of FASTA file validation.
+      createSummary() {
 
-         // The number of segments
-         let segmentCount = results.segments.length;
+         // Provide an alias for the evaluation for easier reading.
+         const evaluation = this.fastaValidation.evaluation;
+         if (!evaluation) {
+            return `<div class="treesort--validation-summary">
+               <div class="treesort--validation-title treesort--error">Errors were found in the FASTA file</div>
+               <div class="treesort--validation-description">The FASTA file could not be evaluated due to an unknown error</div>
+            </div>`
+         }
 
-         // The number of strain names we expect to find based on the segments we found and the total number of sequences.
-         // (Assuming every strain has a sequence for all segments referenced in the FASTA file.)
-         const expectedNames = Math.floor(results.sequenceCount / segmentCount);
+         let html = "";
+         let invalidPercentage = NaN;
+         let message = null;
 
-         // The summary's title
-         const title = "Your FASTA file cannot be processed";
+         // A summary of results that will be formatted as bullet points.
+         let summary = [];
+         let summaryHTML = "";
 
-         let message = "";
+         //------------------------------------------------------------------------------------------------------------------------------------------
+         // The number of valid isolates found in the file.
+         //------------------------------------------------------------------------------------------------------------------------------------------
+         if (evaluation.correctSegments === 1) {
+            summary.push("Only 1 valid isolate was found");
+         } else if (evaluation.correctSegments > 1) {
+            summary.push(`${evaluation.correctSegments.toLocaleString("en-US")} valid isolates were found`);
+         }
 
-         switch (this.validatedFASTA.status) {
+         // Are there too many invalid dates to ignore?
+         if (this.fastaValidation.counts.invalidDates > this.fastaValidation.minimumValidIsolates) {
+            invalidPercentage = Math.floor(this.fastaValidation.counts.invalidDates / this.fastaValidation.counts.totalSequences) * 100;
+            if (invalidPercentage > 0) {
+               summary.push(`${invalidPercentage}% of sequences had missing or invalid dates.`);
+            }
+         }
 
-            // The number of valid names were fewer than expected.
-            case FastaStatus.FEWER_STRAINS_THAN_EXPECTED:
-               message = `Based on the number of sequences and segments found in your FASTA file, ${expectedNames} strains should've been
-               found but there were only ${results.validNames}.`
+         // Are there too many invalid segments to ignore?
+         if (this.fastaValidation.counts.invalidSegments > this.fastaValidation.minimumValidIsolates) {
+            invalidPercentage = Math.floor(this.fastaValidation.counts.invalidSegments / this.fastaValidation.counts.totalSequences) * 100;
+            if (invalidPercentage > 0) {
+               summary.push(`${invalidPercentage}% of sequences had missing or invalid segments.`);
+            }
+         }
+
+         //------------------------------------------------------------------------------------------------------------------------------------------
+         // If an identifier type was found, mention it in the summary.
+         //------------------------------------------------------------------------------------------------------------------------------------------
+         if (this.fastaValidation.identifierType && evaluation.correctSegments > 0) {
+
+            // Highlight the identifier in the header it came from.
+            let exampleHeader = this.formatExampleHeader(this.fastaValidation.identifierType);
+
+            let idDescription = null;
+
+            switch (this.fastaValidation.identifierType) {
+               case IdentifierType.EPI_ISL:
+                  idDescription = "GISAID (EPI_ISL_XXX) identifiers";
+                  break;
+               case IdentifierType.fastaID:
+                  idDescription = "standard FASTA identifiers (everything to the left of the first space)";
+                  break;
+               case IdentifierType.PrePipe:
+                  idDescription = "all text before the first pipe symbol as identifiers";
+                  break;
+               case IdentifierType.SequenceID:
+                  idDescription = "BV-BRC sequence IDs as identifiers";
+                  break;
+               case IdentifierType.StrainName:
+                  idDescription = "Influenza strain names as identifiers";
+                  break;
+            }
+
+            if (idDescription) {
+               if (exampleHeader) { idDescription += `. ${exampleHeader}`; } // For example: <span class="treesort--fasta-header">${exampleIdentifier}</span>
+               summary.push(`Isolates appear to have ${idDescription}`)
+            }
+         } else {
+            summary.push("We were unable to find valid isolate identifiers (see issues below).")
+         }
+
+         if (this.fastaValidation.segments && this.fastaValidation.segments.size > 0) {
+
+            message = `The FASTA contains sequences for segments ${this.formatArrayAsDelimitedList([...this.fastaValidation.segments.keys()])}`;
+            if (evaluation.segmentBins.size > 1) {
+               message += ` but not all isolates have sequences for every segment`;
+            }
+            summary.push(message);
+         }
+
+         // The expected number of isolates
+         if (evaluation.correctSegments < this.fastaValidation.counts.expectedIsolates) {
+            summary.push(`Note: ${this.fastaValidation.counts.expectedIsolates.toLocaleString("en-US")} isolates were expected based on the total number of
+               sequences (${this.fastaValidation.counts.totalSequences}) and segments (${this.fastaValidation.segments.size}).`);
+         }
+
+         // Convert the summary array to an unordered list.
+         if (summary.length > 0) {
+            summaryHTML = `<ul class=\"treesort--validation-list\">${summary.map(item => `<li>${item}</li>`).join("")}</ul>`;
+         }
+
+
+         //------------------------------------------------------------------------------------------------------------------------------------------
+         // The list of issues
+         //------------------------------------------------------------------------------------------------------------------------------------------
+         let example = null;
+         let intro = "";
+         let issues = []
+         let issuesHTML = "";
+
+
+         if (evaluation.idsWithInvalidCharacters > 0) {
+
+            // Is there an example identifier?
+            example = this.getExampleIdentifier(IdentifierStatus.ID_WITH_INVALID_CHARACTERS);
+
+            // Format an introduction about the number of related isolates.
+            intro = this.formatSingularOrPlural(evaluation.idsWithInvalidCharacters, "isolates", "isolate");
+
+            // Update the issues array.
+            issues.push(`${intro} with invalid characters in the identifier (":", ",", "(", or ")").${example}`);
+         }
+
+         if (evaluation.duplicateSegments > 0) {
+            example = this.getExampleIdentifier(IdentifierStatus.ID_WITH_DUPLICATE_SEGMENTS);
+            intro = this.formatSingularOrPlural(evaluation.duplicateSegments, "isolates", "isolate");
+            issues.push(`${intro} with multiple sequences for the same segment.${example}`);
+         }
+
+         if (evaluation.idsWithSpaces > 0) {
+            example = this.getExampleIdentifier(IdentifierStatus.ID_WITH_SPACES);
+            intro = this.formatSingularOrPlural(evaluation.idsWithSpaces, "isolates", "isolate");
+            issues.push(`${intro} with whitespace in the identifier.${example}`);
+         }
+
+         if (evaluation.notEnoughSegments > 0) {
+            example = this.getExampleIdentifier(IdentifierStatus.ID_WITH_NOT_ENOUGH_SEGMENTS);
+            intro = this.formatSingularOrPlural(evaluation.notEnoughSegments, "isolates", "isolate");
+            issues.push(`${intro} missing sequences for some of the segments.${example}`);
+         }
+
+         if (evaluation.onlyOneSegment > 0) {
+            example = this.getExampleIdentifier(IdentifierStatus.ID_WITH_ONE_SEGMENT, "<br/>An example isolate is ");
+            intro = this.formatSingularOrPlural(evaluation.onlyOneSegment, "isolates", "isolate");
+            issues.push(`${intro} only had a sequence for a single segment. This usually indicates that too much of the header text was used as the identifier.${example}`);
+         }
+
+         if (evaluation.segmentBins.size > 1) {
+            let segmentTable = this.formatSegmentBins(evaluation.segmentBins) || "";
+            issues.push(`Not all isolates have sequences for the same segments, and there are ${evaluation.segmentBins.size} different combinations of segment sequences.${segmentTable}`);
+         }
+
+         // Add the issue list items to as an unordered list.
+         if (issues.length > 0) {
+            issuesHTML = `<br/><div class="treesort--validation-title">Potential issues</div>` +
+               `<ul class=\"treesort--validation-list\">${issues.map(item => `<li>${item}</li>`).join("")}</ul>`;
+         }
+
+         let description = "";
+
+         switch (this.fastaValidation.status) {
+
+            case FastaStatus.EMPTY_FASTA:
+               description = "The FASTA file is empty."
+               break;
+
+            case FastaStatus.FASTA_IS_VALID:
+               description = ""; //"The FASTA file was successfully validated";
+               break;
+
+            case FastaStatus.FEWER_ISOLATES_THAN_EXPECTED:
+               description = "The number of valid isolates is fewer than expected given the number of sequences and segments";
+               break;
+
+            // Identifier parsing error: What it thinks is the identifier is only part of it and isn't unique.
+            case FastaStatus.IDS_WITH_DUPLICATE_SEGMENTS:
+               description = `There was a problem parsing the identifiers in the FASTA headers. It appears that not enough text was included in the
+                  selected identifiers, so sequences with similar identifiers can appear to have multiple sequences for the same identifier and segment.
+                  For example: If a FASTA file contains HA and NA sequences for isolates "A/New York/1989" and "A/New Jersey/1942" (4 sequences total), "A/New" will be
+                  interpreted as the only identifier and have 2 HA sequences and 2 NA sequences.`;
+               break;
+
+            case FastaStatus.IDS_WITH_INVALID_CHARACTERS:
+               description = `Isolate identifiers contained invalid characters: ":", ",", "(", or ")".`
                break;
 
             // Strain name parsing error: We probably used too much of the header as the strain name.
-            case FastaStatus.NOT_ENOUGH_SEGMENT_SEQUENCES:
+            case FastaStatus.IDS_WITH_ONE_SEGMENT:
                let percent = Math.floor(this.settings.FASTA_ERROR_THRESHOLD * 100);
-               message = `Since less than ${percent}% of the strains had sequences for all segments, there might have been a problem
-               extracting the strain names from the FASTA headers: `
+               description = `Since less than ${percent}% of the identifiers had sequences for all segments, there might have been a problem
+                  parsing the identifiers in the FASTA headers.`
                break;
 
-            // Not enough strains for an analysis.
-            case FastaStatus.NOT_ENOUGH_STRAINS_FOR_ANALYSIS:
-               message = `TreeSort requires at least ${this.settings.MIN_STRAIN_COUNT} strains for analysis, but you provided ${this.validatedFASTA.validNames}.`
+            // Not enough identifiers for an analysis.
+            case FastaStatus.NOT_ENOUGH_ISOLATES_FOR_ANALYSIS:
+               description = `TreeSort requires at least ${this.settings.MIN_ISOLATE_COUNT} isolates for analysis, but `;
+               if (this.fastaValidation.evaluation.correctSegments === 0) {
+                  description += "no valid isolates were found.";
+               } else if (this.fastaValidation.evaluation.correctSegments === 1) {
+                  description += `only 1 valid isolate was found.`
+               } else {
+                  description += `only ${this.fastaValidation.evaluation.correctSegments} valid isolates were found.`
+               }
                break;
 
-            // No valid strains were found.
-            case FastaStatus.NO_VALID_STRAINS:
-               message = "No valid strains were found."
+            case FastaStatus.NO_VALID_ISOLATES:
+               description = "No valid isolates were found."
                break;
 
-            // Strain name parsing error: What it thinks is the strain name is only part of the actual name and isn't unique.
-            case FastaStatus.TOO_MANY_SEGMENT_SEQUENCES:
-               message = `There was a problem extracting the strain names from the FASTA headers: It appears that only part of the actual strain name
-                  was found, so sequences whose actual strain names are similar will appear to have multiple sequences for the same strain and segment.
-                  For example: If a FASTA file contains HA and NA sequences for strains "abc/123" and "abc/789" (4 sequences total), but "abc" was
-                  determined to be the strain name, the file will be interpreted as having
-                  2 HA sequences and 2 NA sequences for strain "abc".`;
+            case FastaStatus.NO_VALID_SEQUENCES:
+               description = "No valid sequences were found."
                break;
+
+            case FastaStatus.NOT_YET_VALIDATED:
+               description = "An unknown error occurred and the FASTA file has not yet been evaluated.";
 
             default:
-               message = "An unknown error occurred."
+               description = `FASTA validation status ${this.fastaValidation.status} is not recognized`;
          }
 
+         // Format the description as HTML.
+         let descriptionHTML = description.length > 0
+               ? `<div class="treesort--validation-description">${description}</div>`
+               : "";
 
-         let html = `<div class="treesort--validation-summary treesort--error">
-            <div class="treesort--validation-title">${title}</div>
-            <div class="treesort--validation-description">${message}</div>
-         </div>`;
+         if (this.fastaValidation.isValid) {
 
-         return html;
+            let issueStatement = "";
+            if (issues.length === 1) {
+               issueStatement = " with one potential issue";
+            } else if (issues.length > 1) {
+               issueStatement = ` with ${issues.length} potential issues`
+            }
+
+            return `<div class="treesort--validation-summary">
+               <div class="treesort--validation-title treesort--success">Your FASTA file is valid${issueStatement}</div>
+               <div class="treesort--validation-title">Validation summary</div>
+               ${descriptionHTML}
+               ${summaryHTML}
+               ${issuesHTML}
+            </div>`;
+
+         } else {
+
+            return `<div class="treesort--validation-summary">
+               <div class="treesort--validation-title treesort--error">Your FASTA file contains errors</div>
+               <div class="treesort--validation-title">Validation summary</div>
+               ${descriptionHTML}
+               ${summaryHTML}
+               ${issuesHTML}
+            </div>`
+         }
       },
 
-      // Create a validation summary for a successfully validated FASTA file.
-      createValidFastaSummary() {
+      evaluateIsolateMap: function (identifierType_, isolateMap_) {
 
-         // An alias for convenience.
-         const results = this.validatedFASTA;
+         const evaluation = new IdentifierEvaluation(identifierType_);
 
-         // The number of segments found in the file.
-         const segmentCount = results.segments.length;
+         if (!isolateMap_ || !(isolateMap_ instanceof Map) || isolateMap_.size < 1) {
+            evaluation.status = FastaStatus.NO_VALID_ISOLATES;
+            return evaluation;
+         }
 
-         // Format the segments as a delimited list.
-         let segmentList = "";
-         results.segments.forEach(segment_ => {
-            if (segmentList) { segmentList += ", "; }
-            segmentList += segment_;
+         // The total number of distinct segments found in the FASTA file.
+         const segmentCount = this.fastaValidation.segments.size;
+
+         // Assess the contents of the isolate map.
+         for (const [identifier, idSegments] of isolateMap_.entries()) {
+
+            if (!idSegments || idSegments.size < 1) { continue; }
+
+            // If the identifier has whitespace in it, it's invalid.
+            if (identifier.indexOf(" ") >= 0) {
+               evaluation.idsWithSpaces += 1;
+               if (!evaluation.exampleIdentifiers.has(IdentifierStatus.ID_WITH_SPACES)) {
+                  evaluation.exampleIdentifiers.set(IdentifierStatus.ID_WITH_SPACES, identifier);
+               }
+            }
+
+            if (this.REGEX_JS.INVALID_IDENTIFIER_CHARACTERS.test(identifier)) {
+               evaluation.idsWithInvalidCharacters += 1;
+               if (!evaluation.exampleIdentifiers.has(IdentifierStatus.ID_WITH_INVALID_CHARACTERS)) {
+                  evaluation.exampleIdentifiers.set(IdentifierStatus.ID_WITH_INVALID_CHARACTERS, identifier);
+               }
+            }
+
+            // Every identifier should have exactly one sequence per segment.
+            // NOTE: This becomes complicated when all isolates don't have sequences for every segment
+            // and might be invalid.
+            let sequenceCount = [...idSegments.values()].reduce((total, value) => total + value, 0);
+
+            if (sequenceCount == 0) {
+               // NOTE: this is actually an error.
+               continue;
+
+            } else if (sequenceCount === 1) {
+               evaluation.onlyOneSegment += 1;
+               if (!evaluation.exampleIdentifiers.has(IdentifierStatus.ID_WITH_ONE_SEGMENT)) {
+                  evaluation.exampleIdentifiers.set(IdentifierStatus.ID_WITH_ONE_SEGMENT, identifier);
+               }
+
+            } else if (sequenceCount < segmentCount) {
+               // NOTE: This might be a bad idea if every isolate doesn't have a sequence for every segment found in the FASTA file!
+               evaluation.notEnoughSegments += 1;
+               if (!evaluation.exampleIdentifiers.has(IdentifierStatus.ID_WITH_NOT_ENOUGH_SEGMENTS)) {
+                  evaluation.exampleIdentifiers.set(IdentifierStatus.ID_WITH_NOT_ENOUGH_SEGMENTS, identifier);
+               }
+
+            } else if (sequenceCount > segmentCount) {
+               // NOTE: This might be a bad idea if isolates don't have a sequence for every segment found in the FASTA file!
+               evaluation.duplicateSegments += 1;
+               if (!evaluation.exampleIdentifiers.has(IdentifierStatus.ID_WITH_DUPLICATE_SEGMENTS)) {
+                  evaluation.exampleIdentifiers.set(IdentifierStatus.ID_WITH_DUPLICATE_SEGMENTS, identifier);
+               }
+
+            } else if (sequenceCount === segmentCount) {
+               evaluation.correctSegments += 1;
+               if (!evaluation.exampleIdentifiers.has(IdentifierStatus.VALID_ID)) {
+
+                  let example = identifier;
+
+                  // Since we're only using the genome ID from a BV-BRC sequence ID as the identifier, include ".con.00001"
+                  // at the end so it looks like a valid sequence ID.
+                  if (identifierType_ === IdentifierType.SequenceID) {
+                     example += ".con.00001";
+                  }
+
+                  evaluation.exampleIdentifiers.set(IdentifierStatus.VALID_ID, example);
+               }
+            }
+
+            //---------------------------------------------------------------------------------------------------------------
+            // Encode the isolate's segments as an 8 digit binary number so we can keep track
+            // of what combinations of segments can be found in this isolate map.
+            //---------------------------------------------------------------------------------------------------------------
+
+            // Create a composite binary value that represents which segments the identifier has a sequence for.
+            let segmentKey = 0b00000000;
+
+            for (const segment of idSegments.keys()) {
+               const segmentMask = SegmentMask[segment];
+               segmentKey = segmentKey | segmentMask;
+            }
+
+            let keyCount = evaluation.segmentBins.get(segmentKey);
+            if (!keyCount) { keyCount = 0; }
+            evaluation.segmentBins.set(segmentKey, keyCount + 1);
+         }
+
+         // The ratio of correct/valid isolates to the expected isolate count.
+         evaluation.correctVsExpected = evaluation.correctSegments / this.fastaValidation.counts.expectedIsolates;
+
+         if (evaluation.correctSegments === 0) {
+
+            // No valid isolates were found
+            evaluation.status = FastaStatus.NO_VALID_ISOLATES;
+
+         } else if (evaluation.correctSegments < this.settings.MIN_ISOLATE_COUNT) {
+
+            // Not enough isolates for an analysis.
+            evaluation.status = FastaStatus.NOT_ENOUGH_ISOLATES_FOR_ANALYSIS;
+
+         } else if (evaluation.correctSegments < this.fastaValidation.minimumValidIsolates) {
+
+            // Why do we have fewer than expected valid names?
+            if (evaluation.onlyOneSegment > this.fastaValidation.maxInvalidIsolates) {
+
+               // Identifier parsing error: Many of the isolates only had a sequence for a single segment, so
+               // we probably included too much text in the calculated strain name.
+               evaluation.status = FastaStatus.IDS_WITH_ONE_SEGMENT;
+
+            } else if (evaluation.duplicateSegments > this.fastaValidation.maxInvalidIsolates) {
+
+               // Identifier parsing error: Many of the isolates have duplicate segments.
+               evaluation.status = FastaStatus.IDS_WITH_DUPLICATE_SEGMENTS;
+
+            } else if (evaluation.notEnoughSegments > this.fastaValidation.maxInvalidIsolates) {
+
+               // Identifier parsing error: we used too much of the header as the identifier.
+               evaluation.status = FastaStatus.IDS_WITH_TOO_FEW_SEGMENTS;
+
+            } else if (evaluation.idsWithInvalidCharacters > this.fastaValidation.maxInvalidIsolates) {
+
+               // Identifier parsing error: Many of the isolates have invalid characters in their identifiers.
+               evaluation.status = FastaStatus.IDS_WITH_INVALID_CHARACTERS;
+
+            } else {
+
+               // Probably some other parsing error.
+               evaluation.status = FastaStatus.FEWER_ISOLATES_THAN_EXPECTED;
+            }
+
+         } else {
+
+            // There are at least the minimum number of valid isolates (as compared to the expected number).
+            evaluation.status = FastaStatus.FASTA_IS_VALID;
+            evaluation.isValid = true;
+         }
+
+         return evaluation;
+      },
+
+      // Evaluate the isolate maps to determine which one is the best match for the FASTA file.
+      findBestIsolateMap: function (isolateMaps_) {
+
+         if (!isolateMaps_ || isolateMaps_.length < 1) {
+            throw new Error("Invalid isolate maps");
+         }
+
+         let evaluation;
+         let isolateMap;
+
+         // If we find identifiers that start with "EPI_ISL_", it's unlikely that a different identifier was used.
+         // We can immediately return the evaluation if any such isolates were found.
+         isolateMap = isolateMaps_.get(IdentifierType.EPI_ISL);
+         if (isolateMap && (isolateMap instanceof Map) && isolateMap.size > 0) {
+            return this.evaluateIsolateMap(IdentifierType.EPI_ISL, isolateMap);
+         }
+
+         // If we find identifiers that start with a BV-BRC sequence ID, it's unlikely that a different
+         // identifier was used. We can immediately return the evaluation if any such isolates were found.
+         isolateMap = isolateMaps_.get(IdentifierType.SequenceID);
+         if (isolateMap && (isolateMap instanceof Map) && isolateMap.size > 0) {
+            return this.evaluateIsolateMap(IdentifierType.SequenceID, isolateMap);
+         }
+
+         // If we find identifiers that have the standard Influenza strain name format, it's unlikely that a different
+         // identifier was used. We can immediately return the evaluation if any such isolates were found.
+         isolateMap = isolateMaps_.get(IdentifierType.StrainName);
+         if (isolateMap && (isolateMap instanceof Map) && isolateMap.size > 0) {
+            return this.evaluateIsolateMap(IdentifierType.StrainName, isolateMap);
+         }
+
+         // TODO: Should we evaluate these last 2 types and compare before determining which one to return?
+
+         // If the "pre-pipe" isolates have a successful evaluation, return it now.
+         isolateMap = isolateMaps_.get(IdentifierType.PrePipe);
+         if (isolateMap && (isolateMap instanceof Map) && isolateMap.size > 0) {
+            evaluation = this.evaluateIsolateMap(IdentifierType.PrePipe, isolateMap);
+            if (evaluation.isValid && evaluation.status === FastaStatus.FASTA_IS_VALID) {
+               return evaluation;
+            }
+         }
+
+         isolateMap = isolateMaps_.get(IdentifierType.FastaID);
+         if (isolateMap && (isolateMap instanceof Map)) {
+            evaluation = this.evaluateIsolateMap(IdentifierType.FastaID, isolateMap);
+         }
+
+         return evaluation;
+      },
+
+      // Format the array entries as a comma-delimited list with an Oxford comma (if there are at least 3 entries).
+      formatArrayAsDelimitedList: function (array_) {
+
+         if (!Array.isArray(array_) || array_.length < 1) { return ""; }
+
+         let parsedArray = [];
+
+         // Make sure there are no empty or null entries.
+         array_.forEach(entry_ => {
+            let entry = this.safeTrim(entry_);
+            if (entry.length > 0) {
+               parsedArray.push(entry);
+            }
          })
 
-         let ignoredStrains = "";
-         const notEnoughSegments = results.notEnoughSegments;
-
-         if (notEnoughSegments > 0) {
-
-            const strainText = notEnoughSegments === 1
-               ? "1 strain"
-               : `${notEnoughSegments} strains`
-
-            ignoredStrains = `<div class="treesort--ignored-strains">
-               Note: ${strainText} didn't have sequences for all ${segmentCount} segments and will not be included in the analysis.
-            </div>`;
+         if (parsedArray.length === 0) {
+            return "";
+         } else if (parsedArray.length === 1) {
+            return parsedArray[0];
+         } else if (parsedArray.length === 2) {
+            return `${parsedArray[0]} and ${parsedArray[1]}`;
          }
 
-         // Populate the panel that displays an example header with the strain name highlighted.
-         let example = this.matchTypeExamples[results.regexType];
-         let exampleHeader = "";
-         let exampleHTML = "";
+         let list = "";
 
-         if (example && example.header && example.strain) {
+         const lastIndex = parsedArray.length - 1;
+         parsedArray.forEach((entry_, index_) => {
+            if (list.length > 0) {
+               list += (index_ === lastIndex) ? ", and " : ", ";
+            }
+            list += entry_;
+         })
 
-            // Highlight the strain name in the FASTA header.
-            exampleHeader = example.header.replace(example.strain, `<span class="treesort--highlighted-text">${example.strain}</span>`);
+         return list;
+      },
 
-            exampleHTML = `<div class="treesort--example-panel">
-               <div class="treesort--example-message">In this example FASTA header, we found the highlighted strain name:</div>
-               <pre class="treesort--example-header">>${exampleHeader}</pre>
-               <div class="treesort--example-help">If this isn't correct, please contact our technical support for assistance.</div>
-            </div>`;
-         }
+      // Highlight the isolate identifier in the header where it was found.
+      formatExampleHeader(identifierType_) {
 
-         return `<div class="treesort--validation-summary">
-            <div class="treesort--validation-title treesort--success">Your FASTA file was successfully validated.</div>
-            <div class="treesort--validation-description">Please make sure the following summary is what you expected:</div>
-            <ul class="treesort--validation-list">
-               <li>${results.segments.length} segments: ${segmentList}</li>
-               <li>${results.validNames.toLocaleString()} valid strains</li>
-            </ul>
-            ${ignoredStrains}
-            ${exampleHTML}
+         if (!identifierType_) { return ""; }
+
+         const example = this.fastaValidation.exampleHeaders.get(identifierType_);
+         if (!example) { return ""; }
+
+         // Highlight the identifier in the FASTA header.
+         exampleHeader = example.header.replace(example.validIdentifier, `<span class="treesort--highlighted-text">${example.validIdentifier}</span>`);
+
+         return `<div class="treesort--example-panel">
+            <div class="treesort--example-message">Here's an example FASTA header with the identifier highlighted:</div>
+            <pre class="treesort--example-header">${exampleHeader}</pre>
+            <div class="treesort--example-help">If this isn't correct, please contact our technical support for assistance.</div>
          </div>`;
+      },
+
+      // Create a table displaying segment bins, each having a list of segments and the number of isolates with that combination of segments.
+      formatSegmentBins: function (segmentBins_) {
+
+         let rows = [];
+
+         for (const [segmentMask, isolateCount] of segmentBins_.entries()) {
+
+            let segments = [];
+
+            FluSegments.forEach(segment_ => {
+               if (segmentMask & SegmentMask[segment_]) { segments.push(segment_); }
+            })
+
+            rows.push(`<tr>
+               <td>${segments.join(", ")}</td>
+               <td>${isolateCount.toLocaleString("en-US")}</td>
+            </tr>`);
+         }
+
+         if (rows.length < 1) { return ""; }
+
+         return `<table class="treesort--segment-bins">
+            <tr class="treesort--header-row">
+               <th class="treesort--segments-col">Segments</th>
+               <th class="treesort--isolates-col">Isolates</th>
+            </tr>
+            ${rows.join("")}
+         </table>`
+      },
+
+      formatSingularOrPlural: function (numericValue_, pluralWord_, singularWord_) {
+         if (numericValue_ === 0) {
+            return `No ${pluralWord_}`;
+         } else if (numericValue_ === 1) {
+            return `One ${singularWord_}`;
+         } else {
+            return `${numericValue_.toLocaleString("en-US")} ${pluralWord_}`;
+         }
+      },
+
+      getExampleIdentifier: function (status_, preface_) {
+
+         if (!this.fastaValidation.evaluation || !this.fastaValidation.evaluation.exampleIdentifiers) { return ""; }
+
+         if (preface_ === null || typeof preface_ === "undefined") { preface_ = " Example: "; }
+
+         let example = this.fastaValidation.evaluation.exampleIdentifiers.get(status_);
+         if (!example) { return ""; }
+
+         return `${preface_}<span class="treesort--fasta-header">${example}</span>`;
       },
 
       // Iterate over the virus taxon's segments to create list options.
@@ -500,7 +1129,7 @@ define([
          let deviation = this.deviationEl.get("value");
          let equalRates = this.equalRatesEl.get("checked");
          let inferenceMethod = this.inferenceMethodEl.get("value");
-         //let matchRegex = this.matchRegexEl.get("value");
+         let matchRegex = this.matchRegexEl.get("value");
          let matchType = this.matchTypeEl.get("value");
          let noCollapse = this.noCollapseEl.get("checked");
          let outputPath = this.outputPathEl.get("value");
@@ -557,7 +1186,7 @@ define([
                "input_fasta_data": null, // TODO: Use fastaData in the future.
                "input_fasta_existing_dataset": null, // TODO: Use fastaExistingDataset in the future.
                "input_source": this.inputSource,
-               "match_regex": null, //matchRegex,
+               "match_regex": matchRegex,
                "match_type": matchType,
                "no_collapse": noCollapse,
                "output_file": outputFile,
@@ -583,282 +1212,92 @@ define([
          this.advancedOptionsContainerEl.classList.toggle("visible");
       },
 
-      // Handle a change to the deviation control.
-      handleDeviationChange: function (value_) {
-
-         let result = this.isDeviationValid(value_);
-         if (!result.isValid) {
-            this.deviationEl.set("state", "Error");
-            this.deviationEl.set("message", result.errorMessage);
-            this.deviationMessageEl.innerHTML = result.errorMessage;
-         } else {
-            // Clear any existing error status.
-            this.deviationEl.set("state", "");
-            this.deviationEl.set("message", "");
-            this.deviationMessageEl.innerHTML = "";
+      // Child widgets still perform their own parsing; TreeSort controls when errors are displayed.
+      handleDeviationChange: function () { return this.validate(); },
+      handleOutputFileChange: function () { return this.validate(); },
+      handleOutputPathChange: function () { return this.validate(); },
+      handlePValueChange: function () { return this.validate(); },
+      handleSegmentChange: function () {
+         if (!this.validationContext.isSuspended && !this._fastaValidationPending) {
+            this.validationContext.touched.add("refSegment");
          }
+         return this.validate();
+      },
+      handleGenomeGroupChange: function () { return this.validate(); },
 
-         // Validate all controls
+      handleFastaFileIdChange: async function () {
+
+         const path = this.safeTrim(this.fastaFileIdEl.get("value"));
+         const request = ++this._fastaValidationRequest;
+
+         this._validatedFastaPath = "";
+         this._fastaErrorMessage = "";
+         this._fastaValidationPending = !!path;
+
+         this.resetValidatedFASTA();
+
+         this.restoreSegmentControls();
+
+         this.matchTypeEl.set("value", MatchType.Default);
+         this.matchRegexEl.set("value", "");
+         this.fastaValidationPanelEl.innerHTML = path
+            ? `<div class="treesort--validation-summary treesort--validating">
+               <div class="treesort--validation-title">
+                  <i class="fa icon-spinner fa-spin"></i> Validating FASTA file...
+               </div>
+            </div>` : "";
+
          this.validate();
 
-         return result.isValid;
-      },
+         if (!path) { return false; }
 
-      // Handle a change to the FASTA file ID control.
-      handleFastaFileIdChange: async function (value_) {
+         try {
+            const fastaFile = await WorkspaceManager.getObject(path, false);
 
-         // If we're suspending validation for this control, make it temporarily optional.
-         if (this.validationContext.isSuspended) { this.fastaFileIdEl.set("required", false); }
-
-         // Initialize the result
-         let result = { isValid: false, errorMessage: null };
-
-         // If no value was provided, get the value directly from the control.
-         if (!value_) { value_ = this.safeTrim(this.fastaFileIdEl.get("value")); }
-
-         // This will be displayed below the input FASTA file control.
-         let summaryHTML = "";
-
-         if (value_.length > 0) {
-            if (this.fastaValidationPanelEl) {
-               this.fastaValidationPanelEl.innerHTML = `
-            <div class="treesort--validation-summary treesort--validating">
-               <div class="treesort--validation-title">
-                  <i class="fa icon-spinner fa-spin" style="display:inline-block;"></i>
-                  Validating FASTA file...
-               </div>
-            </div>`;
+            // A different selection, Reset, or widget destruction makes this response obsolete.
+            if (this._destroyed || request !== this._fastaValidationRequest || path !== this.safeTrim(this.fastaFileIdEl.get("value"))) {
+               return false;
             }
-            this.submitButton.set("disabled", true);
 
-            // Get the input FASTA file selected from the workspace.
-            const fastaFile = await WorkspaceManager.getObject(value_, false);
+            this._validatedFastaPath = path;
 
-            if (!fastaFile || !fastaFile.data || fastaFile.data.length < 1) {
-               result.errorMessage = "The selected FASTA file is invalid";
-               result.isValid = false;
-
+            if (!fastaFile || typeof fastaFile.data !== "string") {
+               this._fastaErrorMessage = "Unable to retrieve this FASTA file";
             } else {
-
-               // Validate the FASTA and populate this.validatedFASTA with the results.
                this.validateFASTA(fastaFile.data);
+               this.fastaValidationPanelEl.innerHTML = this.createSummary();
 
-               if (this.validatedFASTA.isValid) {
-
-                  result.isValid = true;
-
-                  // Create a summary of the successfully validated FASTA file.
-                  summaryHTML = this.createValidFastaSummary();
-
-               } else {
-
-                  result.isValid = false;
-
-                  // Create a summary of the errors in the FASTA file.
-                  summaryHTML = this.createInvalidFastaSummary();
+               if (!this.fastaValidation.isValid) {
+                  this._fastaErrorMessage = ""; //"The FASTA file contains errors";
+               }
+               if (this.inputSource === InputSource.FastaFileID && this._rerunSegments && this.fastaValidation.isValid) {
+                  this.segmentCheckboxes.forEach(checkbox_ => {
+                     checkbox_.set("checked", !checkbox_.get("disabled")
+                        && this._rerunSegments.includes(checkbox_.get("name")));
+                  });
+               }
+               if (this.inputSource === InputSource.FastaFileID && this._rerunRefSegment && this.fastaValidation.segments.has(this._rerunRefSegment)) {
+                  this.refSegmentEl.set("value", this._rerunRefSegment);
                }
             }
-
-         } else {
-            result.errorMessage = "Select a FASTA file";
-            result.isValid = false;
+         } catch (error) {
+            console.error(error);
+            if (this._destroyed || request !== this._fastaValidationRequest) { return false; }
+            this._validatedFastaPath = path;
+            this.resetValidatedFASTA();
+            this._fastaErrorMessage = "The FASTA file is invalid. Please resolve the reported issues or try another file.";
+         } finally {
+            if (!this._destroyed && request === this._fastaValidationRequest) {
+               this._fastaValidationPending = false;
+               this._rerunSegments = null;
+               this._rerunRefSegment = null;
+               if (this._fastaErrorMessage && this.fastaValidation.status === FastaStatus.NOT_YET_VALIDATED) {
+                  this.fastaValidationPanelEl.innerHTML = "";
+               }
+               this.validate();
+            }
          }
-
-         if (!result.isValid && !this.validationContext.isSuspended) {
-            this.fastaFileIdEl.set("state", "Error");
-            this.fastaFileIdEl.set("message", result.errorMessage);
-
-            // Update the control as required since it has an invalid value.
-            this.fastaFileIdEl.set("required", true);
-
-         } else {
-            // Clear any existing error status.
-            this.fastaFileIdEl.set("state", "");
-            this.fastaFileIdEl.set("message", "");
-
-            // Make the control optional until it is assigned an invalid value.
-            this.fastaFileIdEl.set("required", false);
-         }
-
-         // If the FASTA validation panel is valid, populate it with the validation summary.
-         if (this.fastaValidationPanelEl) {
-            this.fastaValidationPanelEl.innerHTML = summaryHTML;
-         }
-
-         // Validate all controls
-         this.validate();
-
-         // Update the validation context's "unprocessed" count.
-         if (this.validationContext.isSuspended) { this.updateValidationContext(); }
-
-         // Update the control as required.
-         this.fastaFileIdEl.set("required", true);
-
-         return result.isValid;
-      },
-
-      /*
-      // Handle a change to the match's regular expression control.
-      handleMatchRegexChange: function (value_) {
-
-         let result = this.isMatchRegexValid(value_);
-
-         if (!result.isValid) {
-            this.matchRegexEl.set("state", "Error");
-            this.matchRegexEl.set("message", result.errorMessage);
-            this.matchRegexMessageEl.innerHTML = result.errorMessage;
-         } else {
-            this.matchRegexEl.set("state", "");
-            this.matchRegexEl.set("message", "");
-            this.matchRegexMessageEl.innerHTML = "";
-         }
-
-         // Validate all controls
-         this.validate();
-
-         return result.isValid;
-      },*/
-
-      /*
-      // Handle a change to the match type control.
-      handleMatchTypeChange: function () {
-
-         console.log("in handleMatchTypeChange")
-
-         if (this.matchTypeEl.value == MatchType.Regex) {
-            this.matchRegexContainerEl.style.display = "block";
-         } else {
-            this.matchRegexContainerEl.style.display = "none";
-         }
-
-         // Validate all controls
-         this.validate();
-         return;
-      },*/
-
-      // Handle a change to the output filename control.
-      handleOutputFileChange: function (value_) {
-
-         // If we're suspending validation for this control, make it temporarily optional.
-         if (this.validationContext.isSuspended) { this.outputFileEl.set("required", false); }
-
-         let result = this.isOutputFileValid(value_);
-
-         if (!result.isValid && !this.validationContext.isSuspended) {
-            this.outputFileEl.set("state", "Error");
-            this.outputFileEl.set("message", result.errorMessage);
-            this.outputFileMessageEl.innerHTML = result.errorMessage;
-
-            // Update the control as required since it has an invalid value.
-            this.outputFileEl.set("required", true);
-
-         } else {
-
-            // Clear any existing error status.
-            this.outputFileEl.set("state", "");
-            this.outputFileEl.set("message", "");
-            this.outputFileMessageEl.innerHTML = "";
-
-            // Make the control optional until it is assigned an invalid value.
-            this.outputFileEl.set("required", false);
-         }
-
-         // Validate all controls
-         this.validate();
-
-         // Update the validation context's "unprocessed" count.
-         if (this.validationContext.isSuspended) { this.updateValidationContext(); }
-
-         return result.isValid;
-      },
-
-      // Handle a change to the output path control.
-      handleOutputPathChange: function (value_) {
-
-         // If we're suspending validation for this control, make it temporarily optional.
-         if (this.validationContext.isSuspended) { this.outputPathEl.set("required", false); }
-
-         // This is a huge hack to make the output FILE (not path) control required after it has been initialized.
-         this.outputFileEl.set("required", true);
-
-         let result = this.isOutputPathValid(value_);
-
-         if (!result.isValid && !this.validationContext.isSuspended) {
-            this.outputPathEl.set("state", "Error");
-            this.outputPathEl.set("message", result.errorMessage);
-            this.outputPathMessageEl.innerHTML = result.errorMessage;
-
-            // Update the control as required since it has an invalid value.
-            this.outputPathEl.set("required", true);
-
-         } else {
-
-            // Clear any existing error status.
-            this.outputPathEl.set("state", "");
-            this.outputPathEl.set("message", "");
-            this.outputPathMessageEl.innerHTML = "";
-
-            // Make the control optional until it is assigned an invalid value.
-            this.outputPathEl.set("required", false);
-         }
-
-         // Validate all controls
-         this.validate();
-
-         // Update the validation context's "unprocessed" count.
-         if (this.validationContext.isSuspended) { this.updateValidationContext(); }
-
-         // This is a huge hack to make the output FILE (not path) control required at a later point than when it is initialized.
-         this.outputFileEl.set("required", true);
-
-         return result.isValid;
-      },
-
-      // Handle a change to the p-value control.
-      handlePValueChange: function (value_) {
-
-         let result = this.isPValueValid(value_);
-
-         if (!result.isValid) {
-            this.pValueEl.set("state", "Error");
-            this.pValueEl.set("message", result.errorMessage);
-            this.pValueMessageEl.innerHTML = result.errorMessage;
-         } else {
-
-            // Clear any existing error status.
-            this.pValueEl.set("state", "");
-            this.pValueEl.set("message", "");
-            this.pValueMessageEl.innerHTML = "";
-         }
-
-         // Validate all controls
-         this.validate();
-
-         return result.isValid;
-      },
-
-      // Handle a change to the reference segment or the segment checkboxes.
-      handleSegmentChange: function () {
-         // Nothing to validate if we're not using a FASTA file
-         if (this.inputSource !== InputSource.FastaFileID) { return; }
-
-         // Validate the reference segment.
-         const result = this.isRefSegmentValid();
-
-         if (!result.isValid) {
-            this.refSegmentEl.set("state", "Error");
-            this.refSegmentEl.set("message", result.errorMessage);
-            this.segmentsMessageEl.innerHTML = result.errorMessage;
-         } else {
-
-            // Clear any existing error status.
-            this.refSegmentEl.set("state", "");
-            this.refSegmentEl.set("message", "");
-            this.segmentsMessageEl.innerHTML = "";
-         }
-
-         // Validate all controls
-         this.validate();
+         return this.fastaValidation.isValid;
       },
 
       intakeRerunForm: function () {
@@ -889,7 +1328,7 @@ define([
                }
             }
          } catch (error) {
-            console.log(`Error during intakeRerunForm: ${error}`);
+            console.error(`Error during intakeRerunForm: ${error}`);
          } finally {
             sessionStorage.removeItem(rerun_key);
          }
@@ -908,46 +1347,33 @@ define([
             value_ = this.safeTrim(this.deviationEl.get("value"));
             if (!value_) {
                result.isValid = false;
-               result.errorMessage = "Enter an integer ≥ 1";
+               result.errorMessage = "Enter a number greater than or equal to 1";
                return result;
             }
          }
 
-         let deviation = parseInt(value_);
-         if (isNaN(deviation) || deviation < 1.0) {
+         const deviation = Number(value_);
+         if (!Number.isFinite(deviation) || deviation < 1.0 || !this.deviationEl.isValid()) {
             result.isValid = false;
-            result.errorMessage = "Enter an integer ≥ 1";
+            result.errorMessage = "Enter a number greater than or equal to 1";
          }
 
          return result;
       },
 
-      // Is the FASTA file ID valid?
+      // A path is ready only after the current file's contents have passed validation.
       isFastaFileIdValid: function () {
+         const selection = this.workspaceSelectionResult(this.fastaFileIdEl, "A FASTA file");
+         if (!selection.isValid) { return selection; }
+         const path = this.safeTrim(this.fastaFileIdEl.get("value"));
+         if (this._fastaValidationPending || this._validatedFastaPath !== path) {
+            return { isValid: false, pending: true, errorMessage: "Validating FASTA file..." };
+         }
          return {
-            isValid: this.validatedFASTA.isValid,
-            errorMessage: "" //this.formatFastaErrors()
-         }
+            isValid: !!this.fastaValidation.isValid,
+            errorMessage: this._fastaErrorMessage // || "Select a valid FASTA file"
+         };
       },
-
-      // Is the match's regular expression valid?
-      /*isMatchRegexValid: function (value_) {
-
-         // Initialize the result
-         let result = { isValid: true, errorMessage: null };
-
-         value_ = this.safeTrim(value_);
-
-         // If no value was provided, get the value directly from the control.
-         if (!value_) { value_ = this.safeTrim(this.matchRegexEl.get("value")); }
-
-         if (!value_) {
-            result.isValid = false;
-            result.errorMessage = "Enter a valid regular expression";
-         }
-
-         return result;
-      },*/
 
       // Is the output filename valid?
       isOutputFileValid: function (value_) {
@@ -998,8 +1424,8 @@ define([
          // If no value was provided, get the value directly from the control.
          if (!value_) { value_ = this.safeTrim(this.pValueEl.get("value")); }
 
-         let pValue = parseFloat(value_);
-         if (isNaN(pValue) || pValue < 0 || pValue > 1.0) {
+         const pValue = Number(value_);
+         if (!value_ || !Number.isFinite(pValue) || pValue < 0 || pValue > 1.0 || !this.pValueEl.isValid()) {
             result.isValid = false;
             result.errorMessage = "Enter a number between 0 and 1.0";
          }
@@ -1022,7 +1448,10 @@ define([
          const refSegment = this.refSegmentEl.get("value");
 
          // Was this segment found in the FASTA input file?
-         if (Array.isArray(this.validatedFASTA.segments) && !this.validatedFASTA.segments.includes(refSegment)) {
+         if (!refSegment) {
+            return { isValid: false, errorMessage: "Select a reference segment" };
+         }
+         if (this.fastaValidation.isValid && !this.fastaValidation.segments.has(refSegment)) {
             result.isValid = false;
             result.errorMessage = `Segment ${refSegment} was not found in the FASTA input file`;
             return result;
@@ -1044,11 +1473,15 @@ define([
 
       onReset: function () {
 
-         // TODO: Is this necessary?
+         this.suspendValidation();
+         // Invalidate in-flight downloads before Dijit resets any child widgets.
+         ++this._fastaValidationRequest;
+         this._fastaValidationPending = false;
+         this._validatedFastaPath = "";
+         this._fastaErrorMessage = "";
+         this.resetValidatedFASTA();
          this.inherited(arguments);
-
-         // Wait until after the default reset has modified the form controls.
-         setTimeout(() => { this.setDefaultValues(); }, 0);
+         this.defer(() => { this.setDefaultValues(); }, 0);
 
          return true;
       },
@@ -1067,28 +1500,30 @@ define([
 
          if (jobData.clades_path) { this.cladesPathEl.set("value", jobData.clades_path); }
          if (jobData.deviation) { this.deviationEl.set("value", jobData.deviation); }
-         if (jobData.equal_rates) { this.equalRatesEl.set("checked", jobData.equal_rates); }
+         if (jobData.equal_rates !== undefined) { this.equalRatesEl.set("checked", !!jobData.equal_rates); }
          if (jobData.inference_method) { this.inferenceMethodEl.set("value", jobData.inference_method); }
-         //if (jobData.match_regex) { this.matchRegexEl.set("value", jobData.match_regex); }
+         if (jobData.match_regex) { this.matchRegexEl.set("value", jobData.match_regex); }
          if (jobData.match_type) { this.matchTypeEl.set("value", jobData.match_type); }
-         if (jobData.no_collapse) { this.noCollapseEl.set("checked", jobData.no_collapse); }
+         if (jobData.no_collapse !== undefined) { this.noCollapseEl.set("checked", !!jobData.no_collapse); }
          if (jobData.output_file) { this.outputFileEl.set("value", jobData.output_file); }
          if (jobData.output_path) { this.outputPathEl.set("value", jobData.output_path); }
-         if (jobData.p_value) { this.pValueEl.set("value", jobData.p_value); }
+         if (jobData.p_value !== undefined) { this.pValueEl.set("value", jobData.p_value); }
          if (jobData.ref_segment) { this.refSegmentEl.set("value", jobData.ref_segment); }
          if (jobData.ref_tree_inference) { this.refTreeInferenceEl.set("value", jobData.ref_tree_inference); }
+         this._rerunSegments = jobData.input_source === InputSource.FastaFileID && jobData.segments ? jobData.segments.split(",") : null;
+         this._rerunRefSegment = jobData.input_source === InputSource.FastaFileID ? jobData.ref_segment : null;
 
          // Restore input source and trigger show/hide logic
          if (jobData.input_source) {
             this.inputSource = jobData.input_source;
 
             if (jobData.input_source === InputSource.FastaFileID) {
-               this.input_fasta.checked = true;
+               this.input_fasta.set("checked", true);
                if (jobData.input_fasta_file_id) {
                   this.fastaFileIdEl.set("value", jobData.input_fasta_file_id);
                }
             } else {
-               this.input_genome_group.checked = true;
+               this.input_genome_group.set("checked", true);
                if (jobData.input_fasta_group_id) {
                   this.genomeGroup.set("value", jobData.input_fasta_group_id);
                }
@@ -1110,49 +1545,13 @@ define([
          }
 
          // Wait until the form controls have been modified to de-suspend the validation context.
-         setTimeout(() => { this.validationContext.isSuspended = false; }, 0);
+         this.resumeValidation();
          return;
-      },
-
-      // Re-inititalize the example headers and strain names for each match type.
-      resetMatchTypeExamples: function () {
-
-         this.matchTypeExamples[MatchType.Default] = {
-            header: null,
-            strain: null
-         }
-         this.matchTypeExamples[MatchType.EPI] = {
-            header: null,
-            strain: null
-         }
-         this.matchTypeExamples[MatchType.Regex] = {
-            header: null,
-            strain: null
-         }
-         this.matchTypeExamples[MatchType.Strain] = {
-            header: null,
-            strain: null
-         }
-
-         console.log("in resetMatchTypeExamples matchTypeExamples = ", this.matchTypeExamples)
       },
 
       // Re-initialize the FASTA validation data.
       resetValidatedFASTA: function () {
-         this.validatedFASTA = {
-            errors: [],
-            exampleHeader: null,
-            exampleStrain: null,
-            isValid: false,
-            notEnoughSegments: 0,
-            regexType: null,
-            score: 0,
-            segments: FluSegments,
-            sequenceCount: 0,
-            totalNames: 0,
-            validNames: 0,
-            warnings: []
-         }
+         this.fastaValidation = new FastaValidation();
       },
 
       resubmit: function () {
@@ -1163,7 +1562,7 @@ define([
 
       // Safely trim non-null values and return an empty string for a null value.
       safeTrim: function (value_) {
-         if (!value_) { return ""; }
+         if (value_ === null || value_ === undefined) { return ""; }
          if (typeof value_ === 'string' || value_ instanceof String) { return value_.trim(); }
          return String(value_);
       },
@@ -1173,16 +1572,26 @@ define([
 
          // Suspend/skip validation on controls that are required but default to an empty value.
          this.suspendValidation();
+         ++this._fastaValidationRequest;
+         this._fastaValidationPending = false;
+         this._validatedFastaPath = "";
+         this._fastaErrorMessage = "";
+         this._rerunSegments = null;
+         this._rerunRefSegment = null;
+         this.resetValidatedFASTA();
 
          // Populate all controls with default values.
          this.cladesPathEl.set("value", "");
          this.deviationEl.set("value", 2);
-         this.equalRatesEl.set("value", false);
+         this.equalRatesEl.set("checked", false);
          this.fastaFileIdEl.set("value", "");
+         this.fastaFileIdEl.searchBox.set("value", "");
+         this.genomeGroup.set("value", "");
+         this.genomeGroup.searchBox.set("value", "");
          this.inferenceMethodEl.set("value", InferenceMethod.Local);
-         //this.matchRegexEl.set("value", "");
+         this.matchRegexEl.set("value", "");
          this.matchTypeEl.set("value", MatchType.Default);
-         this.noCollapseEl.set("value", true);
+         this.noCollapseEl.set("checked", true);
          this.outputFileEl.set("value", "");
          this.outputPathEl.set("value", this.defaultPath);
          this.pValueEl.set("value", 0.001);
@@ -1191,8 +1600,7 @@ define([
 
          // Reset input source back to FASTA
          this.inputSource = InputSource.FastaFileID;
-         this.input_fasta.checked = true;
-         this.input_genome_group.checked = false;
+         this.input_fasta.set("checked", true);
 
          // Re-apply show/hide state consistent with FASTA mode
          this.fasta_table.style.display = "table";
@@ -1206,17 +1614,10 @@ define([
          this.fastaFileIdEl.set("required", true);
          this.genomeGroup.set("required", false);
 
-         // Reset FASTA validation state
-         this.resetValidatedFASTA();
-
-         // Select all segment checkboxes.
-         this.segmentCheckboxes.forEach(checkbox_ => {
-            checkbox_.set("checked", true);
-            checkbox_.set("disabled", false);
-         });
+         this.restoreSegmentControls();
 
          // Wait until the form controls have been modified to de-suspend the validation context.
-         setTimeout(() => { this.validationContext.isSuspended = false; }, 0);
+         this.resumeValidation();
 
          return;
       },
@@ -1229,8 +1630,11 @@ define([
          }
 
          this.form_flag = false;
+         this.suspendValidation();
 
          this.inherited(arguments);
+         // Run after AppBase's state watcher so content checks and uploads also govern Submit.
+         this.own(this.watch("state", () => { this.validate(); }));
 
          if (window.App.user) {
 
@@ -1241,7 +1645,6 @@ define([
 
          // Populate the select lists.
          this.inferenceMethodEl.set("options", InferenceMethodOptions);
-         //this.matchTypeEl.set("options", MatchTypeOptions);
          this.refSegmentEl.set("options", this.getSegmentOptions());
          this.refTreeInferenceEl.set("options", RefTreeInferenceOptions);
 
@@ -1251,12 +1654,14 @@ define([
          // Add a click event handler to the container of the segment controls.
          this.segmentsContainerEl.addEventListener("click", (event_) => {
 
-            if (event_.target.nodeName == "INPUT") { return true; }
+            // Labels and Dijit checkboxes already toggle the input themselves.
+            if (event_.target.closest("input, label, .dijitCheckBox")) { return true; }
 
             // Get the parent DIV and its "data-index" attribute.
             const segmentControl = event_.target.closest("div.treesort--segment-control");
 
             // Get the data index attribute to determine the associated checkbox.
+            if (!segmentControl) { return false; }
             const strIndex = segmentControl.getAttribute("data-index");
             if (!strIndex) { return false; }
 
@@ -1265,11 +1670,14 @@ define([
 
             // Find the checkbox at this index and toggle its value.
             const checkbox = this.segmentCheckboxes[index];
-            if (!checkbox) { return false; }
+            if (!checkbox || checkbox.get("disabled")) { return false; }
 
             checkbox.set('checked', !checkbox.get('checked'));
+            this.handleSegmentChange();
          })
 
+         // Reruns inherit defaults for optional parameters that older jobs did not record.
+         this.setDefaultValues();
          try {
             // NOTE: this sets this.displayDefaults to false if we are populating the page controls using job data.
             this.intakeRerunForm();
@@ -1278,60 +1686,66 @@ define([
             console.error(error);
          }
 
-         // Should we populate the form controls with default values?
-         if (this.displayDefaults) { this.setDefaultValues(); }
-
          this._started = true;
+         this.resumeValidation();
       },
 
-      // Suspend/skip validation on controls that are required but default to an empty value.
+      // Reset interaction history without making required fields optional.
       suspendValidation: function () {
-
          this.validationContext.isSuspended = true;
-
-         // No controls have been processed yet.
-         this.validationContext.unprocessed = this.validationContext.controlCount;
+         this.validationContext.submitted = false;
+         this.validationContext.touched.clear();
+         this.getValidationFields().forEach(field_ => {
+            field_.widget._hasBeenBlurred = false;
+            if (field_.widget.searchBox) { field_.widget.searchBox._hasBeenBlurred = false; }
+         });
+         this.validate();
       },
 
-      // Update a name map with an isolate and segment.
-      updateNameMap: function (isolateName_, map_, segment_) {
+      // During FASTA validation, update the isolate map with this identifier and its segment count.
+      // An isolate map has identifiers as keys and segment maps as values. An identifier's segment map
+      // has segment names as keys and the number of sequences for that segment as the value.
+      updateIsolateMap: function (identifier_, isolateMap_, segment_) {
 
-         let segmentMap;
+         let segmentCount = NaN;
+         let segments = null;
 
-         // Has this name already been added to the map?
-         if (!map_.has(isolateName_)) {
-
-            // Create a new segment map and add the segment with a count of 1.
-            segmentMap = new Map();
-            segmentMap.set(segment_, 1);
-
-         } else {
-            segmentMap = map_.get(isolateName_);
-            if (!segmentMap) {
-               console.error(`${isolateName_} has an invalid segment map`);
-               return;
-            }
-
-            let count = 0;
-
-            // If this segment already has a count, retrieve it.
-            if (segmentMap.has(segment_)) {
-               count = segmentMap.get(segment_);
-            }
-
-            // Increment the segment's count.
-            segmentMap.set(segment_, count + 1)
+         // Has this identifier already been added to the map? If so, get its collection of segments.
+         if (isolateMap_.has(identifier_)) {
+            segments = isolateMap_.get(identifier_);
          }
 
-         // Update the name map.
-         map_.set(isolateName_, segmentMap);
+         if (!segments || segments.size < 1) {
+
+            // The identifier hasn't been added to the isolate map yet, so create a new collection of segments.
+            segments = new Map();
+            segmentCount = 1;
+
+         } else if (segments.has(segment_)) {
+
+            // If the segment is already in the segment lookup, get and increment its count.
+            segmentCount = segments.get(segment_) + 1;
+
+         } else {
+
+            // The identifier has segments but this segment hasn't been added yet.
+            segmentCount = 1;
+         }
+
+         // Replace the segment's count.
+         segments.set(segment_, segmentCount);
+
+         // Replace the identifier's segments.
+         isolateMap_.set(identifier_, segments);
+
+         return isolateMap_;
       },
 
       // Update the list of selectable ref segments.
       updateSegmentOptions: function () {
 
          // TODO: We should probably display an error if there aren't any segments...
-         if (!Array.isArray(this.validatedFASTA.segments) || this.validatedFASTA.segments.length < 1) { return; }
+         if (!this.fastaValidation.segments || !(this.fastaValidation.segments instanceof Map) || this.fastaValidation.segments.size < 1) { return; }
 
          // Get all possible segments for the virus taxon.
          const allSegments = SegmentedViruses[this.virusTaxon].segments;
@@ -1344,7 +1758,7 @@ define([
          // the default segment separately.
          allSegments.forEach((segment_) => {
 
-            if (!this.validatedFASTA.segments.includes(segment_.name)) { return; }
+            if (!this.fastaValidation.segments.has(segment_.name)) { return; }
 
             let option = {
                label: segment_.name,
@@ -1362,493 +1776,400 @@ define([
          this.refSegmentEl.set("options", options);
       },
 
-      // If we're suspending validation, update the number of unprocessed controls and the "is suspended" flag.
-      updateValidationContext: function () {
-
-         // Decrement the number of skipped/processed controls.
-         this.validationContext.unprocessed -= 1;
-
-         // If this is the last control that skips validation, reset the count and flag.
-         if (this.validationContext.unprocessed < 1) {
-            this.validationContext.unprocessed = 0;
-            this.validationContext.isSuspended = false;
-         }
+      // Validity checks have no presentation side effects, including for workspace selectors.
+      workspaceSelectionResult: function (widget_, label_) {
+         if (widget_.get("disabled")) { return { isValid: true }; }
+         const value = this.safeTrim(widget_.get("value"));
+         const displayed = this.safeTrim(widget_.searchBox.get("displayedValue"));
+         const empty = !value && !displayed;
+         const validPath = value.charAt(0) === "/" && value.split("/").length >= 3
+            && !value.includes("undefined");
+         return {
+            isValid: (!widget_.get("required") && empty)
+               || (validPath && widget_.searchBox.isValid()),
+            errorMessage: "Select " + label_,
+            empty: empty
+         };
       },
 
-      // Validate all page controls that require validation.
-      validate: function () {
-
-         if (this.demo) {
-            this.submitButton.set("disabled", true);
-            return true;
-         }
-
-         if (this.inherited(arguments)) {
-
-            let isValid = true;
-
-            let result = this.isDeviationValid();
-            isValid = isValid && result.isValid;
-
-            if (this.inputSource === InputSource.FastaFileID) {
-               // FASTA-only validations
-               result = this.isFastaFileIdValid();
-               isValid = isValid && result.isValid;
-
-               result = this.isRefSegmentValid();
-               isValid = isValid && result.isValid;
+      getValidationFields: function () {
+         const fastaMode = this.inputSource === InputSource.FastaFileID;
+         return [
+            {
+               name: "fasta",
+               widget: this.fastaFileIdEl,
+               message: this.fastaFileIdMessageEl,
+               active: fastaMode,
+               result: this.isFastaFileIdValid()
+            },
+            {
+               name: "genomeGroup",
+               widget: this.genomeGroup,
+               active: !fastaMode,
+               result: this.workspaceSelectionResult(this.genomeGroup, "a genome group")
+            },
+            {
+               name: "outputPath",
+               widget: this.outputPathEl,
+               message: this.outputPathMessageEl,
+               result: this.workspaceSelectionResult(this.outputPathEl, "an output folder")
+            },
+            {
+               name: "outputFile",
+               widget: this.outputFileEl,
+               message: this.outputFileMessageEl,
+               result: this.isOutputFileValid()
+            },
+            {
+               name: "deviation",
+               widget: this.deviationEl,
+               message: this.deviationMessageEl,
+               result: this.isDeviationValid()
+            },
+            {
+               name: "pValue",
+               widget: this.pValueEl,
+               message: this.pValueMessageEl,
+               result: this.isPValueValid()
+            },
+            {
+               name: "refSegment",
+               widget: this.refSegmentEl,
+               message: this.segmentsMessageEl,
+               active: fastaMode,
+               result: this.isRefSegmentValid()
+            },
+            {
+               name: "inferenceMethod",
+               widget: this.inferenceMethodEl,
+               result: { isValid: this.inferenceMethodEl.isValid(), errorMessage: "Select an inference method" }
+            },
+            {
+               name: "refTreeInference",
+               widget: this.refTreeInferenceEl,
+               result: { isValid: this.refTreeInferenceEl.isValid(), errorMessage: "Select a reference tree inference method" }
             }
+         ];
+      },
 
-            /*if (this.matchTypeEl.get("value") == MatchType.Regex) {
-               result = this.isMatchRegexValid();
-               isValid = isValid && result.isValid;
-            }*/
+      displayFieldValidation: function (field_) {
+         const widget = field_.widget;
+         const result = field_.result;
+         const active = field_.active !== false && !widget.get("disabled");
+         const showError = active && !result.isValid && !result.pending
+            && !this.validationContext.isSuspended
+            && (this.validationContext.submitted || this.validationContext.touched.has(field_.name)
+               || (field_.name === "fasta" && !!this._fastaErrorMessage));
+         const state = !active || result.isValid ? "" : (showError ? "Error" : "Incomplete");
+         const message = showError ? result.errorMessage : "";
+         widget.set("state", state);
+         widget.set("message", message);
+         if (field_.message) { field_.message.textContent = message; }
 
-            result = this.isOutputFileValid();
-            isValid = isValid && result.isValid;
+         const input = widget.searchBox || widget;
 
-            result = this.isOutputPathValid();
-            isValid = isValid && result.isValid;
+         if (widget.searchBox) {
+            input.set("state", state);
+            input.set("message", message);
 
-            result = this.isPValueValid();
-            isValid = isValid && result.isValid;
-
-            if (isValid) {
-               this.submitButton.set("disabled", false);
-               return true;
-            }
+            // The shared selector also adds these classes directly; keep the local presentation consistent.
+            domClass.toggle(input.domNode, "dijitError", showError);
+            domClass.toggle(input.domNode, "dijitTextBoxError", showError);
          }
+         if (input.focusNode) { input.focusNode.setAttribute("aria-invalid", showError ? "true" : "false"); }
+         if (widget.focusNode) { widget.focusNode.setAttribute("aria-invalid", showError ? "true" : "false"); }
+      },
 
-         this.submitButton.set("disabled", true);
-         return false;
+      // Called by AppBase startup/upload handlers and by form changes. Never marks unrelated fields as visited.
+      validate: function (showErrors_) {
+         if (!this.validationContext || this._validating) { return false; }
+         if (showErrors_ === true) { this.validationContext.submitted = true; }
+         this._validating = true;
+         let valid = false;
+         try {
+            const fields = this.getValidationFields();
+            valid = !this.demo && !this.validationContext.isSuspended
+               && this.activeUploads.length === 0 && fields.every(field_ => field_.active === false || field_.widget.get("disabled") || field_.result.isValid);
+            fields.forEach(field_ => this.displayFieldValidation(field_));
+         } finally {
+            this._validating = false;
+            // AppBase watches form state as well; this is the final authority on submission readiness.
+            this.submitButton.set("disabled", !valid);
+         }
+         return valid;
+      },
+
+      onSubmit: function (event_) {
+         if (!this.validate(true)) {
+            if (event_) { event_.preventDefault(); event_.stopPropagation(); }
+            return false;
+         }
+         return this.inherited(arguments);
       },
 
       // Validate the format of the deflines/headers in the FASTA input file.
       validateFASTA: function (fasta_) {
 
-         // Re-initialize the FASTA validation data that will be populated by this function.
-         this.resetValidatedFASTA();
+         /*
+         FastTree requirements for the FASTA input file (from https://morgannprice.github.io/fasttree/)
+         - The characters ":,()" are not allowed in sequence names. If any of these characters are present, FastTree will fail to parse the resulting tree.
+         - By default, any text after the first space on a description line will be treated as a comment and will be ignored.
+           For example, the line ">Ecoli arcA protein" is treated as introducing a sequence named "Ecoli". Use the -quote option to change this behavior,
+           or replace spaces with underscores.
+         - Each description line must be under 5,000 characters long, but sequence lines can be any length.
+         */
 
-         // Re-inititalize the example header and strain name for each match type.
-         this.resetMatchTypeExamples();
+         // Re-initialize the FASTA validation results that will be populated by this function.
+         this.fastaValidation = new FastaValidation();
 
-         // Validate the FASTA parameter.
-         fasta_ = this.safeTrim(fasta_);
          if (!fasta_) {
-
             // Update the validation results and exit.
-            this.validatedFASTA.errors.push("The FASTA file is empty");
-            this.validatedFASTA.isValid = false;
+            this.fastaValidation.isValid = false;
+            this.fastaValidation.status = FastaStatus.EMPTY_FASTA;
             return false;
          }
 
-         // Errors found while parsing the headers.
-         let errors = [];
+         // Isolate maps for each identifier type.
+         // - An isolate map has identifiers as keys and segment maps as values.
+         // - An identifier's segment map has segment names as keys and the number of sequences for that segment as the value.
+         const epiIslIsolates = new Map();
+         const fastaIdIsolates = new Map();
+         const prePipeIsolates = new Map();
+         const sequenceIdIsolates = new Map();
+         const strainNameIsolates = new Map();
 
-         // All segments found in the FASTA headers will be added to this set.
-         const segments = new Set();
+         //------------------------------------------------------------------------------------------------------------
+         // The actual FASTA validation starts here
+         //------------------------------------------------------------------------------------------------------------
 
-         // Get an array of the headers/deflines.
-         const headers = fasta_.match(/^>[^\n]*\r?\n/gm);
+         // Iterate over all header lines.
+         for (const header of (fasta_.match(/^>([^\n]*)\r?\n/gm) || [])) {
 
-         // Validate the array of FASTA headers.
-         if (!Array.isArray(headers) || headers.length < 1) {
+            if (!header || header.length < 1) {
+               this.fastaValidation.counts.invalidSequences += 1;
+               continue;
+            }
 
-            // Update the validation results and exit.
-            this.validatedFASTA.errors.push("No headers were found in the input FASTA file");
-            this.validatedFASTA.isValid = false;
+            this.fastaValidation.counts.totalSequences += 1;
+
+            //------------------------------------------------------------------------------------------------------------
+            // Look for identifier types
+            //------------------------------------------------------------------------------------------------------------
+
+            // The default id in a FASTA header
+            const fastaIdMatch = header.match(this.REGEX_JS.FASTA_ID);
+            const fastaID = (!fastaIdMatch || fastaIdMatch.length < 2 || !fastaIdMatch[1])
+               ? null
+               : this.safeTrim(fastaIdMatch[1]);
+
+            // A GISAID ID that starts with EPI_ISL.
+            const epiIslMatch = header.match(this.REGEX_JS.EPI_ISL_ID);
+            const epiIslID = (!epiIslMatch || epiIslMatch.length < 2 || !epiIslMatch[1])
+               ? null
+               : this.safeTrim(epiIslMatch[1]);
+
+            // Everything to the left of the first pipe symbol.
+            const prePipeMatch = header.match(this.REGEX_JS.PRE_PIPE_ID);
+            const prePipeID = (!prePipeMatch || prePipeMatch.length < 2 || !prePipeMatch[1])
+               ? null
+               : this.safeTrim(prePipeMatch[1]);
+
+            // A BV-BRC sequence ID
+            const sequenceIdMatch = header.match(this.REGEX_JS.BV_BRC_SEQUENCE_ID);
+            const sequenceID = (!sequenceIdMatch || sequenceIdMatch.length < 2 || !sequenceIdMatch[1])
+               ? null
+               : this.safeTrim(sequenceIdMatch[1]);
+
+            // A standard Influenza strain name
+            const strainNameMatch = header.match(this.REGEX_JS.STRAIN_NAME_ID);
+            const strainNameID = (!strainNameMatch || strainNameMatch.length < 2 || !strainNameMatch[1])
+               ? null
+               : this.safeTrim(strainNameMatch[1]);
+
+
+            // Uncomment this to display all possible identifiers parsed from the header.
+            //console.log(`fastaID = ${fastaID || "-"}, epi = ${epiIslID || "-"}, prePipe = ${prePipeID || "-"}, sequence ID = ${sequenceID || "-"}, strain = ${strainNameID || "-"}`)
+
+            // Look for a segment name.
+            let segMatch = header.match(this.REGEX_JS.SEGMENT);
+            let segment = (!segMatch || segMatch.length < 2 || !segMatch[1])
+               ? null
+               : (this.safeTrim(segMatch[1])).toUpperCase();
+
+            if (!segment || !FluSegments.includes(segment)) {
+               this.fastaValidation.counts.invalidSegments += 1;
+               segment = null; // For easier comparison later on.
+            }
+
+            // Look for a date.
+            let dateMatch = header.match(this.REGEX_JS.DATE);
+            let date = (!dateMatch || dateMatch.length < 2 || !dateMatch[1])
+               ? null
+               : this.safeTrim(dateMatch[1]);
+
+            // TODO: we could also make sure the date string is a valid date.
+            if (!date) {
+               this.fastaValidation.counts.invalidDates += 1;
+               date = null;
+            }
+
+            if (!segment || !date || (!fastaID && !epiIslID && !prePipeID && !sequenceID && !strainNameID)) {
+               this.fastaValidation.counts.invalidSequences += 1;
+               continue;
+            }
+
+            // This header is valid.
+            this.fastaValidation.counts.validSequences += 1;
+
+            // Update the segment name map.
+            let segmentCount = this.fastaValidation.segments.get(segment) || 0;
+            this.fastaValidation.segments.set(segment, segmentCount + 1);
+
+            // Update the isolate maps with the identifier and segment count.
+            if (fastaID) {
+               this.updateIsolateMap(fastaID, fastaIdIsolates, segment);
+               this.fastaValidation.addExampleHeader(header, IdentifierType.FastaID, fastaID);
+            }
+            if (epiIslID) {
+               this.updateIsolateMap(epiIslID, epiIslIsolates, segment);
+               this.fastaValidation.addExampleHeader(header, IdentifierType.EPI_ISL, epiIslID);
+            }
+            if (prePipeID) {
+               this.updateIsolateMap(prePipeID, prePipeIsolates, segment);
+               this.fastaValidation.addExampleHeader(header, IdentifierType.PrePipe, prePipeID);
+            }
+            if (sequenceID) {
+               this.updateIsolateMap(sequenceID, sequenceIdIsolates, segment);
+               this.fastaValidation.addExampleHeader(header, IdentifierType.SequenceID, sequenceID);
+            }
+            if (strainNameID) {
+               this.updateIsolateMap(strainNameID, strainNameIsolates, segment);
+               this.fastaValidation.addExampleHeader(header, IdentifierType.StrainName, strainNameID);
+            }
+         }
+
+         // At this point, we have processed all of the FASTA headers and have 1) a count of valid, invalid, and total headers,
+         // 2) segment counts for each identifier, and 3) a list of all segments with sequences.
+
+         if (this.fastaValidation.counts.validSequences === 0) {
+            this.fastaValidation.status = FastaStatus.NO_VALID_SEQUENCES;
             return false;
          }
 
-         const sequenceCount = headers.length;
+         // We can now calculate the total number of expected isolates based on the number of unique segment names and the total number of sequences.
+         const expectedIsolates = Math.floor(this.fastaValidation.counts.totalSequences / this.fastaValidation.segments.size);
+         this.fastaValidation.counts.expectedIsolates = expectedIsolates;
 
-         // Initialize the name maps.
-         const defaultNames = new Map();
-         const epiIslNames = new Map();
-         const strainNames = new Map();
+         // There needs to be at least this number of isolates to be considered valid.
+         this.fastaValidation.minimumValidIsolates = Math.floor(this.settings.FASTA_ERROR_THRESHOLD * expectedIsolates);
 
-         // The number of headers where we couldn't find a segment.
-         let headersWithoutSegments = 0;
+         // Any more than this number of isolates is considered significant (not a minor error).
+         this.fastaValidation.maxInvalidIsolates = Math.floor((1.0 - this.settings.FASTA_ERROR_THRESHOLD) * expectedIsolates);
 
-         // Iterate over all FASTA headers.
-         headers.forEach(header_ => {
 
-            // Remove the leading ">"
-            let header = header_.trim().substring(1);
+         // Create a map of isolate maps as the parameter for the findBestIsolateMap function.
+         const isolateMaps = new Map([
+            [IdentifierType.EPI_ISL, epiIslIsolates],
+            [IdentifierType.FastaID, fastaIdIsolates],
+            [IdentifierType.PrePipe, prePipeIsolates],
+            [IdentifierType.SequenceID, sequenceIdIsolates],
+            [IdentifierType.StrainName, strainNameIsolates]
+         ]);
 
-            // Look for a properly-formatted segment in the header.
-            const segmentMatch = this.settings.REGEX_SEGMENT.exec(header);
-            if (!Array.isArray(segmentMatch) || segmentMatch.length < 1) {
-               headersWithoutSegments += 1;
-               return;
+         // Evaluate the isolate maps to determine which one is the best match for the FASTA file.
+         const bestEvaluation = this.findBestIsolateMap(isolateMaps);
+
+         // Update the FASTA validation object using the best evaluation.
+         if (bestEvaluation != null) {
+            this.fastaValidation.evaluation = bestEvaluation;
+            this.fastaValidation.identifierType = bestEvaluation.identifierType;
+            this.fastaValidation.isValid = bestEvaluation.isValid;
+
+            // Use the identifier type to select a match type and Python regex. Note that
+            // some match types have an implicit regex that is provided by TreeSort.
+            switch (bestEvaluation.identifierType) {
+               case IdentifierType.EPI_ISL:
+                  this.fastaValidation.matchType = MatchType.EPI;
+                  this.fastaValidation.regex = "";
+                  break;
+               case IdentifierType.FastaID:
+                  this.fastaValidation.matchType = MatchType.Default;
+                  this.fastaValidation.regex = "";
+                  break;
+               case IdentifierType.PrePipe:
+                  this.fastaValidation.matchType = MatchType.Regex;
+                  this.fastaValidation.regex = this.REGEX_PYTHON.prePipeID;
+                  break;
+               case IdentifierType.SequenceID:
+                  this.fastaValidation.matchType = MatchType.Regex;
+                  this.fastaValidation.regex = this.REGEX_PYTHON.BV_BRC_SEQUENCE_ID;
+                  break;
+               case IdentifierType.StrainName:
+                  this.fastaValidation.matchType = MatchType.Strain;
+                  this.fastaValidation.regex = "";
+                  break;
             }
 
-            // Get the segment and add it to the result's set of unique segment names.
-            let segment = segmentMatch[1].trim();
-            segments.add(segment);
+            this.fastaValidation.status = bestEvaluation.status;
 
-            // Remove the segment from the header.
-            header = header.replace(`|${segment}|`, "|").trim();
-
-            //--------------------------------------------------------------------------------------------------
-            // Below, we will use 3 different methods to try to find strain names in the headers.
-            // Each method will populate its own "name map" with the potential strain names it finds.
-            //--------------------------------------------------------------------------------------------------
-
-            // Method #1: The isolate name is the header's sequence ID with the segment name removed.
-            let isolateName = header;
-
-            // Example strain names for each match type.
-            let defaultExample = `${isolateName}`;
-            let epiExample = null;
-            let strainExample = null;
-
-            // Add the isolate name and segment to the default name map.
-            this.updateNameMap(isolateName, defaultNames, segment);
-
-            // Method #2: Look for EPI_ISL_XXX identifiers.
-            let matches = isolateName.match(this.settings.REGEX_EPI_ISL_REGEX);
-            if (matches && matches.length > 0 && matches[0]) {
-               epiExample = matches[0];
-               this.updateNameMap(epiExample, epiIslNames, segment);
-            }
-
-            // Method #3: Look for the "standard" format of Influenza names.
-            matches = isolateName.match(this.settings.REGEX_STRAIN_NAME);
-            if (matches && matches.length > 0 && matches) {
-               strainExample = matches[0];
-               this.updateNameMap(strainExample, strainNames, segment);
-            }
-
-            //--------------------------------------------------------------------------------------------------
-            // Update unpopulated match type examples.
-            //--------------------------------------------------------------------------------------------------
-            if (defaultExample && !this.matchTypeExamples[MatchType.Default].strain) {
-               this.matchTypeExamples[MatchType.Default] = {
-                  header: header,
-                  strain: defaultExample
-               }
-            }
-            if (epiExample && !this.matchTypeExamples[MatchType.EPI].strain) {
-               this.matchTypeExamples[MatchType.EPI] = {
-                  header: header,
-                  strain: epiExample
-               }
-            }
-            if (strainExample && !this.matchTypeExamples[MatchType.Strain].strain) {
-               this.matchTypeExamples[MatchType.Strain] = {
-                  header: header,
-                  strain: strainExample
-               }
-            }
-         })
-
-         // Validate the name maps.
-         const results = [
-            this.validateNameMap(defaultNames, MatchType.Default, sequenceCount, segments.size),
-            this.validateNameMap(epiIslNames, MatchType.EPI, sequenceCount, segments.size),
-            this.validateNameMap(strainNames, MatchType.Strain, sequenceCount, segments.size)
-            // TODO: Include a custom regex name map?
-         ];
-
-         // Sort the results in descending order by score.
-         results.sort((a, b) => {
-            return b.score - a.score;
-         });
-
-         // Get the result with the highest score.
-         let topResult = results[0];
-
-         // Populate the sequence count and initialize the segments array.
-         topResult.sequenceCount = sequenceCount;
-         topResult.segments = [];
-
-         // Populate the result's array of segment names using the segments found in the FASTA file.
-         segments.forEach(segment_ => {
-            topResult.segments.push(segment_);
-         })
-
-         // Replace the FASTA validation data.
-         this.validatedFASTA = topResult;
-
-         // Add the errors that were found outside of the name map validation.
-         if (errors.length > 0) {
-            this.validatedFASTA.errors = [...this.validatedFASTA.errors, ...errors];
-         }
-
-         // TEST
-         console.log(this.matchTypeExamples)
-         console.log("at the end of validateFASTA this.validatedFASTA = ", this.validatedFASTA)
-
-         // Disable checkboxes for segments not found in the FASTA file.
-         this.segmentCheckboxes.forEach(checkbox_ => {
-            const segment = checkbox_.get("name");
-            if (!this.validatedFASTA.segments.includes(segment)) {
-               checkbox_.set("checked", false);
-               checkbox_.set("disabled", true);
-            } else {
-               checkbox_.set("checked", true);
-               checkbox_.set("disabled", false);
-            }
-         })
-
-         // Update the list of selectable ref segments.
-         this.updateSegmentOptions();
-
-         // Validate the ref segment.
-         this.handleSegmentChange();
-
-         // Set the match type.
-         this.matchTypeEl.set("value", this.validatedFASTA.regexType);
-      },
-
-      // Validate the name map that was populated with names from the FASTA file's headers.
-      validateNameMap: function (map_, regexType_, sequenceCount_, totalSegmentCount_) {
-
-         // Scores for different types of error.
-         const ErrorScore = {
-            InsufficientData: -1,
-            InvalidNames: -2
-         }
-
-         // NOTE: This should have the same attributes as this.validatedFASTA!
-         const result = {
-
-            // A list of error messages
-            errors: [],
-
-            // Is the FASTA file valid?
-            isValid: false,
-
-            // The number of strains that don't have a sequence for every segment.
-            notEnoughSegments: 0,
-
-            // Strains that only have a single sequence and segment.
-            onlyOneSequence: 0,
-
-            // The recommended type of regex to use when parsing strain names from FASTA headers (formerly "match type").
-            regexType: regexType_,
-
-            // This is used to rank the results of multiple validateNameMap() calls.
-            score: 0,
-
-            // All segment names found in the FASTA headers.
-            segments: null,
-
-            // The number of total sequences
-            sequenceCount: sequenceCount_,
-
-            status: FastaStatus.NOT_VALIDATED,
-
-            // The number of strains that have multiples of segments.
-            tooManySegments: 0,
-
-            // The total number of names that were found (valid or invalid).
-            totalNames: 0,
-
-            // The number of valid names
-            validNames: 0,
-
-            // A list of warning messages
-            warnings: []
-         }
-
-         if (!map_ || map_.size < 1) {
-            // No strains were found
-            result.status = FastaStatus.NO_VALID_STRAINS;
-            result.score = ErrorScore.InvalidNames;
-            return result;
-         }
-
-         // The total number of names that were found (valid or invalid).
-         result.totalNames = map_.size;
-
-         // Iterate over the names in the map.
-         for (const name of map_.keys()) {
-
-            // A count for every segment found in the strain's sequences.
-            const segmentMap = map_.get(name);
-            if (!segmentMap) {
-               // A technical issue not caused by the user: The strain was added without at least one segment.
-               continue;
-            }
-
-            const segmentCount = segmentMap === null ? 0 : segmentMap.size;
-
-            if (segmentCount === 1) {
-               result.onlyOneSequence += 1;
-               continue;
-            } else if (segmentCount < totalSegmentCount_) {
-               result.notEnoughSegments += 1;
-               continue;
-            }
-
-            // Iterate over the strain's segments and their counts.
-            for (const segment of segmentMap.keys()) {
-               const count = segmentMap.get(segment);
-               if (isNaN(count) || count < 1) {
-                  // A technical issue not caused by the user: The segment is missing a count value.
-                  continue;
-               } else if (count > 1) {
-                  result.tooManySegments += 1;
-                  continue;
-               }
-            }
-
-            // If we get this far, we have a valid name with a sequence for all segments.
-            result.validNames += 1;
-         }
-
-         // The number of names we expected based on the number of sequences and segments that were found
-         const expectedNames = sequenceCount_ / totalSegmentCount_;
-
-         // If we take into account a small amount of user error (for example, including strains that don't have
-         // sequences for all segments), we can compare to these threshold values instead of the total expected.
-         const upperThreshold = Math.floor(this.settings.FASTA_ERROR_THRESHOLD * expectedNames);
-         const lowerThreshold = Math.floor((1.0 - this.settings.FASTA_ERROR_THRESHOLD) * expectedNames);
-
-         if (result.validNames === 0) {
-
-            // No valid strains were found
-            result.status = FastaStatus.NO_VALID_STRAINS;
-            result.score = ErrorScore.InvalidNames;
-
-         } else if (result.validNames < this.settings.MIN_STRAIN_COUNT) {
-
-            // Not enough strains for an analysis.
-            result.status = FastaStatus.NOT_ENOUGH_STRAINS_FOR_ANALYSIS;
-            result.score = ErrorScore.InsufficientData;
-
-         } else if (result.validNames < upperThreshold) {
-
-            // Why do we have fewer than expected valid names?
-            if (result.onlyOneSequence > lowerThreshold) {
-
-               // Strain name parsing error: Many of the strains only had a sequence for a single segment, so
-               // we probably included too much text in the calculated strain name.
-               result.status = FastaStatus.STRAIN_NAMES_WITH_ONE_SEQUENCE;
-               result.score = ErrorScore.InvalidNames;
-
-            } else if (result.tooManySegments > lowerThreshold) {
-
-               // Strain name parsing error: What it thinks is the strain name is only part of the actual name and isn't unique.
-               result.status = FastaStatus.TOO_MANY_SEGMENT_SEQUENCES;
-               result.score = ErrorScore.InvalidNames;
-
-            } else if (result.notEnoughSegments > lowerThreshold) {
-
-               // Strain name parsing error: we used too much of the header as the strain name.
-               result.status = FastaStatus.NOT_ENOUGH_SEGMENT_SEQUENCES;
-               result.score = ErrorScore.InvalidNames;
-
-            } else {
-
-               // Probably some other parsing error.
-               result.status = FastaStatus.FEWER_STRAINS_THAN_EXPECTED;
-               result.score = ErrorScore.InsufficientData;
-            }
-
-         } else if (result.validNames === expectedNames) {
-
-            // All expected strains are valid.
-            result.status = FastaStatus.ALL_VALID_STRAINS;
-            result.score = result.validNames;
-            result.isValid = true;
+            // TODO: Do we need to update the correct/invalid counts based on the evaluation?
+            console.log("FASTA validation results:", this.fastaValidation);
 
          } else {
-
-            // At least the threshold amount of expected names.
-            result.status = FastaStatus.MOSTLY_VALID_STRAINS;
-            result.score = 1 / result.validNames;
-            result.isValid = true;
+            // TODO: populate this.fastaValidation using defaults or a failed evaluation.
+            return false;
          }
 
-         console.log(result)
-         console.log("\n")
+         if (!this.fastaValidation.isValid) {
+            return false;
+         }
 
-         return result;
+         //------------------------------------------------------------------------------------------------------------
+         // This is the end of actual FASTA validation. Next we will assess the results and formulate error messages.
+         //------------------------------------------------------------------------------------------------------------
+
+         if (this.inputSource === InputSource.FastaFileID) {
+
+            // Disable checkboxes for segments not found in the FASTA file.
+            this.segmentCheckboxes.forEach(checkbox_ => {
+               const segment = checkbox_.get("name");
+               if (!this.fastaValidation.segments.has(segment)) {
+                  checkbox_.set("checked", false);
+                  checkbox_.set("disabled", true);
+               } else {
+                  checkbox_.set("checked", true);
+                  checkbox_.set("disabled", false);
+               }
+            })
+
+            // Update the list of selectable ref segments.
+            this.updateSegmentOptions();
+
+            // Validate the ref segment.
+            this.handleSegmentChange();
+         }
+
+         // Set the match type.
+         this.matchTypeEl.set("value", this.fastaValidation.matchType);
+
+         // Set the matchRegexEl
+         this.matchRegexEl.set("value", this.fastaValidation.regex);
+
+         return true;
       },
 
-      onInputChange: function (event_) {
-         // Reset required state on both inputs before re-applying
-         this.fastaFileIdEl.set("required", false);
-         this.genomeGroup.set("required", false);
-
-         if (this.input_fasta.checked == true) {
-            this.inputSource = InputSource.FastaFileID;
-
-            // Show FASTA controls
-            this.fasta_table.style.display = "table";
-            this.fastaValidationPanelEl.style.display = "block";
-
-            // Hide genome group controls
-            this.genome_group_table.style.display = "none";
-
-            // Only FASTA input is required
-            this.fastaFileIdEl.set("required", true);
-
-            // Re-enable segment checkboxes and validation panel
-            this.segmentsContainerEl.style.display = "flex";
-            this.segmentsMessageEl.style.display = "block";
-
-            // Restore segment checkbox state based on whether we have a previously validated FASTA file.
-            if (this.validatedFASTA.isValid) {
-               // Valid file — restore segments to match what was in the file
-               this.segmentCheckboxes.forEach(checkbox_ => {
-                  const segment = checkbox_.get("name");
-                  const inFile = this.validatedFASTA.segments.includes(segment);
-                  checkbox_.set("checked", inFile);
-                  checkbox_.set("disabled", !inFile);
-               });
-
-               this.updateSegmentOptions();
-               this.handleSegmentChange();
-            } else {
-               // Invalid file or no file — reset segments to clean state
-               // Summary HTML is either already showing the error, or empty — either way leave it alone
-               this.segmentCheckboxes.forEach(checkbox_ => {
-                  checkbox_.set("checked", true);
-                  checkbox_.set("disabled", true);
-               });
-
-               this.refSegmentEl.set("options", this.getSegmentOptions());
-               this.refSegmentEl.set("value", this.defaultRefSegment);
-               this.segmentsMessageEl.innerHTML = "";
-               this.refSegmentEl.set("state", "");
-               this.refSegmentEl.set("message", "");
-            }
-         } else if (this.input_genome_group.checked == true) {
-            this.inputSource = InputSource.GenomeGroup;
-
-            // Hide FASTA controls
-            this.fasta_table.style.display = "none";
-            this.fastaValidationPanelEl.style.display = "none";
-
-            // Show genome group controls
-            this.genome_group_table.style.display = "table";
-            // Only genome group input is required
-            this.genomeGroup.set("required", true);
-
-            // Segments panel is irrelevant for genome group — hide it
-            this.segmentsContainerEl.style.display = "flex";
-            this.segmentsMessageEl.style.display = "block";
-
-            this.segmentCheckboxes.forEach(checkbox_ => {
-               checkbox_.set("checked", true);
-               checkbox_.set("disabled", false);
-            });
-
-            // Reset ref segment dropdown to full list and clear any error state from FASTA mode
-            this.refSegmentEl.set("options", this.getSegmentOptions());
-            this.refSegmentEl.set("value", this.defaultRefSegment);
-            this.segmentsMessageEl.innerHTML = "";
-            this.refSegmentEl.set("state", "");
-            this.refSegmentEl.set("message", "");
-         }
-
-         if (!event_) {
-            this.validate();
-         }
+      onInputChange: function () {
+         const fastaMode = this.input_fasta.get("checked");
+         const source = fastaMode ? InputSource.FastaFileID : InputSource.GenomeGroup;
+         const changed = this.inputSource !== source;
+         this.inputSource = source;
+         this.fastaFileIdEl.set("required", fastaMode);
+         this.genomeGroup.set("required", !fastaMode);
+         this.fasta_table.style.display = fastaMode ? "table" : "none";
+         this.fastaValidationPanelEl.style.display = fastaMode ? "block" : "none";
+         this.genome_group_table.style.display = fastaMode ? "none" : "table";
+         if (changed) { this.restoreSegmentControls(); }
+         this.validate();
       }
 
    });
