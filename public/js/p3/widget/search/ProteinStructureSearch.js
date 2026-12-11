@@ -63,7 +63,8 @@ define([
 
       const descriptionValue = this.descriptionNode.get('value')
       if (descriptionValue !== '') {
-        queryArr.push(rqlValue.words('description', descriptionValue))
+        // The collection's field is title (there is no description: every search with this box was a 400)
+        queryArr.push(rqlValue.words('title', descriptionValue))
       }
 
       const geneValue = this.geneNode.get('value')

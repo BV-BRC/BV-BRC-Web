@@ -265,3 +265,21 @@ describe('InfluenzaSearch accessions', () => {
     expect(lint(q)).toEqual([]);
   });
 });
+
+describe('search boxes query fields that exist', () => {
+  // Both of these queried a field their collection does not have, so any text typed into them was a 400 from the API
+  // (subsystem has role_name, protein_structure has title). scripts/audit-search-form-fields.js checks every form against the API.
+  test('Subsystem Search: the Role box is role_name, the whole role as a quoted value', () => {
+    const q = buildRange('SubsystemSearch', { subsystemRoleNode: 'Shikimate kinase I (EC 2.7.1.71)' });
+    expect(q).toContain('eq(role_name,%22Shikimate%20kinase%20I%20%28EC%202.7.1.71%29%22)');
+    expect(q).not.toContain('subsystem_role');
+    expect(lint(q)).toEqual([]);
+  });
+
+  test('Protein Structure Search: the Description box searches title, every word', () => {
+    const q = buildRange('ProteinStructureSearch', { descriptionNode: 'HIV-1 protease (D25N)' });
+    expect(q).toContain('and(eq(title,%22HIV-1%22),eq(title,%22protease%22),eq(title,%22%28D25N%29%22))');
+    expect(q).not.toContain('description');
+    expect(lint(q)).toEqual([]);
+  });
+});
