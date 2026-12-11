@@ -459,7 +459,7 @@ define([
               console.log('Error:', err);
               domClass.remove(_self.domNode, 'Working');
               domClass.add(_self.domNode, 'Error');
-              _self.errorMessage.innerHTML = err;
+              _self.errorMessage.textContent = _self.formatSubmitError(err);
             });
           } else {
             let contentText = '';

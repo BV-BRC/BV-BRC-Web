@@ -944,3 +944,114 @@ div.appsublabel {
   margin: 0 0 4px 0;
   max-width: 900px;
 }
+
+/* Job submission messages (Submitting / Submitted / Error): soft tinted
+   cards with an icon, instead of thin outlines.
+   The templates set widths and margins inline, hence !important. */
+.serviceForm .messageContainer {
+  position: relative;
+  box-sizing: border-box;
+  width: auto !important;
+  max-width: 560px;
+  margin: 12px auto 4px !important;
+  padding: 10px 14px 10px 44px;
+  border: 1px solid;
+  border-radius: 6px;
+  text-align: left !important;
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+}
+.serviceForm .messageContainer::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  color: #fff;
+  font: bold 12px/18px Arial, sans-serif;
+  text-align: center;
+}
+.serviceForm .workingMessage {
+  background: #eef4fa;
+  border-color: #c9dbea;
+  color: #24496a;
+}
+.serviceForm .workingMessage::before {
+  border: 2px solid #c9dbea;
+  border-top-color: #34698e;
+  animation: serviceFormSpin 1.6s linear infinite;
+}
+.serviceForm .submittedMessage {
+  background: #edf7ef;
+  border-color: #b9dcc2;
+  color: #1e4620;
+}
+.serviceForm .submittedMessage::before {
+  background: #2e7d32;
+}
+/* The tick is drawn (two borders, rotated) so it sits centred in the circle. */
+.serviceForm .submittedMessage::after {
+  content: '';
+  position: absolute;
+  left: 20px;
+  top: 13px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.serviceForm .errorMessage {
+  background: #fdf0f0;
+  border-color: #f0c4c4;
+  color: #6b1c1c;
+}
+.serviceForm .errorMessage::before {
+  /* the ! dot: a round dot painted on the red circle */
+  background: radial-gradient(circle at 9px 13.25px, #fff 1.5px, transparent 1.75px), #c62828;
+}
+/* the ! bar: a rounded stroke above the dot */
+.serviceForm .errorMessage::after {
+  content: '';
+  position: absolute;
+  left: 22px;
+  top: 13px;
+  width: 2px;
+  height: 7px;
+  border-radius: 1px;
+  background: #fff;
+}
+.serviceForm .messageContainer a {
+  color: #34698e;
+  font-weight: bold;
+  cursor: pointer;
+}
+.serviceForm .messageContainer a u {
+  text-decoration: underline;
+}
+.serviceForm .errorMessage > div:first-child {
+  font-size: 13px !important;
+  font-weight: bold !important;
+}
+.serviceForm .errorMessage p {
+  margin: 2px 0 0;
+}
+@keyframes serviceFormSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* Box ⓘ icons: one step up (13px -> 16px), the size of the box titles,
+   centred on the title's capital letters. Aligned from the baseline, not
+   "middle", so it holds whatever the surrounding header markup (measured
+   on five forms). */
+.serviceForm .appBox .infobox:has(> i.icon-info-circle) {
+  vertical-align: baseline;
+}
+.serviceForm .appBox .infobox i.icon-info-circle {
+  font-size: 16px;
+  vertical-align: -1px;
+}
