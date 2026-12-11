@@ -15,9 +15,10 @@ define([
    * back empty. The endpoint reports `source: native|enriched` plus a label,
    * which is everything a picker needs.
    *
-   * THE ENDPOINT IS NOT EVERYWHERE. It 404s on production as of 2026-10-31
-   * while serving on alpha, so every caller must supply a fallback list and
-   * must not break when the fetch fails. `load()` never rejects.
+   * The website and the API are promoted together, so the endpoint is always
+   * there in a released pair. A caller still supplies a fallback list: it is
+   * what renders first, and what stays if the fetch fails. `load()` never
+   * rejects.
    */
 
   // Real fields that have no business in a FASTA header or a column list.

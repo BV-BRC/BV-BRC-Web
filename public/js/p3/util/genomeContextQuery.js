@@ -47,121 +47,35 @@ define([
   /**
    * Fields a collection can be FILTERED on, restricted to those that also
    * exist on `genome` -- the only ones a genome-built query can mention.
+   * Filled from the Data API, never written by hand: `load()` reads
+   * `/<collection>/fields?all=true` the first time a collection needs it.
    *
-   * From `/<collection>/fields` on alpha, 2026-11-13. **Enriched fields
-   * are deliberately excluded**: the endpoint lists them, but they are
-   * added to the page after the query runs, so Solr never sees them --
-   * `/genome_feature/fields` advertises `segment` and `collection_year`,
-   * and filtering on either is a 400. That trap is the whole reason this
-   * module exists.
+   * Each field reports `filterable` (BV-BRC-API#287). That, not `source:
+   * native`, is the test: the endpoint also lists enriched fields, which
+   * are added to the page after the query runs, so Solr never sees them --
+   * `/genome_feature/fields` advertises `segment` and `collection_year`
+   * and filtering on either is a 400. `all=true` because the default
+   * payload is returnable fields only, and a field can be filterable
+   * without being returnable (`sp_gene.assertion`).
    *
-   * BV-BRC-API#287 made this explicit: each field now reports
-   * `filterable`, so the distinction no longer has to be inferred from
-   * `source: native`. `useFilterableFields()` below adopts the live
-   * answer when it is available. This table remains the fallback, because
-   * /fields still 404s on production (see util/CollectionFields.js).
+   * The sets are intersected with `genome`'s own filterable fields,
+   * because only those can appear in a genome-built query, and `text`
+   * (Solr's catch-all copy field) is left out: filterable, but nothing a
+   * genome query names. Being wrong the safe way costs a join we did not
+   * need; wrong the other way is the 400 above.
    *
-   * REMOVE THIS TABLE once /fields serves on production. That 404 is the
-   * only thing keeping it, and a schema-derived list is strictly more
-   * complete than one built by probing clauses: #287 turned up
-   * `sp_gene.assertion` (unstored but with docValues, so filterable),
-   * which probing had no reason to try. Deleting it is not just dropping
-   * the constant -- `refreshFilterableFields()` is fire-and-forget
-   * because setActivePanelState is synchronous, so making the live answer
-   * authoritative means solving that ordering too. Check prod's field
-   * sets directly first; alpha and production are not the same API.
-   *
-   * Checked field-for-field against that endpoint's `filterable` set: the
-   * two agree everywhere, with one difference -- `text`, Solr's catch-all
-   * copy field, which is filterable but is not a `genome` field any query
-   * here would name. Being wrong in the safe direction costs a join we
-   * did not need; being wrong the other way is the 400 above, so when in
-   * doubt leave a field out.
+   * Until a collection's fields have loaded there is nothing to compare
+   * against, and a query is returned untouched (see `isSettled`). The two
+   * callers therefore wait for `load(dataType)` before re-targeting.
    */
-  /**
-   * Every field `genome` itself can be filtered on, from
-   * `/genome/fields?all=true` on alpha, 2026-11-13.
-   *
-   * Only used to bound `useFilterableFields()`: a genome-built query can
-   * only ever name a genome field, so anything outside this set is noise
-   * from the target collection's own schema.
-   */
-  var GENOME_FIELDS = [
-    'additional_metadata', 'altitude', 'annotation_job_id',
-    'annotation_method', 'antimicrobial_resistance',
-    'antimicrobial_resistance_evidence', 'assembly_accession',
-    'assembly_method', 'authors', 'bioproject_accession',
-    'biosample_accession', 'biovar', 'body_sample_site',
-    'body_sample_subsite', 'cds', 'cds_ratio', 'cell_shape', 'cgmlst_hc0',
-    'cgmlst_hc10', 'cgmlst_hc100', 'cgmlst_hc2', 'cgmlst_hc20',
-    'cgmlst_hc5', 'cgmlst_hc50', 'cgmlst_id', 'checkm_completeness',
-    'checkm_contamination', 'chromosomes', 'city', 'clade', 'class',
-    'coarse_consistency', 'collection_date', 'collection_date_dr',
-    'collection_year', 'comments', 'common_name', 'completion_date',
-    'contig_l50', 'contig_n50', 'contigs', 'core_families',
-    'core_family_ratio', 'county', 'culture_collection', 'date_inserted',
-    'date_modified', 'depth', 'disease', 'family', 'fine_consistency',
-    'gc_content', 'genbank_accessions', 'genome_id', 'genome_length',
-    'genome_name', 'genome_quality', 'genome_quality_flags',
-    'genome_status', 'genus', 'geographic_group', 'geographic_location',
-    'gram_stain', 'h1_clade_global', 'h1_clade_us', 'h3_clade', 'h5_clade',
-    'h_type', 'habitat', 'host_age', 'host_common_name', 'host_gender',
-    'host_group', 'host_health', 'host_name', 'host_scientific_name',
-    'hypothetical_cds', 'hypothetical_cds_ratio', 'isolation_comments',
-    'isolation_country', 'isolation_site', 'isolation_source', 'kingdom',
-    'lab_host', 'latitude', 'lineage', 'longitude', 'mat_peptide',
-    'missing_core_family_ids', 'mlst', 'motility', 'n_type',
-    'ncbi_project_id', 'nearest_genomes', 'optimal_temperature', 'order',
-    'organism_name', 'other_clinical', 'other_environmental',
-    'other_names', 'other_typing', 'outgroup_genomes', 'owner',
-    'oxygen_requirement', 'p2_genome_id', 'partial_cds',
-    'partial_cds_ratio', 'passage', 'pathovar', 'patric_cds', 'ph1n1_like',
-    'phenotype', 'phylum', 'plasmids', 'plfam_cds', 'plfam_cds_ratio',
-    'public', 'publication', 'reference_genome', 'refseq_accessions',
-    'refseq_cds', 'refseq_project_id', 'rrna', 'salinity', 'season',
-    'segment', 'segments', 'sequencing_centers', 'sequencing_depth',
-    'sequencing_platform', 'sequencing_status', 'serovar', 'species',
-    'sporulation', 'sra_accession', 'state_province', 'strain', 'subclade',
-    'subtype', 'superkingdom', 'taxon_id', 'taxon_lineage_ids',
-    'taxon_lineage_names', 'temperature_range', 'text', 'trna',
-    'type_strain', 'user_read', 'user_write'
-  ];
+  var GENOME_FIELDS = [];
+  var SHARED_NATIVE_FIELDS = {};
+  var NOT_A_GENOME_QUERY_FIELD = { text: true };
 
-  var SHARED_NATIVE_FIELDS = {
-    genome_sequence: ['date_inserted', 'date_modified', 'gc_content', 'genome_id',
-      'genome_name', 'owner', 'public', 'segment', 'taxon_id', 'user_read', 'user_write'],
-    genome_feature: ['date_inserted', 'date_modified', 'genome_id', 'genome_name',
-      'owner', 'public', 'segments', 'taxon_id', 'user_read', 'user_write'],
-    sp_gene: ['date_inserted', 'date_modified', 'genome_id', 'genome_name',
-      'owner', 'public', 'taxon_id', 'user_read', 'user_write'],
-    pathway: ['date_inserted', 'date_modified', 'genome_id', 'genome_name',
-      'owner', 'public', 'taxon_id', 'user_read', 'user_write'],
-    subsystem: ['class', 'date_inserted', 'date_modified', 'genome_id', 'genome_name',
-      'owner', 'public', 'taxon_id', 'user_read', 'user_write'],
-    genome_amr: ['date_inserted', 'date_modified', 'genome_id', 'genome_name',
-      'owner', 'public', 'taxon_id', 'user_read', 'user_write'],
-    protein_feature: ['comments', 'date_inserted', 'date_modified', 'genome_id',
-      'genome_name', 'publication', 'segments', 'taxon_id'],
-    protein_structure: ['authors', 'date_inserted', 'date_modified', 'genome_id',
-      'organism_name', 'taxon_id', 'taxon_lineage_ids', 'taxon_lineage_names'],
-    experiment: ['additional_metadata', 'date_inserted', 'date_modified', 'genome_id',
-      'strain', 'taxon_id', 'taxon_lineage_ids'],
-    strain: ['collection_date', 'collection_year', 'date_inserted', 'date_modified',
-      'family', 'genbank_accessions', 'genus', 'geographic_group', 'h_type',
-      'host_common_name', 'host_group', 'host_name', 'isolation_country', 'lab_host',
-      'n_type', 'owner', 'passage', 'public', 'season', 'species', 'strain', 'subtype',
-      'taxon_id', 'taxon_lineage_ids', 'taxon_lineage_names', 'user_read', 'user_write'],
-    surveillance: ['additional_metadata', 'collection_date', 'collection_year', 'comments',
-      'date_inserted', 'date_modified', 'genome_id', 'geographic_group', 'host_age',
-      'host_common_name', 'host_group', 'host_health', 'species', 'strain', 'subtype',
-      'taxon_lineage_ids'],
-    serology: ['additional_metadata', 'collection_date', 'collection_year', 'comments',
-      'date_inserted', 'date_modified', 'geographic_group', 'host_age', 'host_common_name',
-      'host_health', 'strain', 'taxon_lineage_ids'],
-    epitope: ['comments', 'date_inserted', 'date_modified', 'host_name', 'taxon_id',
-      'taxon_lineage_ids', 'taxon_lineage_names'],
-    ppi: ['date_inserted', 'date_modified']
-  };
+  /** The collections this module can re-target: those with a table entry in GENOME_JOIN, plus the two with no join route. */
+  var RETARGETABLE = ['genome_sequence', 'genome_feature', 'sp_gene', 'pathway', 'subsystem',
+    'genome_amr', 'protein_feature', 'protein_structure', 'experiment', 'strain',
+    'surveillance', 'serology', 'epitope', 'ppi'];
 
   /**
    * How to reach `genome` from a collection.
@@ -353,60 +267,50 @@ define([
     return result;
   }
 
+  /** Names of the `filterable` fields in a `/fields` payload (the array, or an object holding it as `fields`). */
+  function filterableNames(payload) {
+    var fields = payload && (payload.fields || payload);
+    var names = [];
+    if (!Array.isArray(fields)) { return names; }
+    fields.forEach(function (f) {
+      if (f && f.filterable && f.name && names.indexOf(f.name) === -1) { names.push(f.name); }
+    });
+    return names;
+  }
+
   /**
-   * Replace a collection's table entry with the live `filterable` set
-   * from `/<collection>/fields` (BV-BRC-API#287).
-   *
-   * Deliberately a push, not a fetch: genomeContextQuery is called from
-   * setActivePanelState, which is synchronous, and a query that waited on
-   * a round trip would race the grid it is meant to configure. A caller
-   * that already holds a /fields payload hands it over; everyone else
-   * keeps the static table.
-   *
-   * Intersected with `genome`'s own fields, because only those can appear
-   * in a genome-built query, and union'd with nothing -- an unexpected
-   * payload leaves the vetted table in place rather than narrowing it to
-   * whatever arrived. Narrowing wrongly would add joins (slow but
-   * correct); widening wrongly would 400, so the guard is one-sided.
-   *
+   * Adopt `genome`'s own filterable fields: the bound on what any other
+   * collection's table may hold. Replaces the array's contents in place.
+   * @returns {boolean} true when the set was updated
+   */
+  function useGenomeFields(fields) {
+    var names = filterableNames(fields);
+    // A payload that yields nothing is a shape change, not a collection with
+    // no fields. Keep what we have.
+    if (!names.length) { return false; }
+    GENOME_FIELDS.length = 0;
+    names.forEach(function (n) { GENOME_FIELDS.push(n); });
+    return true;
+  }
+
+  /**
+   * Set a collection's table from its `/fields` entries: its filterable
+   * fields that `genome` has too, minus the catch-all `text`.
+   * Needs the genome fields first (see useGenomeFields).
    * @param {string} dataType
    * @param {Array} fields `/fields` entries, each `{name, filterable}`
-   * @returns {boolean} true when the table was updated
+   * @returns {boolean} true when the table was set
    */
   function useFilterableFields(dataType, fields) {
-    if (!dataType || !SHARED_NATIVE_FIELDS[dataType] || !fields || !fields.length) {
-      return false;
-    }
-    var genomeFields = GENOME_FIELDS;
-    var next = [];
-    fields.forEach(function (f) {
-      if (f && f.filterable && f.name && genomeFields.indexOf(f.name) !== -1
-          && next.indexOf(f.name) === -1) {
-        next.push(f.name);
-      }
+    if (!dataType || RETARGETABLE.indexOf(dataType) === -1 || !GENOME_FIELDS.length) { return false; }
+    var next = filterableNames(fields).filter(function (n) {
+      return GENOME_FIELDS.indexOf(n) !== -1 && !NOT_A_GENOME_QUERY_FIELD[n];
     });
-    // A payload that yields nothing recognisable is a shape change, not a
-    // collection that lost every field. Keep what we have.
     if (!next.length) { return false; }
     SHARED_NATIVE_FIELDS[dataType] = next;
     return true;
   }
 
-  /**
-   * Refresh the table for one collection from the live endpoint.
-   *
-   * Fire-and-forget, and deliberately NOT awaited by anything: the first
-   * query of a session uses the static table (correct as of the date
-   * above), and a later one picks up the live answer if the fetch landed.
-   * The point is drift protection, not correctness -- so nothing blocks
-   * on it, a failure is silent, and each collection is tried once.
-   *
-   * `fetchFields` is injectable so the rules stay testable without a
-   * transport; it defaults to `fetchFilterableFields` below.
-   *
-   * @param {string} dataType
-   * @param {Function} [fetchFields] `function(dataType) -> promise of payload`
-   */
   /**
    * Ask the Data API which of a collection's fields can be filtered on.
    *
@@ -423,27 +327,74 @@ define([
     });
   }
 
-  var refreshed = {};
-  function refreshFilterableFields(dataType, fetchFields) {
-    fetchFields = fetchFields || fetchFilterableFields;
-    if (!dataType || refreshed[dataType] || typeof fetchFields !== 'function') {
-      return;
-    }
-    refreshed[dataType] = true;
-    try {
-      var p = fetchFields(dataType);
-      if (p && typeof p.then === 'function') {
-        p.then(function (payload) {
-          var fields = payload && (payload.fields || payload);
-          useFilterableFields(dataType, fields);
-        }, function () { /* /fields 404s on production; the table stands */ });
-      }
-    } catch (e) { /* same */ }
+  var genomeLoad = null;      // promise: genome's fields adopted (or the attempt failed)
+  var settled = {};           // dataType -> true once its load attempt has finished, either way
+  var loads = {};             // dataType -> promise
+
+  function fetchOne(fetchFields, dataType) {
+    return new Promise(function (resolve) {
+      try {
+        var p = fetchFields(dataType);
+        if (p && typeof p.then === 'function') {
+          p.then(function (payload) { resolve(payload); }, function () { resolve(null); });
+        } else {
+          resolve(null);
+        }
+      } catch (e) { resolve(null); }
+    });
   }
 
+  /**
+   * Load what is needed to re-target a query for `dataType`: `genome`'s
+   * fields (once) and the collection's own. Never rejects: when the
+   * endpoint is unreachable the collection is simply left without a table
+   * and queries for it pass through unchanged, as they did before this
+   * module existed. Each collection is tried once per page.
+   *
+   * `fetchFields` is injectable so the rules stay testable without a
+   * transport; it defaults to `fetchFilterableFields`.
+   *
+   * @param {string} dataType
+   * @param {Function} [fetchFields] `function(dataType) -> promise of payload`
+   * @returns {Promise<boolean>} true when the collection has a table
+   */
+  function load(dataType, fetchFields) {
+    fetchFields = fetchFields || fetchFilterableFields;
+    if (!dataType || RETARGETABLE.indexOf(dataType) === -1) { return Promise.resolve(false); }
+    if (loads[dataType]) { return loads[dataType]; }
+    if (!genomeLoad) {
+      genomeLoad = fetchOne(fetchFields, 'genome').then(useGenomeFields);
+    }
+    loads[dataType] = genomeLoad.then(function (haveGenome) {
+      if (!haveGenome) { return false; }
+      return fetchOne(fetchFields, dataType).then(function (payload) {
+        return useFilterableFields(dataType, payload);
+      });
+    }).then(function (ok) {
+      settled[dataType] = true;
+      return ok;
+    });
+    return loads[dataType];
+  }
+
+  /** True once `load(dataType)` has finished, whether or not it found a table. Nothing to wait for for `genome`. */
+  function isSettled(dataType) {
+    return !dataType || dataType === 'genome' || RETARGETABLE.indexOf(dataType) === -1 || !!settled[dataType];
+  }
+
+  function reset() {
+    genomeLoad = null;
+    loads = {};
+    settled = {};
+    GENOME_FIELDS.length = 0;
+    Object.keys(SHARED_NATIVE_FIELDS).forEach(function (k) { delete SHARED_NATIVE_FIELDS[k]; });
+  }
+
+  genomeContextQuery.load = load;
+  genomeContextQuery.isSettled = isSettled;
+  genomeContextQuery._reset = reset;
+  genomeContextQuery.useGenomeFields = useGenomeFields;
   genomeContextQuery.useFilterableFields = useFilterableFields;
-  genomeContextQuery.refreshFilterableFields = refreshFilterableFields;
-  genomeContextQuery._resetRefreshed = function () { refreshed = {}; };
   genomeContextQuery.GENOME_FIELDS = GENOME_FIELDS;
   genomeContextQuery.SHARED_NATIVE_FIELDS = SHARED_NATIVE_FIELDS;
   genomeContextQuery.GENOME_JOIN = GENOME_JOIN;

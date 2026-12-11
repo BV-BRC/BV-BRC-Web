@@ -773,9 +773,11 @@ Two consequences when investigating an API behaviour:
 - **Don't switch hosts mid-investigation.** Comparing "transport A on prod" against
   "transport B on alpha" produces a difference that is neither.
 
-Endpoints also differ in existence, not just behaviour: `/<collection>/fields` serves on alpha
-and 404s on production (see the FASTA field-picker notes), so a client consuming it needs a
-fallback or must ship with the matching API release.
+Endpoints can also differ in existence, not just behaviour, so a client that consumes a new
+endpoint must ship with the matching API release. `/<collection>/fields` was the case: it served
+on alpha and 404ed on production, and the website now relies on it, so the two are promoted
+together. `util/genomeContextQuery.js` has no field tables of its own; it loads them from
+`/fields` the first time a collection needs them, and its two callers wait for that.
 
 ### User service `/verify/` endpoint (resend verification email)
 
