@@ -4,7 +4,7 @@ define([
   'dojo/text!./OverviewDetails.html', 'dojo/text!./Resources.html', 'dojo/text!./News.html', 'dojo/text!./Contents.html',
   'dojo/text!./Data.html', 'dojo/text!./CommandLineTool.html', '../OutbreaksTabContainer', '../OutbreaksPhylogenyTreeViewer',
   '../OutbreaksGeoMap', '../OutbreaksGeoMapInfo', 'dojo/text!./OutbreaksGeoMapInfo.html',
-  'dojo/text!./GeoMapHeader.html', 'dojo/text!./GeoMapFooter.html', '../../../auth/authHeaders'
+  'dojo/text!./GeoMapHeader.html', 'dojo/text!./GeoMapFooter.html', '../../../auth/authHeaders', '../../../util/rqlValue', '../locationFilter'
 ], function (
   declare, lang, xhr, domParser, domConstruct,
   PathJoin, TabViewerBase, OutbreaksOverview, OutbreaksTab,
@@ -12,7 +12,7 @@ define([
   DataTemplate, CommandLineToolTemplate, OutbreaksTabContainer, OutbreaksPhylogenyTreeViewer,
   OutbreaksGeoMap, OutbreaksGeoMapInfo, OutbreaksGeoMapInfoTemplate,
   GeoMapHeaderTemplate, GeoMapFooterTemplate,
-  authHeader) {
+  authHeader, rqlValue, outbreakLocationFilter) {
   return declare([TabViewerBase], {
     perspectiveLabel: '',
     perspectiveIconClass: '',
@@ -162,10 +162,11 @@ define([
         },
         handleAs: 'json'
       }).then(lang.hitch(this, async function (genomes) {
-        const addMetadata = (location, genome) => {
+        const addMetadata = (location, genome, parts) => {
           // Initialize the location in distinctLocations if not already present
           if (!distinctLocations[location]) {
             distinctLocations[location] = {
+              locationFilter: outbreakLocationFilter(parts.state, parts.country),
               genomeNames: [],
               clades: {}
             };
@@ -216,12 +217,12 @@ define([
 
           // Add metadata for full location (e.g., "NY, US")
           if (fullLocation) {
-            addMetadata(fullLocation, genome);
+            addMetadata(fullLocation, genome, { state: stateLocation, country: countryLocation });
           }
 
           // Add metadata for country-only location (e.g., "US")
           if (countryLocation) {
-            addMetadata(countryLocation, genome);
+            addMetadata(countryLocation, genome, { country: countryLocation });
           }
         });
 
@@ -281,14 +282,7 @@ define([
       });
       item.metadata.clades = sortedClades;
       // ,eq(state_province,"{{ metadata.stateProvince }}"
-      const location = item.metadata.location;
-      const stateCountry = location.split(',');
-      let locationFilter = ''
-      if (stateCountry.length === 1) {
-        locationFilter = `,eq(isolation_country,"${stateCountry[0].trim()}")`;
-      } else {
-        locationFilter = `,eq(state_province,"${stateCountry[0].trim()}"),eq(isolation_country,"${stateCountry[1].trim()}")`;
-      }
+      const locationFilter = item.metadata.locationFilter;
 
       let content = new OutbreaksGeoMapInfo(Object.assign({}, contentValues, {
         templateString: OutbreaksGeoMapInfoTemplate,
@@ -307,7 +301,7 @@ define([
           let td = domConstruct.create('td', {}, tr);
           domConstruct.create('a', {
             'class': 'sdm-pop-link',
-            href: `/view/Taxonomy/10244#view_tab=genomes&filter=and(or(eq(genome_status,"Complete"),eq(genome_status,"Partial")),or(eq(collection_year,"2024"),eq(collection_year,"2025"),eq(collection_year,"2026"))${locationFilter},eq(clade,"${encodeURIComponent(clade)}"))&defaultColumns=-cds,clade,collection_date&defaultSort=genome_name,clade`,
+            href: `/view/Taxonomy/10244#view_tab=genomes&filter=and(or(eq(genome_status,"Complete"),eq(genome_status,"Partial")),or(eq(collection_year,"2024"),eq(collection_year,"2025"),eq(collection_year,"2026"))${locationFilter},eq(clade,${rqlValue(clade)}))&defaultColumns=-cds,clade,collection_date&defaultSort=genome_name,clade`,
             target: '_blank',
             innerHTML: clade
           }, td);
