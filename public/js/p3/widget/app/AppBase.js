@@ -425,11 +425,27 @@ define([
           console.log('Error:', err);
           domClass.remove(_self.domNode, 'Working');
           domClass.add(_self.domNode, 'Error');
-          _self.errorMessage.innerHTML = err;
+          _self.errorMessage.textContent = _self.formatSubmitError(err);
         });
       } else {
         console.log('Form is incomplete');
       }
+    },
+
+    // The job service's error, as one plain line: "Error: <message>".
+    // Drops the RPC wrappers ("JSONRPCError:", _ERROR_ markers) and a
+    // repeated "Error:" so users see only the reason.
+    formatSubmitError: function (err) {
+      var msg = err;
+      if (err && typeof err === 'object') {
+        msg = err.message || (err.error && err.error.message) || (err.status ? 'HTTP ' + err.status : '');
+      }
+      msg = String(msg || 'The job could not be submitted.')
+        .replace(/_ERROR_/g, ' ')
+        .replace(/^\s*(?:(?:Error|JSONRPC\s*Error|JSONRPCError)\s*:\s*)+/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return 'Error: ' + msg;
     },
 
     onCancel: function (evt) {

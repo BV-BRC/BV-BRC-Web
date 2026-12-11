@@ -1011,18 +1011,19 @@ div.appsublabel {
   color: #6b1c1c;
 }
 .serviceForm .errorMessage::before {
-  background: #c62828;
+  /* the ! dot: a round dot painted on the red circle */
+  background: radial-gradient(circle at 9px 13.25px, #fff 1.5px, transparent 1.75px), #c62828;
 }
-/* The ! is drawn too: a bar and a dot, as one gradient strip. */
+/* the ! bar: a rounded stroke above the dot */
 .serviceForm .errorMessage::after {
   content: '';
   position: absolute;
   left: 22px;
   top: 13px;
   width: 2px;
-  height: 12px;
+  height: 7px;
   border-radius: 1px;
-  background: linear-gradient(#fff 0, #fff 7px, transparent 7px, transparent 10px, #fff 10px);
+  background: #fff;
 }
 .serviceForm .messageContainer a {
   color: #34698e;
