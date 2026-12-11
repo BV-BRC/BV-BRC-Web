@@ -50,7 +50,7 @@ const rql = (href) => href.replace(/^[^?]*\?/, '').replace(/#.*$/, '');
 describe('global search', () => {
   test("THE POINT: an apostrophe is kept and encoded, so Bird's-foot Trefoil is searched as written", () => {
     const href = search("Bird's-foot Trefoil");
-    expect(href).toBe('/search/?and(keyword(Bird%27s),keyword(foot),keyword(Trefoil))');
+    expect(href).toBe('/search/?and(keyword(%22Bird%27s-foot%22),keyword(Trefoil))');
   });
 
   test("Cote d'Ivoire keeps its apostrophe (it was searched as Cote AND dIvoire)", () => {
@@ -86,9 +86,31 @@ describe('global search', () => {
     }
   });
 
-  test('what was always fine is unchanged: ids are quoted, words become keywords, hyphen and slash still split', () => {
+  test('what was always fine is unchanged: ids are quoted, words become keywords, slash still splits', () => {
     expect(search('fig|83332.12.peg.1')).toBe('/search/?keyword(%22fig%7C83332.12.peg.1%22)');
     expect(search('hemagglutinin H5')).toBe('/search/?and(keyword(hemagglutinin),keyword(%22H5%22))');
-    expect(search('E. coli K-12')).toBe('/search/?and(keyword(E.),keyword(coli),keyword(K),keyword(%2212%22))');
+    expect(search('E. coli K-12')).toBe('/search/?and(keyword(E.),keyword(coli),keyword(%22K-12%22))');
+  });
+
+  test('THE POINT: a hyphen between letters or digits stays, and the word is searched as a phrase', () => {
+    expect(search('K-12')).toBe('/search/?keyword(%22K-12%22)');
+    expect(search('5-HT receptor')).toBe('/search/?and(keyword(%225-HT%22),keyword(receptor))');
+    expect(search('"K-12 substr"')).toBe('/search/?keyword(%22K-12%20substr%22)');
+  });
+
+  test('a stray or leading hyphen is still dropped', () => {
+    expect(search('kinase - protein')).toBe('/search/?and(keyword(kinase),keyword(protein))');
+    expect(search('-kinase')).toBe('/search/?keyword(kinase)');
+  });
+
+  test('THE POINT: a hyphen between letters or digits stays, and the word is searched as a phrase', () => {
+    expect(search('K-12')).toBe('/search/?keyword(%22K-12%22)');
+    expect(search('5-HT receptor')).toBe('/search/?and(keyword(%225-HT%22),keyword(receptor))');
+    expect(search('"K-12 substr"')).toBe('/search/?keyword(%22K-12%20substr%22)');
+  });
+
+  test('a stray or leading hyphen is still dropped', () => {
+    expect(search('kinase - protein')).toBe('/search/?and(keyword(kinase),keyword(protein))');
+    expect(search('-kinase')).toBe('/search/?keyword(kinase)');
   });
 });
