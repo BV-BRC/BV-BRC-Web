@@ -88,7 +88,9 @@ define([
 
       const subsystemRoleValue = this.subsystemRoleNode.get('value')
       if (subsystemRoleValue !== '') {
-        queryArr.push(`eq(subsystem_role,${rqlValue(subsystemRoleValue.trim())})`)
+        // The collection's field is role_name (there is no subsystem_role: every search with this box was a 400). It holds
+        // the whole role name, exactly and case-sensitively, e.g. "Shikimate kinase I (EC 2.7.1.71)", so it is a quoted value.
+        queryArr.push(`eq(role_name,${rqlValue(subsystemRoleValue.trim())})`)
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()
