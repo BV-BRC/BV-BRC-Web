@@ -1043,3 +1043,15 @@ div.appsublabel {
 @keyframes serviceFormSpin {
   to { transform: rotate(360deg); }
 }
+
+/* Box ⓘ icons: one step up (13px -> 16px), the size of the box titles,
+   centred on the title's capital letters. Aligned from the baseline, not
+   "middle", so it holds whatever the surrounding header markup (measured
+   on five forms). */
+.serviceForm .appBox .infobox:has(> i.icon-info-circle) {
+  vertical-align: baseline;
+}
+.serviceForm .appBox .infobox i.icon-info-circle {
+  font-size: 16px;
+  vertical-align: -1px;
+}
