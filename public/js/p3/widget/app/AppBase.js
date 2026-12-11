@@ -335,8 +335,20 @@ define([
       }
     },
 
+    // Forms call validate() on every change (each keystroke, with
+    // intermediateChanges) to keep Submit up to date. dijit's Form.validate
+    // also marks every field as visited, so empty required fields the user
+    // hasn't reached turn red, and it scrolls to and focuses the first
+    // invalid one: typing an Output Name jumped the page back to Selected
+    // Libraries, and clearing Output Name after a submit showed it as an
+    // error. This checks each field the same way but leaves that alone:
+    // a field turns red once the user has left it invalid, as usual.
     validate: function () {
-      var valid = this.inherited(arguments);
+      var valid = this._getDescendantFormWidgets().map(function (widget) {
+        return widget.disabled || !widget.validate || widget.validate();
+      }).every(function (ok) {
+        return ok;
+      });
       if (valid && this.activeUploads.length == 0) {
         if (this.submitButton) { this.submitButton.set('disabled', false); }
         return valid;

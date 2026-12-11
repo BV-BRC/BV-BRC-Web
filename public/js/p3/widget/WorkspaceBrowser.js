@@ -2175,6 +2175,7 @@ define([
           'PrimerDesign',
           'CodonTree',
           'RNASeq',
+          'SARS2Wastewater',
           'SubspeciesClassification',
           'TaxonomicClassification',
           'TnSeq',

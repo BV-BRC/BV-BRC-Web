@@ -683,7 +683,9 @@ define([
             var job_data = JSON.parse(sessionStorage.getItem(rerun_key));
             job_data = this.formatRerunJson(job_data);
             AppBase.prototype.loadLibrary.call(this, job_data, param_dict);
-            this.setAnalysisType(job_data);
+            if (job_data.recipe) {
+              this.recipe.set('value', job_data.recipe);
+            }
             this.output_path.set('value', job_data['output_path']);
             this.form_flag = true;
           }
@@ -695,14 +697,16 @@ define([
       }
     },
 
-    // formatRerunJson: function (job_data) {
-    //   if (!job_data.paired_end_libs) {
-    //     job_data.paired_end_libs = [];
-    //   }
-    //   if (!job_data.single_end_libs) {
-    //     job_data.single_end_libs = [];
-    //   }
-    //   return job_data;
-    // }
+    // The job sends srr_libs; loadLibrary also needs the read lists, even
+    // when empty.
+    formatRerunJson: function (job_data) {
+      if (!job_data.paired_end_libs) {
+        job_data.paired_end_libs = [];
+      }
+      if (!job_data.single_end_libs) {
+        job_data.single_end_libs = [];
+      }
+      return job_data;
+    }
   });
 });
