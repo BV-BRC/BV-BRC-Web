@@ -9,7 +9,8 @@ define([
   '../jsonrpc', '../panels', '../WorkspaceManager', '../DataAPI', 'dojo/keys',
   'dijit/ConfirmDialog', '../util/PathJoin', 'dojo/request', '../widget/WorkspaceController',
   'p3/widget/copilot/ChatButton', '../util/RecentFolders', '../util/FavoriteFolders', '../auth/authHeaders',
-  '../widget/ThrottleBanner', '../util/fullCollectionDateUrl', '../util/SavedSearchManager', '../util/savedSearchUrl'
+  '../widget/ThrottleBanner', '../util/fullCollectionDateUrl', '../util/SavedSearchManager', '../util/savedSearchUrl',
+  '../util/rqlHashFilter'
 
 ], function (
   declare,
@@ -22,7 +23,7 @@ define([
   Drawer, ContentPane,
   RPC, Panels, WorkspaceManager, DataAPI, Keys,
   ConfirmDialog, PathJoin, xhr, WorkspaceController, ChatButton, RecentFolders, FavoriteFolders,
-  authHeader, ThrottleBanner, fullCollectionDateUrl, SavedSearchManager, savedSearchUrl) {
+  authHeader, ThrottleBanner, fullCollectionDateUrl, SavedSearchManager, savedSearchUrl, rqlHashFilter) {
   return declare([App], {
     panels: Panels,
     activeWorkspace: null,
@@ -155,7 +156,8 @@ define([
           hps.forEach(function (t) {
             var tup = t.split('=');
             if (tup[0] && tup[1]) {
-              newState.hashParams[tup[0]] = tup[1];
+              // the filter goes to the API as is: encode a bare ' left by an older link (RQL_VALUES.md)
+              newState.hashParams[tup[0]] = tup[0] === 'filter' ? rqlHashFilter(tup[1]) : tup[1];
             }
           });
           // console.log("newState.hashParams: ", newState.hashParams)
@@ -363,14 +365,21 @@ define([
         // console.log("Workspace URL Callback", params.newPath);
         var newState = populateState(params);
 
+        // A signed-out visitor has no workspaces of their own: public folders
+        // only, under the /public prefix the browser uses for them.
+        var userId = _self.user && _self.user.id;
         /* istanbul ignore next */
-        var path = params.params[0] || ('/' + _self.user.id); //  + "/home/")
+        var path = params.params[0] || (userId ? '/' + userId : '/public/'); //  + "/home/")
         var parts = path.split('/');
         /* istanbul ignore next */
         if (path.replace(/\/+/g, '') === 'public') {
           path = '/public/';
+        } else if (!userId) {
+          if (parts[1] !== 'public') {
+            path = '/public' + path;
+          }
         } else if (parts.length < 3) {
-          path = ('/' + _self.user.id);  // + "/home/"
+          path = ('/' + userId);  // + "/home/"
         }
 
         newState.widgetClass = 'p3/widget/WorkspaceManager';
@@ -1047,11 +1056,14 @@ define([
           innerHTML: '<a class="navigationLink" href="/workspace' + userRootPath + '#sharedWithMe">Shared Workspaces</a>'
         }, workspacesMenuNode);
         domConstruct.create('div', {
-          innerHTML: '<a class="navigationLink" href="/workspace/public">Public Workspaces</a>'
+          innerHTML: '<a class="navigationLink" href="/workspace/public">All Public Workspaces</a>'
         }, workspacesMenuNode);
-        domConstruct.create('div', {
-          innerHTML: '<a class="navigationLink" href="/workspace/public/ARWattam@patricbrc.org/BV-BRC%20Workshop">BV-BRC Workshop</a>'
-        }, workspacesMenuNode);
+        // The featured public folders (config featuredPublicFolders), which
+        // used to be a hard-coded BV-BRC Workshop link here.
+        (window.App.featuredPublicFolders || []).forEach(function (f) {
+          var div = domConstruct.create('div', {}, workspacesMenuNode);
+          domConstruct.create('a', { 'class': 'navigationLink', href: f.href, textContent: f.label }, div);
+        });
       }
 
       // Populate Data menu

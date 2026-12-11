@@ -17,7 +17,7 @@ define([
       if (!parentItem.genomes || parentItem.genomes < 1) {
         return false;
       }
-      var query = 'and(gt(genomes,1),eq(parent_id,' + parentItem.taxon_id + '))';
+      var query = 'and(between(genomes,1,*),eq(parent_id,' + parentItem.taxon_id + '))';
       var def = new defer();
       def.total = new defer();
 

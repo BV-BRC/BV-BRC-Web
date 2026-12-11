@@ -41,6 +41,8 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { sanitizeUrlPath } = require('./lib/securityUtils');
 const siteBanner = require('./lib/siteBanner');
+const standaloneApp = require('./lib/standaloneApp');
+const featuredFolders = require('./lib/featuredFolders');
 
 // Rate limiters for different route types
 const problemReportLimiter = rateLimit({
@@ -96,10 +98,20 @@ if (queryLogDir) {
   var queryLogRoutes = require('./routes/queryLog');
   queryLogger.sessionManager.init(queryLogDir);
   app.use('/_querylog', queryLogRoutes(queryLogger.sessionManager));
-  app.use(config.get('dataServiceURL'),
-    express.raw({ type: '*/*', limit: '10mb' }),
-    queryLogger.middleware()
-  );
+  // A mount path must be a path. alpha/beta/production set dataServiceURL to an absolute URL
+  // ("https://alpha.bv-brc.org/api"); Express 4 accepted that and the middleware simply never matched,
+  // Express 5 throws at startup ("Missing parameter name"). Keep the old behaviour (no mount) for an absolute URL
+  // rather than silently start buffering API bodies, and say so.
+  var dataServiceMount = config.get('dataServiceURL');
+  if (typeof dataServiceMount === 'string' && dataServiceMount.charAt(0) === '/') {
+    app.use(dataServiceMount,
+      express.raw({ type: '*/*', limit: '10mb' }),
+      queryLogger.middleware()
+    );
+  } else {
+    console.warn('queryLogDir is set but dataServiceURL (' + dataServiceMount + ') is not a local path; ' +
+      'API requests are not query-logged by this process');
+  }
 }
 
 const proxyConfig = config.get('proxyConfig');
@@ -132,6 +144,8 @@ app.use(function (req, res, next) {
   // Banners under the top navigation, from config (lib/siteBanner.js), filtered
   // to those whose start/end window includes now.
   req.siteBanners = siteBanner.active(config.get('siteBanner'));
+  req.standaloneApp = standaloneApp.enabled(config.get('enableStandaloneApp'));
+  req.standaloneAppName = standaloneApp.appName(config.get('standaloneAppName'));
 
   // var authToken = "";
   // var userProf = "";
@@ -175,6 +189,7 @@ app.use(function (req, res, next) {
     cursorFirstPageRows: config.get('cursorFirstPageRows'),
     cursorPageRows: config.get('cursorPageRows'),
     showRowNumbers: config.get('showRowNumbers') === true || config.get('showRowNumbers') === 'true',
+    featuredPublicFolders: featuredFolders.normalize(config.get('featuredPublicFolders')),
     fastaFormatPresetsPath: config.get('fastaFormatPresetsPath') || ''
   };
   // console.log("Application Options: ", req.applicationOptions);
@@ -199,7 +214,7 @@ app.use('/portal/portal/patric/Home', [
   express.static(path.join(__dirname, 'public/cached.html'))
 ]);
 
-app.use('*jbrowse.conf', express.static(path.join(__dirname, 'public/js/jbrowse.conf')));
+app.use(/^.*jbrowse\.conf/, express.static(path.join(__dirname, 'public/js/jbrowse.conf')));
 
 const staticHeaders = {
   maxage: '356d',
@@ -261,6 +276,13 @@ app.use('/patric/', express.static(path.join(__dirname, 'public/patric/'), {
     res.setHeader('Expires', d.toGMTString());
   }
 }));
+// The manifest depends on enableStandaloneApp, so it is generated rather than
+// served from public/. Short cache: the flag can change on restart.
+app.get('/manifest.webmanifest', function (req, res) {
+  res.type('application/manifest+json');
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.send(JSON.stringify(standaloneApp.manifest(standaloneApp.enabled(config.get('enableStandaloneApp')), config.get('standaloneAppName'))));
+});
 app.use('/public/', express.static(path.join(__dirname, 'public/'), {
   maxage: '365d',
   setHeaders: function (res, path) {
@@ -330,7 +352,7 @@ function sendAuspiceIndex(req, res) {
     res.type('html').send(html);
   });
 }
-app.get(['/nextstrain-viewer', '/nextstrain-viewer/', '/nextstrain-viewer/*'], sendAuspiceIndex);
+app.get(['/nextstrain-viewer', '/nextstrain-viewer/', '/nextstrain-viewer/{*splat}'], sendAuspiceIndex);
 
 // MTB Taxon Overview Route
 app.use('/pathogens/mtb', [

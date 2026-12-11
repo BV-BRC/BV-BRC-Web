@@ -33,7 +33,17 @@ git submodule update --init
 `buildClient.sh` produces the optimized `public/js/release/` layers served in production (the
 versioned `js/<version>/` paths). It pins the Archaeopteryx submodule, regenerates `bundle2.js`,
 then runs the Dojo build: `public/js/util/buildscripts/build.sh --profile ./release.profile.js
---release`, which optimizes layers with the Closure compiler.
+--release`, which optimizes layers with the Closure compiler. The last step builds the embedded
+Nextstrain (Auspice) viewer, which is the slow part.
+
+**`--skip-auspice` (or `SKIP_AUSPICE=1`) skips that last step.** The Auspice build is independent of
+the Dojo build: its inputs are only `public/js/auspice-custom/` (`index.html`, `extend/`) and the
+installed `auspice` package, its output is the gitignored `public/js/auspice-custom/dist/`, and only the
+`/nextstrain-viewer` route (`app.js`) reads it. Skip it when you have not touched those. The script
+warns if there is no earlier build (the route then shows a "Nextstrain viewer not built" page) or if an
+input is newer than the last build; it still skips. Build it by hand with `npm run build:nextstrain`.
+A fresh host, or any deploy after an `auspice` upgrade, needs the full build once.
+`lib/tests/buildClient.test.js` runs the real script against stub tools.
 
 **ES version constraint (important):** The bundled Closure compiler
 (`public/js/util/closureCompiler/compiler.jar`) is **v20200112**, whose max `--language_in` is
@@ -61,6 +71,14 @@ does not check the exit code of `build.sh`, so a failed optimize step leaves a s
 - **Routes:** `routes/` - Express route handlers
 - **Views:** `views/` - EJS templates
 - **Security:** `lib/securityUtils.js` - Input sanitization utilities
+- **Express 5.** Route patterns are compiled by `path-to-regexp` 8 when the route is registered, so an invalid
+  one stops the app starting. No bare `*` (use `'/{*splat}'`, which also matches the mount root), no regex
+  written inside a string, optional parameters are `{/:id}`; a real `RegExp` is still fine. Handlers that
+  return a rejected promise now reach the error handler instead of crashing the process. The default query
+  parser is "simple" (`a[b]=c` is the flat key `a[b]`), and `req.body` is `undefined` when no body parser ran.
+  `routes/tests/appBoot.test.js` loads the real app and walks the route kinds, so a bad pattern or a dependency
+  bump that breaks startup fails in CI. Do not pin `path-to-regexp` in `overrides`: Express 4 needs 0.1.x,
+  Express 5's router needs 8.x, and a single pin breaks one of them.
 
 ### Frontend (Dojo Toolkit)
 - **Location:** `public/js/p3/` - Main application code
@@ -285,6 +303,30 @@ eq(genome_id,*)&genome(and(eq(species,Escherichia coli),
 
 **2. Joins are expensive.** `genome_feature keyword(polymerase)` is 1.1s unjoined vs 19.7s with a `genome(...)` join. Don't add one to a query that doesn't need it — especially not to count queries.
 
+### Building RQL values: use `util/rqlValue.js` (rules in `p3_api/Docs/RQL_VALUES.md`)
+
+Quote every free-text value (`%22…%22`) and percent-encode every byte except `A-Za-z0-9-_.~`. That is
+stricter than `encodeURIComponent`, which leaves `! ' ( ) *` bare, and `( ) '` are RQL syntax:
+
+```javascript
+'eq(product,' + rqlValue(name) + ')'            'in(segment,' + rqlValue.list(names) + ')'
+```
+
+Ids, numbers, dates and `*` are not quoted; field names are never encoded. The RQL string then travels
+as-is in a URL query string or an `rqlquery` POST body, and is `encodeURIComponent`-ed **once** only inside a
+URL parameter or the hidden-form `rql=` field. `sanitizeInput` (it deletes `( ) . * | [ ]`) is not a substitute:
+it turns `Enoyl-CoA hydratase (EC 4.2.1.17)` into a query that matches nothing.
+
+`lib/tests/rqlSites.test.js` enforces this as a **ratchet**: `lib/rqlSites.js` finds every client site that
+builds RQL from a non-literal value, and sites that predate the helper are listed in `rqlSites.baseline.json`.
+That list may only shrink; a new unquoted or weakly encoded site fails the build. It also fails on an
+operator name the API does not know (that is how `betweeen(` was found). After *fixing* sites, run
+`node scripts/audit-rql-values.js --update-baseline`; never to make a new site pass.
+`node scripts/audit-rql-values.js` prints the full report. The scan reads code, so it cannot see a query
+assembled across functions; a value that reaches the expression as a bare variable is graded `review`, not `flag`.
+The server still mishandles `( ) ' ! *` even when correctly encoded (API defect D1), so fixing a site does not
+make those values work until the API is fixed.
+
 ### RQL Queries in HTML Attributes (HTML-entity decoding pitfall)
 
 RQL queries are joined with `&` (e.g. `keyword(carsonella)&gt(completion_date,NOW-1YEARS)&ne(genome_status,Deprecated)`). When such a query is **string-concatenated into an HTML `href` and rendered via `innerHTML`** (or `set('content', ...)`), the browser's HTML parser decodes `&gt`, `&lt`, `&ge`, `&le` into `>`, `<`, etc. — **even without a trailing `;`**, because these are legacy named entities. This silently corrupts the query: `&gt(completion_date,...)` becomes `>(completion_date,...)`, which the rql parser mis-parses (gluing `>` onto the previous token, e.g. producing a bogus `keywordgt` operator → Solr `400 undefined field object`). Note `&ne`, `&and`, `&or`, `&eq` are NOT entities, so only the `gt`/`lt`/`ge`/`le` comparison operators corrupt.
@@ -475,6 +517,7 @@ Strip sites (UI path → service path), all producing the identical canonical pa
 | `WorkspaceBrowser.js:832` | `.replace(/^\/public/, '')` — before a `/view/Homology` href |
 | `ContainerActionBar.js:80` | `_normalizePath()` — so favorites key on the canonical path |
 | `ContainerActionBar.js:105` | `parts.splice(1, 1)` — breadcrumb rendering |
+| `WorkspaceBrowser.js` `servicePath` | `this.path.replace(/^\/public(?=\/)/, '')` — before `GenomeGroup(...)` / `FeatureGroup(...)` in a data-API query |
 
 The inverse re-add is `WorkspaceGrid.js:208` and `:230`, which put `/public` back on a row
 path when the grid is showing a public folder:
@@ -494,6 +537,34 @@ Two consequences worth holding onto:
   `views/bv-brc-header.ejs:561` and `public/js/p3/app/p3app.js:1029`. Don't "fix" either to
   match the other; they are in different domains. But a raw path with a space is exactly the
   `encodePath` hazard below if it ever reaches a `/navigate` href.
+
+The group queries were a missed strip site: `GenomeGroup(/public/owner/...)` matches nothing, so
+every **public** genome or feature group opened empty, for signed-in users too. Any new place that
+builds a service or data-API request from `WorkspaceBrowser`'s `this.path` needs `servicePath`.
+
+### Signed-out visitors can browse public workspace folders
+
+The Workspace service answers `ls`, `get`, `get_download_url`, `objects_exist` and `du` for a public
+path **with no token** (writes need one). It will not **list** public workspaces for an anonymous
+caller: an unauthenticated `ls /` returns nothing, by design (`_list_workspaces`, 2025-12-18),
+because that would enumerate owners' usernames. It also answers an anonymous `list_permissions` on
+a public folder with the whole share list, emails included, which is why the client never asks.
+
+So the website, with no token:
+- starts `WorkspaceManager` read-only (`init` sets `anonymous`; no user-dependent call runs);
+- sends `/workspace/...` to `/workspace/public/...`, with `/workspace/` itself landing on
+  `/workspace/public`;
+- shows the **`featuredPublicFolders`** config on that page instead of a listing, and in the
+  Workspaces menu (`lib/featuredFolders.js`; `[{ path, label }]`, default the BV-BRC Workshop);
+- skips `listPermissions` entirely and hides the actions that need an account
+  (`ACCOUNT_ACTIONS` in `WorkspaceBrowser.js`: favorite, rerun, copy, split, run-a-service);
+- relies on `ActionBar`'s existing rule for the rest: Upload, Add Folder, Delete, Move, Rename,
+  Edit Type and Share are hidden when the folder's `user_permission` is `r` or `n`. That rule
+  only worked on the folder being viewed once `getObject`/`getObjects` returned the singular
+  `user_permission` (they returned only `user_permissions`).
+
+Anything new on the workspace browsing path must not read `window.App.user.id` unguarded; it throws
+for a signed-out visitor, and the page just doesn't render.
 
 ### Empty result-grid pitfalls (JIRA-4420)
 

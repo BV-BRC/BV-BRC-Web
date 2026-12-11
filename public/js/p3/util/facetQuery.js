@@ -1,4 +1,4 @@
-define([], function () {
+define(['./rqlValue'], function (rqlValue) {
 
   /**
    * Queries for the facet filter panel (FilterContainerActionBar).
@@ -13,10 +13,9 @@ define([], function () {
    * every category without a selection and adds one per selected category.
    */
 
-  /** keyword(...) with parentheses escaped: RQL reads them as operators. */
+  /** keyword(...) with the term strictly encoded: ( ) ' ! * are RQL syntax and must not go out bare. */
   function keywordClause(value) {
-    const encoded = encodeURIComponent(value).replace(/\(/g, '%28').replace(/\)/g, '%29');
-    return 'keyword(' + encoded + ')';
+    return 'keyword(' + rqlValue.encode(value) + ')';
   }
 
   function and(parts) {
@@ -41,8 +40,15 @@ define([], function () {
     return value || '';
   }
 
+  // A term with no letter or digit (a lone &, ( or -) cannot match anything useful, and the API turns a lone & into a
+  // Lucene syntax error for the whole query. A term inside a quoted phrase is not affected: it is kept whole.
+  function hasWordChar(term) {
+    // anything but ASCII punctuation, control and space: a letter, a digit, or any non-ASCII character
+    return /[^\x00-\x2f\x3a-\x40\x5b-\x60\x7b-\x7f]/.test(term);
+  }
+
   function keywordsClause(keywords) {
-    return and((keywords || []).filter(Boolean).map(keywordClause));
+    return and((keywords || []).filter(Boolean).filter(hasWordChar).map(keywordClause));
   }
 
   /**

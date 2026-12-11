@@ -65,6 +65,21 @@ const defaults = {
   // object { text | html, level: warning|info|alert, dismissible, start, end },
   // or an array of those. See lib/siteBanner.js. Takes effect on restart.
   siteBanner: null,
+  // Let phone users add BV-BRC to the Home Screen and open it without the
+  // browser's address and tab bars (a manifest with display: standalone plus the
+  // iOS meta tags). Off by default. See lib/standaloneApp.js.
+  enableStandaloneApp: false,
+  // The name shown under the Home Screen icon, e.g. "BV-BRC alpha" on alpha so it
+  // can sit next to production's. Default "BV-BRC". Needs enableStandaloneApp.
+  standaloneAppName: null,
+  // Public workspace folders offered to everyone, including signed-out visitors:
+  // the Workspaces menu links to them, and they are what a signed-out visitor
+  // sees on the Public Workspaces page (the Workspace service will not list
+  // public workspaces for an unauthenticated caller). Each is a path or
+  // { path, label }; see lib/featuredFolders.js. [] shows none.
+  featuredPublicFolders: [
+    { path: '/ARWattam@patricbrc.org/BV-BRC Workshop', label: 'BV-BRC Workshop' }
+  ],
   // Workspace folder holding the shipped FASTA header format presets (NCBI,
   // GISAID, ...) offered in the download wizard's FASTA options step. One
   // JSON file per preset, so a curator can add a format without a release.

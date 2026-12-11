@@ -15,7 +15,11 @@ define([
   function processQuery(query, searchOption) {
     // console.log("processQuery query: ", query, "searchOption: ", searchOption);
     // replace some special characters
-    query = query.replace(/'/g, '').replace(/:/g, ' ');
+    // An apostrophe inside a word is data (Bird's-foot, Cote d'Ivoire, O'Brien): keep it, the terms are strictly encoded below.
+    // A stray one standing alone, or the quotes around 'a term', add nothing and would only make an empty term.
+    query = query.replace(/(^|\s)'+(?=\s|$)/g, ' ').replace(/:/g, ' ');
+    // A hyphen between letters or digits is part of the word (K-12, H3N2-like, 5-HT): hold it aside so it survives the clean-up below.
+    query = query.replace(/([A-Za-z0-9])-(?=[A-Za-z0-9])/g, '$1\u0001');
     // console.log("query", query);
 
     // replace special words/characters: (+), (-), +, - , <, >, /, \ with a space as they are causing solr query problems when included in the keywords
@@ -41,13 +45,14 @@ define([
       for (var i = 0; i < keywords.length; i++) {
         if (keywords[i].charAt(0) != '"' && keywords[i].charAt(keywords[i].length - 1) != '"') { // if not already quoted
           // if (keywords[i].match(/^fig\|[0-9]+/) != null || keywords[i].match(/[0-9]+\.[0-9]+/) != null || keywords[i].match(/^[0-9]+$/) != null || keywords[i].match(/[0-9]+$/) != null){
-          if (keywords[i].match(/^fig\|[0-9]+/) != null || keywords[i].match(/[0-9]+\.[0-9]+/) != null || keywords[i].match(/[0-9]+$/) != null) {
+          if (keywords[i].match(/^fig\|[0-9]+/) != null || keywords[i].match(/[0-9]+\.[0-9]+/) != null || keywords[i].match(/[0-9]+$/) != null || keywords[i].indexOf('\u0001') != -1) {
             keywords[i] = '"' + keywords[i] + '"';
           }
         }
       }
       query = keywords.join(' ');
     }
+    query = query.replace(/\u0001/g, '-');
     var q = searchToQuery(query);
 
     if (searchOption == 'option_or') {

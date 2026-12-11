@@ -3,17 +3,17 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/SubsystemSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -61,18 +61,19 @@ define([
 
       // subsystem specific search
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const genomeIDValue = this.genomeIDNode.get('value')
       if (genomeIDValue !== '') {
-        queryArr.push(`eq(genome_id,${TextInputEncoder(genomeIDValue)})`)
+        queryArr.push(`eq(genome_id,${rqlValue.encode(genomeIDValue.trim())})`)
       }
 
       const brcIDValue = this.brcIDNode.get('value')
       if (brcIDValue !== '') {
-        queryArr.push(`eq(patric_id,${TextInputEncoder(brcIDValue)})`)
+        queryArr.push(`eq(patric_id,${rqlValue.encode(brcIDValue.trim())})`)
       }
 
       const subsystemIDValue = this.subsystemIDNode.get('value')
@@ -82,12 +83,14 @@ define([
 
       const subsystemNameValue = this.subsystemNameNode.get('value')
       if (subsystemNameValue !== '') {
-        queryArr.push(`eq(subsystem_name,"${sanitizeInput(subsystemNameValue)}")`)
+        queryArr.push(`eq(subsystem_name,${rqlValue(subsystemNameValue)})`)
       }
 
       const subsystemRoleValue = this.subsystemRoleNode.get('value')
       if (subsystemRoleValue !== '') {
-        queryArr.push(`eq(subsystem_role,"${TextInputEncoder(sanitizeInput(subsystemRoleValue))}")`)
+        // The collection's field is role_name (there is no subsystem_role: every search with this box was a 400). It holds
+        // the whole role name, exactly and case-sensitively, e.g. "Shikimate kinase I (EC 2.7.1.71)", so it is a quoted value.
+        queryArr.push(`eq(role_name,${rqlValue(subsystemRoleValue.trim())})`)
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()

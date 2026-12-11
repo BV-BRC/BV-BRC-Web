@@ -5,7 +5,8 @@ define([
   'dojo/_base/Deferred', 'dojo/aspect', 'dojo/_base/lang', 'dojo/domReady!', 'dijit/form/NumberTextBox',
   'dojo/query', 'dojo/dom', 'dijit/popup', 'dijit/Tooltip', 'dijit/Dialog', 'dijit/TooltipDialog', '../../DataAPI',
   'dojo/NodeList-traverse', '../../WorkspaceManager', 'dojo/store/Memory', 'dojox/widget/Standby', 'dojo/when', '../AdvancedSearchFields',
-  '../../util/ViralGenomeGroupClassifier'
+  '../../util/ViralGenomeGroupClassifier',
+  '../../util/rqlValue'
 ], function (
   declare, WidgetBase, Topic, on,
   domClass,
@@ -13,7 +14,8 @@ define([
   Deferred, aspect, lang, domReady, NumberTextBox,
   query, dom, popup, Tooltip, Dialog, TooltipDialog, DataAPI,
   children, WorkspaceManager, Memory, Standby, when, AdvancedSearchFields,
-  ViralGenomeGroupClassifier
+  ViralGenomeGroupClassifier,
+  rqlValue
 ) {
   return declare([AppBase], {
     baseClass: 'App ViralGenomeTree',
@@ -89,11 +91,11 @@ define([
     toggleAdvanced: function (flag) {
       if (flag) {
         this.advancedOptions.style.display = 'block';
-        this.advancedOptionIcon.className = 'fa icon-caret-left fa-1';
+        this.advancedOptionIcon.className = 'fa icon-caret-down fa-1';
       }
       else {
         this.advancedOptions.style.display = 'none';
-        this.advancedOptionIcon.className = 'fa icon-caret-down fa-1';
+        this.advancedOptionIcon.className = 'fa icon-caret-left fa-1';
       }
     },
 
@@ -925,8 +927,10 @@ define([
           var fileType = res.metadata.type;
           this.fastaNamesAndTypes.push({ 'filename': path, 'type': fileType });
         }));
+        return true;
       }
       // console.log(lrec);
+      return false;
     },
 
     onAddUnalignedFasta: function () {
@@ -965,7 +969,9 @@ define([
           var fileType = res.metadata.type;
           this.fastaNamesAndTypes.push({ 'filename': path, 'type': fileType });
         }));
+        return true;
       }
+      return false;
     },
 
     onAddFeatureGroup: function () {
@@ -1048,6 +1054,27 @@ define([
       }));
     },
 
+    // The Send to Selected Genomes arrow: adds the genome group and/or the
+    // FASTA files, whichever are filled in and not already listed. Each box
+    // is cleared once its row has been added (the genome group's rows are
+    // added after its genomes have been checked).
+    onAddInputs: function () {
+      var picker = lang.hitch(this, function (name, add) {
+        var box = this[name].searchBox;
+        return {
+          value: function () { return box.get('value'); },
+          isNew: lang.hitch(this, function () { return !this.checkDuplicate(box.value, name); }),
+          add: lang.hitch(this, add),
+          clear: function () { box.set('value', ''); }
+        };
+      });
+      this.sendToSelected([
+        picker('user_genomes_genomegroup', 'onAddGenomeGroup'),
+        picker('user_genomes_fasta', 'onAddFasta'),
+        picker('user_genomes_unaligned_fasta', 'onAddUnalignedFasta')
+      ], 'Choose a genome group or FASTA file that is not already in Selected Genomes.');
+    },
+
     // adding a genome group
     onAddGenomeGroup: function () {
       // console.log("this.genomeGroupToAttachPt = " + this.genomeGroupToAttachPt);
@@ -1055,16 +1082,20 @@ define([
       var lrec = {};
       this.ingestAttachPoints(this.genomeGroupToAttachPt, lrec);
       var path = lrec[this.genomeGroupToAttachPt];
-      when(WorkspaceManager.getObject(path), lang.hitch(this, function (res) {
+      if (!path) {
+        return false;
+      }
+      return when(WorkspaceManager.getObject(path), lang.hitch(this, function (res) {
         if (typeof res.data == 'string') {
           res.data = JSON.parse(res.data);
         }
         if (res && res.data && res.data.id_list) {
           if (res.data.id_list.genome_id) {
             // viral genome checks
-            this.checkViralGenomes(res.data.id_list.genome_id, false, path);
+            return this.checkViralGenomes(res.data.id_list.genome_id, false, path);
           }
         }
+        return false;
       }));
 
       // console.log(lrec);
@@ -1075,7 +1106,7 @@ define([
       // As far as I have seen Bacteria do not have a superkingdom field, only viruses
       var query = `in(genome_id,(${genome_id_list.toString()}))&select(genome_id,superkingdom,genome_length,contigs,segment,species,genome_name)&limit(${genome_id_list.length})`;
       console.log('query = ', query);
-      DataAPI.queryGenomes(query).then(lang.hitch(this, function (res) {
+      return DataAPI.queryGenomes(query).then(lang.hitch(this, function (res) {
         console.log('result = ', res);
         var all_valid = true;
         var errors = {};
@@ -1110,11 +1141,10 @@ define([
           }
         }));
         if (rerun) {
-          this.addGenomeGroupToTableFormFill(all_valid, genome_id_list, errors, filename);
+          return this.addGenomeGroupToTableFormFill(all_valid, genome_id_list, errors, filename);
           // this.addGenomeGroupToTableAlphabetChanged(filename, genome_ids);
-        } else {
-          this.addGenomeGroupToTable(all_valid, genome_id_list, errors);
         }
+        return this.addGenomeGroupToTable(all_valid, genome_id_list, errors);
       }));
     },
 
@@ -1183,6 +1213,7 @@ define([
     },
 
     addGenomeGroupToTable: function (all_valid, genome_id_list, errors) {
+      var added = false;
       var lrec = {};
       var chkPassed = this.ingestAttachPoints(this.genomeGroupToAttachPt, lrec);
       console.log('all genomes valid = ', all_valid);
@@ -1235,6 +1266,7 @@ define([
             this.fastaNamesAndTypes.push({ 'filename': path, 'type': fileType });
             this.updateGenomeGroupSummary();
           }));
+          added = true;
         }
       }
       else {
@@ -1247,6 +1279,7 @@ define([
           this.genomegroup_message.innerHTML = '';
         }), 5000);
       }
+      return added;
     },
 
     setTooltips: function () {
@@ -1427,7 +1460,7 @@ define([
           this.addFeatureGroupAlphabetChange(obj.filename);
         }
         else if (obj.type === 'genome_group') {
-          var query = 'in(genome_id,GenomeGroup(' + encodeURIComponent(obj.filename) + '))';
+          var query = 'in(genome_id,GenomeGroup(' + rqlValue.encode(obj.filename) + '))';
           DataAPI.queryGenomes(query, { 'limit': 5000 }).then(lang.hitch(this, function (res) {
             var genome_ids = res.items.map(x => x.genome_id);
             var filename = obj.filename;

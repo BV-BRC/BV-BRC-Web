@@ -21,22 +21,7 @@ define([
 
   return declare([GridContainer], {
     gridCtor: GenomeGrid,
-    onFirstView: function onFirstView() {
-      this.inherited(onFirstView, arguments);
-      this.applyVirusColumnDefaults(this.state);
-      // Apply explicit link overrides on the initial, lazily created grid too.
-      if (this.grid && this.state) {
-        this.onSetState('state', null, this.state);
-      }
-    },
-
-    onSetState: function onSetState(attr, oldState, state) {
-      this.applyVirusColumnDefaults(state);
-      // GridContainer applies URL defaultColumns after the virus defaults.
-      this.inherited(onSetState, arguments);
-    },
-
-    applyVirusColumnDefaults: GenomeColumnProfiles.applyDefaults,
+    applyColumnLayout: GenomeColumnProfiles.applyDefaults,
     containerType: 'genome_data',
     tutorialLink: 'quick_references/organisms_taxon/genome_table.html',
     tooltip: 'The "Genomes" tab lists all genomes or segments associated with the current view and associated metadata',

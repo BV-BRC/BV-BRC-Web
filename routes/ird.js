@@ -6,14 +6,18 @@ var shell = require('../lib/irdShell');
 var router = express.Router();
 
 // util/searchToQuery is an AMD module shared with the browser. Load it once
-// with a minimal define() so Quick Search uses the same parser.
-var searchToQuery = (function () {
-  var src = fs.readFileSync(path.join(__dirname, '../public/js/p3/util/searchToQuery.js'), 'utf8');
+// with a minimal define() so Quick Search uses the same parser. It depends on
+// util/rqlValue (the strict RQL value encoder), loaded the same way.
+function loadAmd(file) {
+  var src = fs.readFileSync(path.join(__dirname, '../public/js/p3/util/' + file), 'utf8');
   var exported;
   // eslint-disable-next-line no-new-func
-  new Function('define', src)(function (deps, factory) { exported = factory(); });
+  new Function('define', src)(function (deps, factory) {
+    exported = factory.apply(null, deps.map(function (d) { return d === './rqlValue' ? loadAmd('rqlValue.js') : undefined; }));
+  });
   return exported;
-}());
+}
+var searchToQuery = loadAmd('searchToQuery.js');
 
 function flag(req, name) {
   var v = req.config && req.config.get(name);

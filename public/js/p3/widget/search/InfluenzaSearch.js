@@ -1,13 +1,13 @@
 define([
   'dojo/_base/declare', 'dojo/_base/lang', 'dijit/popup', 'dojo/on', 'dojo/dom', 'dojo/dom-class', 'dojo/query',
-  'dojo/store/Memory', 'dijit/Calendar', 'dijit/TooltipDialog', './SearchBase', './TextInputEncoder',
+  'dojo/store/Memory', 'dijit/Calendar', 'dijit/TooltipDialog', './SearchBase',
   './FacetStoreBuilder', './HostGroups', 'dojo/text!./templates/InfluenzaSearch.html', 'rql/parser',
-  'dojo/request', '../../auth/authHeaders', '../../util/fullCollectionDatePattern', './MultiValueSelect'
+  'dojo/request', '../../auth/authHeaders', '../../util/fullCollectionDatePattern', 'p3/util/rqlValue', './MultiValueSelect'
 ], function (
   declare, lang, popup, on, dom, domClass, query,
-  Memory, Calendar, TooltipDialog, SearchBase, TextInputEncoder,
+  Memory, Calendar, TooltipDialog, SearchBase,
   storeBuilder, hostGroupStore, template, RQLParser,
-  request, authHeader, fullCollectionDatePattern
+  request, authHeader, fullCollectionDatePattern, rqlValue
 ) {
 
   // Legacy + updated NCBI Taxonomy IDs — both needed for facet store scoping
@@ -137,10 +137,6 @@ define([
   // Reserved keys that are not node mappings
   var PRESET_SPECIAL_KEYS = { id: 1, label: 1, virusType: 1, dataType: 1 };
 
-  function sanitizeInput(str) {
-    return str.replace(/\(|\)|\*|\||\[|\]/g, '');
-  }
-
   // Push an eq(field,value) clause if the dijit node has a non-empty value.
   function selectedValues(node) {
     var value = node && node.get('value');
@@ -149,8 +145,8 @@ define([
     });
   }
 
-  // useEncoder=true wraps the value in TextInputEncoder (for free-text fields).
-  function pushEq(arr, field, node, useEncoder) {
+  // Every value is sent quoted and strictly encoded (RQL_VALUES.md), so a name with ( ) ' or a slash can be found as typed.
+  function pushEq(arr, field, node) {
     if (!node) return;
     var v = node.get('value');
     if (v === undefined || v === null || v === '') return;
@@ -158,16 +154,14 @@ define([
       var terms = v.filter(function (value) { return String(value).trim() !== ''; }).map(function (value) {
         // Quote full facet values: unquoted spaces become separate Solr terms,
         // which changes the meaning of an OR filter inside a genome join.
-        var clean = sanitizeInput(String(value)).trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-        return 'eq(' + field + ',' + TextInputEncoder('"' + clean + '"') + ')';
+        return 'eq(' + field + ',' + rqlValue(String(value).trim()) + ')';
       });
       if (terms.length) arr.push(terms.length === 1 ? terms[0] : 'or(' + terms.join(',') + ')');
       return;
     }
     if (typeof v === 'string') v = v.trim();
     if (v === '') return;
-    var clean = sanitizeInput(String(v));
-    arr.push('eq(' + field + ',' + (useEncoder ? TextInputEncoder(clean) : clean) + ')');
+    arr.push('eq(' + field + ',' + rqlValue(String(v)) + ')');
   }
 
   function toSolrDateLower(dateStr) {
@@ -869,8 +863,7 @@ define([
         return FLU_TAXON_IDS[type];
       }).join(',') + '))';
       if (group) {
-        var escaped = group.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-        condition += '&eq(host_group,' + TextInputEncoder('"' + escaped + '"') + ')';
+        condition += '&eq(host_group,' + rqlValue(group) + ')';
       }
 
       // Clear stale options while loading, including any typed search text.
@@ -1055,8 +1048,7 @@ define([
 
     _buildAccessionQuery: function (field) {
       var accessions = this._getAccessions().map(function (accession) {
-        var escaped = accession.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-        return TextInputEncoder('"' + escaped + '"');
+        return rqlValue(accession);
       });
       if (!accessions.length) return null;
       return accessions.length === 1 ? 'eq(' + field + ',' + accessions[0] + ')'
@@ -1120,9 +1112,9 @@ define([
       if (lower && upper) {
         return 'between(' + field + ',' + encodeURIComponent(lower) + ',' + encodeURIComponent(upper) + ')';
       } else if (lower) {
-        return 'gt(' + field + ',' + encodeURIComponent(lower) + ')';
+        return 'between(' + field + ',' + encodeURIComponent(lower) + ',*)';
       } else if (upper) {
-        return 'lt(' + field + ',' + encodeURIComponent(upper) + ')';
+        return 'between(' + field + ',*,' + encodeURIComponent(upper) + ')';
       }
       return null;
     },
@@ -1133,9 +1125,9 @@ define([
       if (!isNaN(fromVal) && !isNaN(toVal)) {
         return 'between(' + field + ',' + fromVal + ',' + toVal + ')';
       } else if (!isNaN(fromVal)) {
-        return 'gt(' + field + ',' + fromVal + ')';
+        return 'between(' + field + ',' + fromVal + ',*)';
       } else if (!isNaN(toVal)) {
-        return 'lt(' + field + ',' + toVal + ')';
+        return 'between(' + field + ',*,' + toVal + ')';
       }
       return null;
     },
@@ -1217,11 +1209,11 @@ define([
 
       // === Advanced filters ===
 
-      // Strain name + BioProject (free-text, need TextInputEncoder)
-      pushEq(q, 'genome_name', this.strainNameNode, true);
+      // Strain name + BioProject (free text, quoted and strictly encoded)
+      pushEq(q, 'genome_name', this.strainNameNode);
       var accessionQuery = this._buildAccessionQuery('genbank_accessions');
       if (accessionQuery) q.push(accessionQuery);
-      pushEq(q, 'bioproject_accession', this.bioprojectNode, true);
+      pushEq(q, 'bioproject_accession', this.bioprojectNode);
 
       // Submission date (field is completion_date in Solr)
       var subDateQ = this._buildDateQuery('completion_date', this.submissionDateFromNode, this.submissionDateToNode);

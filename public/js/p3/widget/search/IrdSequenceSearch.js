@@ -3,16 +3,16 @@ define([
   'dojo/request', 'dojo/store/Memory',
   'dijit/_WidgetBase', 'dijit/_TemplatedMixin', 'dijit/_WidgetsInTemplateMixin',
   'dojo/text!./templates/IrdSequenceSearch.html',
-  './FacetStoreBuilder', './HostGroups', './TextInputEncoder',
-  '../../auth/authHeaders', '../../util/irdSequenceQuery', '../../util/irdSearchRunner',
+  './FacetStoreBuilder', './HostGroups',
+  '../../auth/authHeaders', '../../util/irdSequenceQuery', '../../util/irdSearchRunner', 'p3/util/rqlValue',
   'dijit/form/FilteringSelect', 'dijit/form/TextBox', 'dijit/form/ValidationTextBox', './MultiValueSelect'
 ], function (
   declare, lang, on, domConstruct, Topic,
   request, Memory,
   WidgetBase, Templated, WidgetsInTemplate,
   template,
-  storeBuilder, hostGroupStore, TextInputEncoder,
-  authHeader, irdSequenceQuery, irdSearchRunner
+  storeBuilder, hostGroupStore,
+  authHeader, irdSequenceQuery, irdSearchRunner, rqlValue
 ) {
 
   /**
@@ -129,7 +129,7 @@ define([
       var requestId = this._hostRequestId = (this._hostRequestId || 0) + 1;
       var condition = 'in(taxon_lineage_ids,(' + ALL_TYPES.map(function (t) { return irdSequenceQuery.FLU_TAXON_IDS[t]; }).join(',') + '))';
       if (group) {
-        condition += '&eq(host_group,' + TextInputEncoder('"' + group.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"') + ')';
+        condition += '&eq(host_group,' + rqlValue(group) + ')';
       }
       this.hostNameNode.set('value', []);
       this.hostNameNode.set('store', new Memory({ data: [] }));
