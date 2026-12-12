@@ -72,7 +72,7 @@
                                 data-dojo-attach-point="ksize"
                                 data-dojo-props="value:3, smallDelta:1, constraints:{min:3,max:9,places:0}"></div>
                     </div>
-                    <div class="appRowSegment" style="text-align:left;margin:10px 0 0 0">
+                    <div class="appRowSegment" style="text-align:left;margin:0 0 0 0">
                         <label class="paramlabel" title="Scope over which paralogous gene occurrences are separated into distinct syntenic nodes">Paralog Resolution Context</label><br>
                         <select data-dojo-type="dijit/form/Select" name="context" data-dojo-attach-point="context"
                                 style="width:160px" required="false"
@@ -80,6 +80,15 @@
                             <option value="genome">Genome</option>
                             <option value="contig">Sequence (Contig)</option>
                             <option value="feature">Feature (Local)</option>
+                        </select>
+                    </div>
+                    <div class="appRowSegment" style="text-align:left;margin:0 0 0 0">
+                        <label class="paramlabel" title="Force-directed graph layout mode: Classic lays out all edges together; Decoupled separates replicon backbones and long-range jump chords during layout">Graph Layout Style</label><br>
+                        <select data-dojo-type="dijit/form/Select" name="layout_mode" data-dojo-attach-point="layout_mode"
+                                style="width:240px" required="false"
+                                data-dojo-props="intermediateChanges:true,trim:true">
+                            <option value="classic">Classic (Coupled Graph)</option>
+                            <option value="decoupled">Decoupled (Replicon Backbone)</option>
                         </select>
                     </div>
                 </div>

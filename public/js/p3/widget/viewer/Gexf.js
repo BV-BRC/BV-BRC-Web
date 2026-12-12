@@ -27,7 +27,7 @@ define([
 var loadGexfDependencies = function(callback) {
         var stylesToLoad =[
             '/vendor/gexf-js/styles/jquery-ui-1.10.3.custom.min.css',
-            '/vendor/gexf-js/styles/gexfjs.css',
+            '/vendor/gexf-js/styles/gexfjs.css?v=20261211c',
             '/js/p3/resources/phylotree.css'
         ];
 
@@ -59,7 +59,7 @@ var loadGexfDependencies = function(callback) {
             '/vendor/gexf-js/js/jquery-2.0.2.min.js',
             '/vendor/gexf-js/js/jquery-ui-1.10.4.custom.min.js',
             '/vendor/gexf-js/js/jquery.mousewheel.min.js',
-            '/vendor/gexf-js/js/gexfjs.js'
+            '/vendor/gexf-js/js/gexfjs.js?v=20261211c'
         ];
         
         var loadScript = function(index) {
@@ -694,6 +694,13 @@ var loadGexfDependencies = function(callback) {
                             hmRow.style.display = isDefMuted ? 'none' : 'flex';
                         }
 
+                        var arrowToggle = this.visualsMenuDiv.querySelector('#gexfEdgeArrowsToggle');
+                        if (arrowToggle) {
+                            arrowToggle.checked = (window.GexfJS && GexfJS.params && typeof GexfJS.params.showEdgeArrows === 'boolean')
+                                ? GexfJS.params.showEdgeArrows
+                                : (this.customEdgeArrows !== false);
+                        }
+
                         var ewVal = (window.GexfJS && GexfJS.params && typeof GexfJS.params.defaultEdgeWidth === 'number' && !isNaN(GexfJS.params.defaultEdgeWidth))
                             ? GexfJS.params.defaultEdgeWidth
                             : (this.customEdgeWidth || 1.0);
@@ -722,7 +729,8 @@ var loadGexfDependencies = function(callback) {
                 function(selection){
                     if (window.GexfJS && GexfJS.params) {
                         GexfJS.params.userPins = {}; // Clear user pins
-                        this.rebuildPinnedElements(); // Rebuilds the graph to empty
+                        GexfJS.params.activePinFilter = {};
+                        this.setActiveColorLayer('conservation');
                         
                         if (this.itemDetailPanel.customDisplayNode && this.itemDetailPanel.customDisplayNode.innerHTML.indexOf("Graph Summary") !== -1) {
                             this.showDefaultSummary(); // Clear the Pinned Manifest UI
@@ -1075,14 +1083,17 @@ var loadGexfDependencies = function(callback) {
                     var targetName = customName || origName;
                     if (targetName !== origName) {
                         delete GexfJS.params.userPins[origName];
+                        if (GexfJS.params.activePinFilter && GexfJS.params.activePinFilter[origName]) {
+                            delete GexfJS.params.activePinFilter[origName];
+                            GexfJS.params.activePinFilter[targetName] = true;
+                        }
                     }
                     GexfJS.params.userPins[targetName] = {
                         color: color,
                         elements: existingPin.elements
                     };
-                    GexfJS.params.pinsMuted = false;
                     this._editingPinName = null;
-                    this.rebuildPinnedElements();
+                    this.setActiveColorLayer('pins');
                     var isSummaryView = Boolean(
                         GexfJS.params.currentNode === -1 &&
                         (!Array.isArray(this.multiSelectedNodeIndices) || this.multiSelectedNodeIndices.length === 0)
@@ -1132,6 +1143,12 @@ var loadGexfDependencies = function(callback) {
                            '<label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; color: #475569;">' +
                            '<input type="checkbox" id="gexfHeatmapEdgesToggle" style="cursor: pointer; margin: 0;">' +
                            '<span>Propagate Node Colors</span>' +
+                           '</label></div>' +
+                           '<div style="margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; gap: 10px;" title="Show outward-pointing arrowheads at edge ends indicating one-way vs. bidirectional syntenic flow across genomes">' +
+                           '<label for="gexfEdgeArrowsToggle" style="font-weight: 600; color: #333; cursor: pointer;">Edge Direction Arrows:</label>' +
+                           '<label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; color: #475569;">' +
+                           '<input type="checkbox" id="gexfEdgeArrowsToggle" checked style="cursor: pointer; margin: 0;">' +
+                           '<span>Outward End Arrows</span>' +
                            '</label></div>' +
                            '<div style="margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; gap: 10px;" title="Stroke width (px) for default graph edges">' +
                            '<label for="gexfEdgeWeightInput" style="font-weight: 600; color: #333;">Default Edge Weight:</label>' +
@@ -1207,6 +1224,15 @@ var loadGexfDependencies = function(callback) {
                 }
             });
 
+            var refreshEdgeArrowsVisuals = lang.hitch(this, function(isEnabled) {
+                var enabled = Boolean(isEnabled);
+                this.customEdgeArrows = enabled;
+                if (window.GexfJS && GexfJS.params) {
+                    GexfJS.params.showEdgeArrows = enabled;
+                    if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel;
+                }
+            });
+
             var refreshEdgeWeightVisuals = lang.hitch(this, function(weightVal) {
                 var parsed = parseFloat(weightVal);
                 var w = (!isNaN(parsed) && parsed > 0) ? parsed : 1.0;
@@ -1256,6 +1282,10 @@ var loadGexfDependencies = function(callback) {
                 if (evt && evt.target) refreshHeatmapEdgesVisuals(evt.target.checked);
             }));
 
+            on(visualsMenuDiv, "#gexfEdgeArrowsToggle:change", lang.hitch(this, function(evt) {
+                if (evt && evt.target) refreshEdgeArrowsVisuals(evt.target.checked);
+            }));
+
             on(visualsMenuDiv, "#gexfEdgeWeightSlider:input, #gexfEdgeWeightSlider:change", lang.hitch(this, function(evt) {
                 var numEl = visualsMenuDiv.querySelector('#gexfEdgeWeightInput');
                 if (numEl && evt && evt.target) numEl.value = evt.target.value;
@@ -1288,6 +1318,7 @@ var loadGexfDependencies = function(callback) {
                 var hlPicker = visualsMenuDiv.querySelector('#gexfHlColorPicker');
                 var edgePicker = visualsMenuDiv.querySelector('#gexfEdgeColorPicker');
                 var hmToggle = visualsMenuDiv.querySelector('#gexfHeatmapEdgesToggle');
+                var arrowToggle = visualsMenuDiv.querySelector('#gexfEdgeArrowsToggle');
                 var ewSlider = visualsMenuDiv.querySelector('#gexfEdgeWeightSlider');
                 var ewInput = visualsMenuDiv.querySelector('#gexfEdgeWeightInput');
                 var lblPicker = visualsMenuDiv.querySelector('#gexfLblColorPicker');
@@ -1295,6 +1326,7 @@ var loadGexfDependencies = function(callback) {
                 if (hlPicker) hlPicker.value = '#d500f9';
                 if (edgePicker) edgePicker.value = '#6e7681';
                 if (hmToggle) hmToggle.checked = false;
+                if (arrowToggle) arrowToggle.checked = true;
                 if (ewSlider) ewSlider.value = 1.0;
                 if (ewInput) ewInput.value = 1.0;
                 if (lblPicker) lblPicker.value = '#000000';
@@ -1302,6 +1334,7 @@ var loadGexfDependencies = function(callback) {
                 refreshHighlightVisuals(null);
                 refreshEdgeColorVisuals(null);
                 refreshHeatmapEdgesVisuals(false);
+                refreshEdgeArrowsVisuals(true);
                 refreshEdgeWeightVisuals(1.0);
                 refreshLabelColorVisuals(null);
             }));
@@ -1610,6 +1643,21 @@ var loadGexfDependencies = function(callback) {
                 });
             }
             if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel; 
+        },
+
+        setActiveColorLayer: function(mode) {
+            if (!window.GexfJS || !GexfJS.params) return;
+            var hasPins = Boolean(GexfJS.params.userPins && Object.keys(GexfJS.params.userPins).length > 0);
+            var usePins = (mode === 'pins' && hasPins);
+            GexfJS.params.pinsMuted = !usePins;
+            GexfJS.params.muteDefaultColors = usePins;
+            if (this.visualsMenuDiv) {
+                var hmRow = this.visualsMenuDiv.querySelector('#gexfHeatmapEdgesRow');
+                if (hmRow) {
+                    hmRow.style.display = GexfJS.params.muteDefaultColors ? 'none' : 'flex';
+                }
+            }
+            this.rebuildPinnedElements();
         },
 
         getCnvClassification: function() {
@@ -1927,6 +1975,120 @@ var loadGexfDependencies = function(callback) {
             if (!this._phenomenonDataCache) this._phenomenonDataCache = {};
             this._phenomenonDataCache._contigPolarities = contigPol;
             return contigPol;
+        },
+
+        initEdgeFlowDirections: function() {
+            if (!window.GexfJS || !GexfJS.graph || !GexfJS.graph.nodeList || !GexfJS.graph.edgeList) return;
+            var ftAttrId = GexfJS._edge_attr_value && GexfJS._edge_attr_value['flow_targets'];
+            var contigPol = this.getContigPolarities();
+
+            var getNodeContigEntries = function(nodeObj) {
+                if (!nodeObj || !nodeObj.featureMap) return {};
+                if (nodeObj._cachedFlowEntries) return nodeObj._cachedFlowEntries;
+                var map = {};
+                for (var gKey in nodeObj.featureMap) {
+                    if (gKey === 'info' || gKey === 'md5' || gKey === 'start' || gKey === 'end') continue;
+                    var cMap = nodeObj.featureMap[gKey];
+                    if (!cMap || typeof cMap !== 'object') continue;
+                    for (var sid in cMap) {
+                        var fArr = cMap[sid];
+                        if (!fArr || !fArr.length) continue;
+                        var infoList = (nodeObj.featureMap.info && nodeObj.featureMap.info[gKey] && nodeObj.featureMap.info[gKey][sid])
+                            ? nodeObj.featureMap.info[gKey][sid]
+                            : null;
+                        var entries = [];
+                        for (var fi = 0; fi < fArr.length; fi++) {
+                            var peg = null;
+                            var m = String(fArr[fi]).match(/(\d+)$/);
+                            if (m) peg = parseInt(m[1], 10);
+                            var pos = peg;
+                            if (infoList && infoList[fi] && typeof infoList[fi].start !== 'undefined') {
+                                var st = parseInt(infoList[fi].start, 10);
+                                if (!isNaN(st)) pos = st;
+                            }
+                            if (pos !== null) {
+                                entries.push({ pos: pos, peg: peg });
+                            }
+                        }
+                        if (entries.length > 0) {
+                            map[sid] = entries;
+                        }
+                    }
+                }
+                nodeObj._cachedFlowEntries = map;
+                return map;
+            };
+
+            GexfJS.graph.edgeList.forEach(function(e) {
+                var uNode = GexfJS.graph.nodeList[e.source];
+                var vNode = GexfJS.graph.nodeList[e.target];
+                if (!uNode || !vNode) return;
+
+                // 1. Exact lossless flow_targets attribute emitted by Panaconda's directed PS-graph
+                if (typeof ftAttrId !== 'undefined' && e.attributes && e.attributes[ftAttrId]) {
+                    var ftSet = {};
+                    String(e.attributes[ftAttrId]).split(',').forEach(function(tok) {
+                        var clean = tok.replace(/"/g, '').trim();
+                        if (clean) ftSet[clean] = true;
+                    });
+                    e.hasForwardDir = Boolean(ftSet[String(vNode.id)]);
+                    e.hasReverseDir = Boolean(ftSet[String(uNode.id)]);
+                    if (e.hasForwardDir || e.hasReverseDir) return;
+                }
+
+                // 2. Backward-compatible fallback for pre-existing GEXF files using consensus replicon polarities
+                var uMap = getNodeContigEntries(uNode);
+                var vMap = getNodeContigEntries(vNode);
+                var seqKeys = (e.sequences && Object.keys(e.sequences).length > 0)
+                    ? Object.keys(e.sequences)
+                    : Object.keys(uMap).filter(function(sid) { return Boolean(vMap[sid]); });
+
+                var hasFwd = false;
+                var hasRev = false;
+                var wrapCandidates = [];
+
+                seqKeys.forEach(function(sid) {
+                    var uList = uMap[sid];
+                    var vList = vMap[sid];
+                    if (!uList || !vList) return;
+                    var pol = (contigPol && contigPol[sid]) ? contigPol[sid] : 1;
+
+                    // Pick the closest-peg feature pair on this contig (handles multi-copy paralogs cleanly)
+                    var bestPair = null;
+                    var bestPegDist = Infinity;
+                    for (var ui = 0; ui < uList.length; ui++) {
+                        for (var vi = 0; vi < vList.length; vi++) {
+                            var ue = uList[ui], ve = vList[vi];
+                            if (ue.pos === ve.pos && ue.peg === ve.peg) continue;
+                            var pDist = (ue.peg !== null && ve.peg !== null) ? Math.abs(ve.peg - ue.peg) : 1;
+                            if (pDist < bestPegDist) {
+                                bestPegDist = pDist;
+                                bestPair = { u: ue, v: ve, pDist: pDist };
+                            }
+                        }
+                    }
+                    if (!bestPair || bestPair.u.pos === bestPair.v.pos) return;
+                    if (bestPair.pDist <= 250) {
+                        var d = ((bestPair.v.pos > bestPair.u.pos) ? 1 : -1) * pol;
+                        if (d === 1) hasFwd = true;
+                        else if (d === -1) hasRev = true;
+                    } else {
+                        // Circular origin wrap-around candidate (e.g. last peg -> peg.1 wraps high pos -> low pos)
+                        wrapCandidates.push({ u: bestPair.u, v: bestPair.v, pol: pol });
+                    }
+                });
+
+                if (!hasFwd && !hasRev && wrapCandidates.length > 0) {
+                    wrapCandidates.forEach(function(wc) {
+                        var wd = ((wc.v.pos < wc.u.pos) ? 1 : -1) * wc.pol;
+                        if (wd === 1) hasFwd = true;
+                        else if (wd === -1) hasRev = true;
+                    });
+                }
+
+                e.hasForwardDir = hasFwd;
+                e.hasReverseDir = hasRev;
+            });
         },
 
         getPhenomenonData: function(type) {
@@ -2414,6 +2576,11 @@ var loadGexfDependencies = function(callback) {
 
                 // Discover 1-hop flanking conserved anchor nodes connected to focal nodes
                 // (For scaffold events in 'breaks', only expand outward from the contig break endpoints C1/C2 so multi-replicon repeat nodes inside a bridged gap do not pull in other chromosomes)
+                var transNodeAttrId = GexfJS._node_attr_value ? GexfJS._node_attr_value['translocation_bridge'] : undefined;
+                var isRepliconHubLocus = (type === 'translocation_bridges') && !focalIds.some(function(fid) {
+                    var fn = nodeById[fid];
+                    return Boolean(fn && fn.attributes && typeof transNodeAttrId !== 'undefined' && String(fn.attributes[transNodeAttrId]).toLowerCase() === 'true');
+                });
                 var anchorSeedIds = (type === 'breaks' && scaffoldEndpointIds.length > 0) ? scaffoldEndpointIds : focalIds;
                 anchorSeedIds.forEach(function(nid) {
                     var inc = adjEdgesByNodeId[nid] || [];
@@ -2425,6 +2592,13 @@ var loadGexfDependencies = function(callback) {
                         if (type === 'breaks' && c.scaffoldEventId) {
                             // Add approaching/departing edges incident to the C1/C2 break endpoints so the arriving broken contigs are visible
                             c.edgeIds[item.edge.id] = true;
+                        } else if (isRepliconHubLocus) {
+                            // Multi-node Replicon Bridge hubs (block == 'Replicon Bridge') lack explicit bridge_junction edges;
+                            // include all 1-hop cross-block attachment edges to flanking Block_* anchors so every bridged replicon is visibly connected
+                            c.edgeIds[item.edge.id] = true;
+                            if (!focalSet[item.neighborId] && dashedEdges) {
+                                dashedEdges[item.edge.id] = true;
+                            }
                         } else if ((type !== 'rearrangement_junctions' && (focalSet[item.neighborId] || !hasFocalNeighbor)) || Object.keys(c.edgeIds).length === 0) {
                             c.edgeIds[item.edge.id] = true;
                         }
@@ -3835,9 +4009,7 @@ var loadGexfDependencies = function(callback) {
                 });
                 (focusedLoc.activeEdgeIds || []).forEach(function(eid) {
                     GexfJS.params.activeEdges[eid] = true;
-                    if (!GexfJS.params.pinnedElements['e_' + eid]) {
-                        GexfJS.params.pinnedElements['e_' + eid] = specEdgeCol;
-                    }
+                    GexfJS.params.pinnedElements['e_' + eid] = specEdgeCol;
                 });
                 if (focusedLoc.referenceEdgeIds) {
                     focusedLoc.referenceEdgeIds.forEach(function(reid) {
@@ -5653,17 +5825,35 @@ var loadGexfDependencies = function(callback) {
                 html += '<div style="font-size:0.9em; margin-bottom:14px; color:#666;"><b>Params:</b> ' + paramsText + '</div>';
             }
             
-            var isDefMuted = (window.GexfJS && GexfJS.params) ? GexfJS.params.muteDefaultColors : false;
+            var pins = (window.GexfJS && GexfJS.params) ? (GexfJS.params.userPins || {}) : {};
+            var pinKeys = Object.keys(pins);
+            var hasPins = pinKeys.length > 0;
+            // Enforce mutually exclusive color-layer invariant (if no pins exist, Core Conservation Heatmap is active)
+            var isPinsLayerActive = Boolean(hasPins && window.GexfJS && GexfJS.params && !GexfJS.params.pinsMuted);
+            var isDefMuted = isPinsLayerActive;
+            if (window.GexfJS && GexfJS.params) {
+                GexfJS.params.pinsMuted = !isPinsLayerActive;
+                GexfJS.params.muteDefaultColors = isPinsLayerActive;
+            }
+
+            var activeColorEyeStyle = 'cursor:pointer; margin-left:8px; color:#1565c0; background:#e3f2fd; border:1px solid #90caf9; border-radius:4px; padding:2px 6px;';
+            var inactiveColorEyeStyle = 'cursor:pointer; margin-left:8px; color:#6b93bd; background:#f4f8fd; border:1px dashed #bdd7f5; border-radius:4px; padding:2px 6px;';
+
             var defEyeIcon = isDefMuted ? 'fa icon-eye-slash' : 'fa icon-eye';
-            var defEyeColor = isDefMuted ? '#999' : '#333';
-            var defEyeTitle = isDefMuted ? 'Show Core Conservation Heatmap Colors' : 'Mute Core Conservation Heatmap Colors';
+            var defEyeStyle = isDefMuted
+                ? inactiveColorEyeStyle
+                : (hasPins ? activeColorEyeStyle : 'margin-left:8px; color:#1565c0; background:#e3f2fd; border:1px solid #90caf9; border-radius:4px; padding:2px 6px;');
+            var defEyeTitle = isDefMuted
+                ? 'Switch color layer to Core Conservation Heatmap (mutes Pinned Manifest colors)'
+                : (hasPins ? 'Core Conservation Heatmap color layer active (click to switch to Pinned Manifest colors)' : 'Core Conservation Heatmap color layer active');
+            var defLegendOpacity = isDefMuted ? '0.55' : '1.0';
 
             html += '<div style="margin-bottom:14px;">';
             html += '<h4 style="margin:0 0 3px 0; display:flex; align-items:center;">';
             html += 'Core Conservation Heatmap <span style="font-weight:normal; font-size:0.85em; color:#666; margin-left:4px;">(Default Colors)</span>';
-            html += '<i class="fa ' + defEyeIcon + '" style="cursor:pointer; margin-left:8px; color:' + defEyeColor + ';" onclick="window.toggleMuteDefaultColors();" title="' + defEyeTitle + '"></i>';
+            html += '<i class="' + defEyeIcon + '" style="' + defEyeStyle + '" onclick="window.toggleMuteDefaultColors();" title="' + defEyeTitle + '"></i>';
             html += '</h4>';
-            html += '<div style="font-size:0.78em; color:#555; display:flex; align-items:center; flex-wrap:wrap; gap:4px;">';
+            html += '<div style="font-size:0.78em; color:#555; display:flex; align-items:center; flex-wrap:wrap; gap:4px; transition:opacity 0.2s; opacity:' + defLegendOpacity + ';">';
             html += '<span style="display:inline-block; width:10px; height:10px; background:#999; border-radius:2px; border:1px solid #777;"></span>Grey &rarr; ';
             html += '<span style="display:inline-block; width:10px; height:10px; background:#e5e300; border-radius:2px; border:1px solid #b5b300;"></span>Yellow &rarr; ';
             html += '<span style="display:inline-block; width:10px; height:10px; background:#ff7f00; border-radius:2px; border:1px solid #cc6600;"></span>Orange &rarr; ';
@@ -5672,34 +5862,58 @@ var loadGexfDependencies = function(callback) {
             html += '</div>';
             html += '</div>';
 
-            var pins = (window.GexfJS && GexfJS.params) ? GexfJS.params.userPins : {};
-            var isMuted = (window.GexfJS && GexfJS.params) ? GexfJS.params.pinsMuted : false;
-            
+            var isMuted = !isPinsLayerActive;
             var eyeIcon = isMuted ? 'fa icon-eye-slash' : 'fa icon-eye';
-            var eyeColor = isMuted ? '#999' : '#333';
-            var eyeTitle = isMuted ? 'Show Pinned Colors' : 'Mute Pinned Colors';
-            var listOpacity = isMuted ? '0.5' : '1.0';
+            var pinColorEyeStyle = isMuted ? inactiveColorEyeStyle : activeColorEyeStyle;
+            var eyeTitle = isMuted
+                ? 'Switch color layer to Pinned Manifest colors (mutes Core Conservation Heatmap)'
+                : 'Pinned Manifest color layer active (click to switch to Core Conservation Heatmap)';
+            var swatchOpacity = isMuted ? '0.45' : '1.0';
 
-            // 1. Single Header (with Flexbox and Eye Icon)
-            html += '<h4 style="margin-bottom:5px; display:flex; align-items:center;">';
+            var activePinsFilter = (window.GexfJS && GexfJS.params && GexfJS.params.activePinFilter) ? GexfJS.params.activePinFilter : {};
+            var pinFilterCount = Object.keys(activePinsFilter).filter(function(k) { return Boolean(pins[k]); }).length;
+            var pinFilterActive = pinFilterCount > 0;
+
+            // 1. Header with Blue Color-Layer Eyeball (left) and Subgraph Filter status/reset (right)
+            html += '<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:5px;">';
+            html += '<h4 style="margin:0; display:flex; align-items:center;">';
             html += 'Pinned Manifest ';
-            // Only show the eye icon if there are actually pins to mute
-            if (pins && Object.keys(pins).length > 0) {
-                html += '<i class="fa ' + eyeIcon + '" style="cursor:pointer; margin-left:10px; color:' + eyeColor + ';" onclick="window.toggleMutePins();" title="' + eyeTitle + '"></i>';
+            if (hasPins) {
+                html += '<i class="' + eyeIcon + '" style="' + pinColorEyeStyle + '" onclick="window.toggleMutePins();" title="' + eyeTitle + '"></i>';
             }
             html += '</h4>';
+            if (pinFilterActive) {
+                html += '<a href="javascript:void(0)" onclick="window.resetPinFilter(); return false;" style="font-size:0.8em; padding:2px 8px; background:#d9534f; color:#fff; border-radius:10px; text-decoration:none; font-weight:bold;" title="Clear all active pinned item filters and restore the full graph">Reset Filter (' + pinFilterCount + ')</a>';
+            } else if (hasPins) {
+                html += '<span style="font-size:0.78em; color:#777;" title="Click a grey row eye icon to isolate that pinned selection in the graph"><i class="fa icon-eye"></i> click eye to filter</span>';
+            }
+            html += '</div>';
 
-            // 2. Single scrollable container (with dynamic opacity applied)
-            html += '<div id="gexf-pinned-manifest-scroll" style="max-height: 200px; overflow-y: auto; border: 1px solid #ccc; padding: 5px; font-size: 0.9em; background-color: #fafafa; margin-bottom: 15px; transition: opacity 0.2s; opacity: ' + listOpacity + ';">';
+            // 2. Single scrollable container with per-row Subgraph Filter eyeballs
+            html += '<div id="gexf-pinned-manifest-scroll" style="max-height: 200px; overflow-y: auto; border: 1px solid #ccc; padding: 5px; font-size: 0.9em; background-color: #fafafa; margin-bottom: 15px;">';
 
-            if (pins && Object.keys(pins).length > 0) {
-                // We have pins, draw the list
-                html += '<ul style="margin:0; padding-left:5px; list-style-type: none;">';
-                Object.keys(pins).forEach(function(pinName) {
+            if (hasPins) {
+                html += '<ul style="margin:0; padding-left:4px; list-style-type: none;">';
+                pinKeys.forEach(function(pinName) {
                     var pinColor = pins[pinName].color;
                     var safePinName = String(pinName).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-                    html += '<li style="margin-bottom: 6px; display: flex; align-items: center;">';
-                    html += '<span onclick="window.openPinColorMenu(\'' + safePinName + '\', this, event);" title="Click to change pinned color" style="display:inline-block; width:14px; height:14px; background-color:' + pinColor + '; border:1px solid #777; border-radius:2px; margin-right:8px; flex-shrink: 0; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.12);"></span>';
+                    var isPinFiltered = Boolean(activePinsFilter[pinName]);
+                    var pEyeClass = (pinFilterActive && !isPinFiltered) ? 'fa icon-eye-slash' : 'fa icon-eye';
+                    var pEyeStyle = isPinFiltered
+                        ? 'cursor:pointer; margin-right:6px; color:#1f77b4; background:#dbeeff; padding:2px 4px; border-radius:4px; border:1px solid #90caf9; flex-shrink:0;'
+                        : (pinFilterActive
+                            ? 'cursor:pointer; margin-right:6px; color:#bbb; padding:2px 4px; flex-shrink:0;'
+                            : 'cursor:pointer; margin-right:6px; color:#888; padding:2px 4px; flex-shrink:0;');
+                    var pEyeTitle = isPinFiltered
+                        ? 'Pinned selection is visible in graph filter (click to remove from filter)'
+                        : (pinFilterActive
+                            ? 'Pinned selection is hidden (click to add to visible graph)'
+                            : 'Isolate only this pinned selection in the graph');
+                    var pRowOpacity = (pinFilterActive && !isPinFiltered) ? '0.6' : '1.0';
+
+                    html += '<li style="margin-bottom: 5px; display: flex; align-items: center; opacity:' + pRowOpacity + ';">';
+                    html += '<i class="' + pEyeClass + '" style="' + pEyeStyle + '" onclick="window.togglePinFilter(\'' + safePinName + '\', event); return false;" title="' + pEyeTitle + '"></i>';
+                    html += '<span onclick="window.openPinColorMenu(\'' + safePinName + '\', this, event);" title="Click to change pinned color or name" style="display:inline-block; width:14px; height:14px; background-color:' + pinColor + '; border:1px solid #777; border-radius:2px; margin-right:8px; flex-shrink: 0; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.12); opacity:' + swatchOpacity + ';"></span>';
                     html += '<span style="flex-grow: 1; word-wrap: break-word;">' + pinName + '</span>';
                     html += '<a href="javascript:void(0)" onclick="window.removePin(\'' + safePinName + '\'); return false;" style="color:#d9534f; text-decoration:none; font-weight:bold; font-size: 1.1em; padding-left: 8px;" title="Remove Pin">&#10006;</a>';
                     html += '</li>';
@@ -6007,11 +6221,19 @@ var loadGexfDependencies = function(callback) {
                 // --- BLOCK MANIFEST SUPPORT ---
                 if (type === 'block') {
                     var attrId = GexfJS._node_attr_value['block_name'] || GexfJS._node_attr_value['block_id'] || GexfJS._node_attr_value['block']; 
+                    var isCrossBlockSpecial = (targetValue === 'Replicon Bridge' || targetValue === 'Mobile Cassette');
+                    var rbNodeSet = {};
                     if (typeof attrId !== 'undefined' && targetValue) {
                         GexfJS.graph.nodeList.forEach(function(node) {
-                            if (node.attributes && node.attributes[attrId] && String(node.attributes[attrId]).split(',').indexOf(targetValue) !== -1) {
+                            var bTokens = (node.attributes && node.attributes[attrId])
+                                ? String(node.attributes[attrId]).split(',').map(function(s) { return s.trim(); })
+                                : [];
+                            if (bTokens.indexOf(targetValue) !== -1) {
                                 GexfJS.params.pinnedElements['n_' + node.id] = hlColor;
-                                GexfJS.params.activeNodes[node.id] = true; 
+                                GexfJS.params.activeNodes[node.id] = true;
+                                if (isCrossBlockSpecial) {
+                                    rbNodeSet[node.id] = true;
+                                }
                             }
                         });
                     }
@@ -6022,21 +6244,40 @@ var loadGexfDependencies = function(callback) {
                             for (var edgeId in matchingEdges) {
                                 GexfJS.params.activeEdges[edgeId] = true;
                                 GexfJS.params.pinnedElements['e_' + edgeId] = hlColor;
-                                if (targetValue === 'Replicon Bridge' && GexfJS.graph.edgeLookup && GexfJS.graph.edgeLookup[edgeId]) {
+                                if (isCrossBlockSpecial && GexfJS.graph.edgeLookup && GexfJS.graph.edgeLookup[edgeId]) {
                                     var eObj = GexfJS.graph.edgeLookup[edgeId];
                                     var sNode = GexfJS.graph.nodeList[eObj.source];
                                     var tNode = GexfJS.graph.nodeList[eObj.target];
-                                    if (sNode) {
-                                        GexfJS.params.activeNodes[sNode.id] = true;
-                                        if (!GexfJS.params.pinnedElements['n_' + sNode.id]) GexfJS.params.pinnedElements['n_' + sNode.id] = '#2e7d32';
+                                    if (sNode && !rbNodeSet[sNode.id]) {
+                                        GexfJS.params.anchorNodes[sNode.id] = true;
                                     }
-                                    if (tNode) {
-                                        GexfJS.params.activeNodes[tNode.id] = true;
-                                        if (!GexfJS.params.pinnedElements['n_' + tNode.id]) GexfJS.params.pinnedElements['n_' + tNode.id] = '#2e7d32';
+                                    if (tNode && !rbNodeSet[tNode.id]) {
+                                        GexfJS.params.anchorNodes[tNode.id] = true;
                                     }
                                 }
                             }
                         }
+                    }
+                    // Also highlight 1-hop cross-block attachment edges & flanking Block_* anchors for Replicon Bridge / Mobile Cassette nodes
+                    if (isCrossBlockSpecial && GexfJS.graph.edgeList) {
+                        GexfJS.graph.edgeList.forEach(function(eObj) {
+                            var sNode = GexfJS.graph.nodeList[eObj.source];
+                            var tNode = GexfJS.graph.nodeList[eObj.target];
+                            if (!sNode || !tNode) return;
+                            var sIsRb = Boolean(rbNodeSet[sNode.id]);
+                            var tIsRb = Boolean(rbNodeSet[tNode.id]);
+                            if (sIsRb || tIsRb) {
+                                GexfJS.params.activeEdges[eObj.id] = true;
+                                GexfJS.params.pinnedElements['e_' + eObj.id] = hlColor;
+                                if (sIsRb && !tIsRb) {
+                                    GexfJS.params.anchorNodes[tNode.id] = true;
+                                    GexfJS.params.dashedEdges[eObj.id] = true;
+                                } else if (tIsRb && !sIsRb) {
+                                    GexfJS.params.anchorNodes[sNode.id] = true;
+                                    GexfJS.params.dashedEdges[eObj.id] = true;
+                                }
+                            }
+                        });
                     }
                     GexfJS.params.path_active = !jQuery.isEmptyObject(GexfJS.params.activeEdges);
                     delete GexfJS.oldParams.zoomLevel;
@@ -6212,6 +6453,8 @@ var loadGexfDependencies = function(callback) {
                 if (!window.GexfJS || !GexfJS.params || !type) return;
                 this.multiSelectedNodeIndices = [];
                 this.savedPhenomenonContext = null;
+                // Ensure the Graph Annotations accordion is expanded so the Locus Explorer card is immediately visible!
+                this.graphAnnotationsExpanded = true;
                 GexfJS.params.activePhenomenon = null; // Ensure highlightSpecial activates rather than toggles off
                 window.highlightSpecial(type);
                 if (typeof locusIdx === 'number' && locusIdx >= 0 && GexfJS.params.phenomenonLoci && locusIdx < GexfJS.params.phenomenonLoci.length) {
@@ -6231,7 +6474,12 @@ var loadGexfDependencies = function(callback) {
                 if (this.selectionActionBar) {
                     this.selectionActionBar.set("selection", []);
                 }
+                if (ctx.isSpecialtyFocus) {
+                    this.specialtySectionExpanded = true;
+                    this.specialtyCardCollapsed = false;
+                }
                 if (ctx.type) {
+                    this.graphAnnotationsExpanded = true;
                     GexfJS.params.activePhenomenon = null; // Ensure highlightSpecial doesn't toggle off
                     window.highlightSpecial(ctx.type);
                 } else {
@@ -6331,6 +6579,11 @@ var loadGexfDependencies = function(callback) {
                 GexfJS.params.focusLocusActive = false;
                 GexfJS.params.specialtyLocusVisitActive = false;
                 this._activeHighlightedPathKey = null;
+                GexfJS.params.activeEdges = {};
+                GexfJS.params.activeNodes = {};
+                GexfJS.params.anchorNodes = {};
+                GexfJS.params.dashedEdges = {};
+                GexfJS.params.path_active = false;
                 GexfJS.params.focusedLocusNodes = {};
                 GexfJS.params.cnvNodeBadges = {};
                 GexfJS.params.referenceEdges = {};
@@ -6341,6 +6594,7 @@ var loadGexfDependencies = function(callback) {
                 GexfJS.params.locusNodeSpotlight = {};
                 GexfJS.params.locusEdgeSpotlight = {};
                 GexfJS.params.currentHighlightName = "Node: " + (node.label || node.id);
+                this.rebuildPinnedElements();
 
                 // 1. Extract the raw Feature Mapping (JSON) to preserve hierarchy
                 var featureAttrIndex = GexfJS._node_attr_value ? GexfJS._node_attr_value["features"] : null;
@@ -6462,6 +6716,7 @@ var loadGexfDependencies = function(callback) {
 
             var graph_params = {
                 showEdges : true,
+                showEdgeArrows : (this.customEdgeArrows !== false),
                 zoomLevel : 0,
                 edgeWidthFactor : 10,
                 defaultEdgeWidth : this.customEdgeWidth || 1.0,
@@ -6482,12 +6737,15 @@ var loadGexfDependencies = function(callback) {
             var originalSetInterval = window.setInterval;
             window.setInterval = function() { return 999; }; 
 
-            // Initialize persistent pin and filter storage (reset userPins per loaded graph so previous graph pins never leak)
+            // Initialize persistent pin and filter storage (reset userPins per loaded graph so previous graph pins never leak;
+            // default to Core Conservation Heatmap until pins are created or auto-pinned below)
             GexfJS.params.userPins = {};
-            if (typeof GexfJS.params.pinsMuted === 'undefined') GexfJS.params.pinsMuted = false;
+            GexfJS.params.pinsMuted = true;
+            GexfJS.params.muteDefaultColors = false;
             GexfJS.params.highlightColorOverride = this.customHlColor || null;
             GexfJS.params.edgeColorOverride = this.customEdgeColor || null;
             GexfJS.params.heatmapEdges = Boolean(this.customHeatmapEdges);
+            GexfJS.params.showEdgeArrows = (this.customEdgeArrows !== false);
             GexfJS.params.labelColorOverride = this.customLblColor || null;
             GexfJS.params.defaultEdgeWidth = this.customEdgeWidth || 1.0;
             if (this.customBgColor) {
@@ -6518,10 +6776,10 @@ var loadGexfDependencies = function(callback) {
             this._activeHighlightedPathKey = null;
             GexfJS.params.boxSelectMode = false;
             this.savedPhenomenonContext = null;
-            if (typeof GexfJS.params.muteDefaultColors === 'undefined') GexfJS.params.muteDefaultColors = false; 
             GexfJS.params.activeGenomeFilter = {};
             GexfJS.params.activeContigFilter = {};
             GexfJS.params.activeBlockFilter = {};
+            GexfJS.params.activePinFilter = {};
             GexfJS.params.activeSpecialtyCategories = {};
             GexfJS.params.specialtyNodeMarkers = {};
             GexfJS.params.specialtyLoci = [];
@@ -6787,35 +7045,65 @@ var loadGexfDependencies = function(callback) {
                 this.showDefaultSummary();
             });
 
-            //Global Toggle Mute Function (The Eye Icon)
-            window.toggleMutePins = lang.hitch(this, function() {
-                if (window.GexfJS) {
-                    GexfJS.params.pinsMuted = !GexfJS.params.pinsMuted;
-                    this.rebuildPinnedElements(); // Pushes the state to the graph
-                    this.showDefaultSummary();    // Updates the eye icon
+            window.togglePinFilter = lang.hitch(this, function(pinName, evt) {
+                if (evt && evt.stopPropagation) evt.stopPropagation();
+                if (evt && evt.preventDefault) evt.preventDefault();
+                if (!window.GexfJS || !GexfJS.params) return;
+                if (!GexfJS.params.activePinFilter) GexfJS.params.activePinFilter = {};
+                if (GexfJS.params.activePinFilter[pinName]) {
+                    delete GexfJS.params.activePinFilter[pinName];
+                } else {
+                    GexfJS.params.activePinFilter[pinName] = true;
                 }
+                delete GexfJS.oldParams.zoomLevel;
+                this.showDefaultSummary();
             });
-            // Global Toggle Mute Default Colors
-             window.toggleMuteDefaultColors = lang.hitch(this, function() {
-                if (window.GexfJS) {
-                    GexfJS.params.muteDefaultColors = !GexfJS.params.muteDefaultColors;
-                    if (this.visualsMenuDiv) {
-                        var hmRow = this.visualsMenuDiv.querySelector('#gexfHeatmapEdgesRow');
-                        if (hmRow) {
-                            hmRow.style.display = GexfJS.params.muteDefaultColors ? 'none' : 'flex';
-                        }
-                    }
-                    delete GexfJS.oldParams.zoomLevel; // Force redraw
-                    this.showDefaultSummary();         // Update the eye icon
+
+            window.resetPinFilter = lang.hitch(this, function() {
+                if (!window.GexfJS || !GexfJS.params) return;
+                GexfJS.params.activePinFilter = {};
+                delete GexfJS.oldParams.zoomLevel;
+                this.showDefaultSummary();
+            });
+
+            // Mutually exclusive Color-Layer Toggle: Pinned Manifest vs. Core Conservation Heatmap
+            window.toggleMutePins = lang.hitch(this, function() {
+                if (window.GexfJS && GexfJS.params) {
+                    var hasPins = Boolean(GexfJS.params.userPins && Object.keys(GexfJS.params.userPins).length > 0);
+                    var nextMode = (!hasPins || !GexfJS.params.pinsMuted) ? 'conservation' : 'pins';
+                    this.setActiveColorLayer(nextMode);
+                    this.showDefaultSummary();
                 }
             });
 
-            // Global function to Remove a Pin
+            window.toggleMuteDefaultColors = lang.hitch(this, function() {
+                if (window.GexfJS && GexfJS.params) {
+                    var hasPins = Boolean(GexfJS.params.userPins && Object.keys(GexfJS.params.userPins).length > 0);
+                    if (!hasPins) {
+                        this.setActiveColorLayer('conservation');
+                    } else {
+                        var nextMode = GexfJS.params.muteDefaultColors ? 'conservation' : 'pins';
+                        this.setActiveColorLayer(nextMode);
+                    }
+                    this.showDefaultSummary();
+                }
+            });
+
+            // Global function to Remove a Pin (falls back to Core Conservation Heatmap when last pin is removed)
             window.removePin = lang.hitch(this, function(pinName) {
-                if (window.GexfJS && GexfJS.params.userPins) {
+                if (window.GexfJS && GexfJS.params && GexfJS.params.userPins) {
                     delete GexfJS.params.userPins[pinName];
-                    this.rebuildPinnedElements();
-                    this.showDefaultSummary(); // Refresh the manifest
+                    if (GexfJS.params.activePinFilter && GexfJS.params.activePinFilter[pinName]) {
+                        delete GexfJS.params.activePinFilter[pinName];
+                    }
+                    var stillHasPins = Object.keys(GexfJS.params.userPins).length > 0;
+                    if (!stillHasPins) {
+                        GexfJS.params.activePinFilter = {};
+                        this.setActiveColorLayer('conservation');
+                    } else {
+                        this.rebuildPinnedElements();
+                    }
+                    this.showDefaultSummary();
                 }
             });
 
@@ -6951,6 +7239,7 @@ var loadGexfDependencies = function(callback) {
 
             startGraphViewer(gexf_dom);
             this._phenomenonDataCache = {};
+            this.initEdgeFlowDirections();
             this._activeTreeCladeGenomes = null;
             this._activeTreeBranchNodeId = null;
             this.fetchSpecialtyGenes();
@@ -6999,8 +7288,12 @@ var loadGexfDependencies = function(callback) {
                         }
                     });
 
-                    // Push these newly created pins to the renderer's active list
-                    this.rebuildPinnedElements();
+                    // Push these newly created pins to the renderer's active list (or stay on Core Conservation if none)
+                    if (Object.keys(GexfJS.params.userPins).length > 0) {
+                        this.setActiveColorLayer('pins');
+                    } else {
+                        this.setActiveColorLayer('conservation');
+                    }
                 }
             }
 
@@ -7044,11 +7337,9 @@ var loadGexfDependencies = function(callback) {
             }
 
             if (applied) {
-                GexfJS.params.pinsMuted = false; 
-
-                // Save to persistent user pins, overwriting if the name already exists
+                // Save to persistent user pins (overwriting if the name already exists) and activate Pinned Manifest color layer
                 GexfJS.params.userPins[name] = { color: color, elements: elementsToPin };
-                this.rebuildPinnedElements();
+                this.setActiveColorLayer('pins');
                 
                 var isSummaryView = Boolean(
                     GexfJS.params.currentNode === -1 &&
@@ -7665,9 +7956,9 @@ var loadGexfDependencies = function(callback) {
             }
             if (isRepliconBridgeNode && !matchedTranslocationBridgeLocus) {
                 badges.push(
-                    '<a href="javascript:void(0)" onclick="window.highlightSpecial(\'block\', \'Replicon Bridge\'); return false;" ' +
-                    'style="' + badgeStyle + ' background:#fff3e0; color:#bf360c; border:1px solid #ffab91;" ' +
-                    'title="Cross-replicon bridge or mobile hub connecting distinct Major Blocks — click to highlight all Replicon Bridges">' +
+                    '<a href="javascript:void(0)" onclick="window.openPhenomenonLocusFromNode(\'translocation_bridges\', 0); return false;" ' +
+                    'style="' + badgeStyle + ' background:#e0f2f1; color:#00695c; border:1px solid #4db6ac;" ' +
+                    'title="Cross-replicon bridge or mobile hub connecting distinct Major Blocks — click to open in Translocation &amp; Replicon Bridges">' +
                     'Replicon Bridge &#8599;</a>'
                 );
             }

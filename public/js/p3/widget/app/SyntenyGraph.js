@@ -204,6 +204,9 @@ define([
 
         getValues: function(){
 			var cur_values = this.inherited(arguments);
+            if (!cur_values["layout_mode"]) {
+                cur_values["layout_mode"] = "classic";
+            }
             cur_values["genome_ids"] = [];
             Object.keys(this.genomeIdHash || {}).forEach(lang.hitch(this, function(v){
                 cur_values.genome_ids.push(v);
