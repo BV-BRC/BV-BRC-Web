@@ -27,7 +27,7 @@ define([
 var loadGexfDependencies = function(callback) {
         var stylesToLoad =[
             '/vendor/gexf-js/styles/jquery-ui-1.10.3.custom.min.css',
-            '/vendor/gexf-js/styles/gexfjs.css?v=20261211c',
+            '/vendor/gexf-js/styles/gexfjs.css?v=20261213b',
             '/js/p3/resources/phylotree.css'
         ];
 
@@ -59,7 +59,7 @@ var loadGexfDependencies = function(callback) {
             '/vendor/gexf-js/js/jquery-2.0.2.min.js',
             '/vendor/gexf-js/js/jquery-ui-1.10.4.custom.min.js',
             '/vendor/gexf-js/js/jquery.mousewheel.min.js',
-            '/vendor/gexf-js/js/gexfjs.js?v=20261211c'
+            '/vendor/gexf-js/js/gexfjs.js?v=20261213b'
         ];
         
         var loadScript = function(index) {
@@ -510,6 +510,162 @@ var loadGexfDependencies = function(callback) {
                         float: none !important;
                         border: none !important;
                     }
+
+                    /* Floating Selection Mode Toolbar (Box | Brush | Strand) */
+                    #gexf-select-toolbar {
+                        position: absolute;
+                        bottom: 14px;
+                        left: 50%;
+                        transform: translateX(-50%);
+                        z-index: 2002;
+                        display: none;
+                        align-items: center;
+                        gap: 8px;
+                        padding: 5px 10px;
+                        background: rgba(255, 255, 255, 0.96);
+                        border: 1px solid #cbd5e1;
+                        border-left: 3.5px solid #8e24aa;
+                        border-radius: 999px;
+                        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16);
+                        font-family: Helvetica, Arial, sans-serif;
+                        font-size: 12px;
+                        color: #1e293b;
+                        user-select: none;
+                        white-space: nowrap;
+                        max-width: calc(100% - 96px);
+                    }
+
+                    #gexf-select-toolbar .gexf-sel-group {
+                        display: inline-flex;
+                        align-items: center;
+                        background: #f1f5f9;
+                        padding: 2px;
+                        border-radius: 999px;
+                        border: 1px solid #e2e8f0;
+                        gap: 2px;
+                    }
+
+                    #gexf-select-toolbar .gexf-sel-btn {
+                        border: none;
+                        background: transparent;
+                        color: #475569;
+                        font-size: 11.5px;
+                        font-weight: 600;
+                        padding: 3px 9px;
+                        border-radius: 999px;
+                        cursor: pointer;
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 4px;
+                        transition: background 0.12s ease, color 0.12s ease;
+                    }
+
+                    #gexf-select-toolbar .gexf-sel-btn:hover {
+                        color: #0f172a;
+                        background: rgba(255, 255, 255, 0.7);
+                    }
+
+                    #gexf-select-toolbar .gexf-sel-btn.active {
+                        background: #8e24aa;
+                        color: #ffffff;
+                        box-shadow: 0 1px 3px rgba(142, 36, 170, 0.35);
+                    }
+
+                    #gexf-select-toolbar .gexf-sel-btn.strand-active {
+                        background: #0284c7;
+                        color: #ffffff;
+                        box-shadow: 0 1px 3px rgba(2, 132, 199, 0.35);
+                    }
+
+                    #gexf-brush-controls {
+                        display: none;
+                        align-items: center;
+                        gap: 6px;
+                        padding-left: 6px;
+                        border-left: 1px solid #e2e8f0;
+                    }
+
+                    #gexf-brush-erase-btn {
+                        border: 1px solid #cbd5e1;
+                        background: #f8fafc;
+                        color: #6b21a8;
+                        font-size: 11px;
+                        font-weight: 700;
+                        padding: 2px 8px;
+                        border-radius: 999px;
+                        cursor: pointer;
+                    }
+
+                    #gexf-brush-erase-btn.erase-active {
+                        background: #fef2f2;
+                        border-color: #fca5a5;
+                        color: #dc2626;
+                    }
+
+                    #gexf-brush-size {
+                        width: 68px;
+                        cursor: pointer;
+                        accent-color: #8e24aa;
+                        margin: 0;
+                    }
+
+                    #gexf-select-hint {
+                        font-size: 11px;
+                        color: #64748b;
+                        padding-left: 6px;
+                        border-left: 1px solid #e2e8f0;
+                    }
+
+                    @media (max-width: 1100px) {
+                        #gexf-select-hint {
+                            display: none;
+                        }
+                    }
+
+                    #gexf-sel-count-badge {
+                        display: none;
+                        font-size: 11px;
+                        font-weight: 700;
+                        color: #6b21a8;
+                        background: #f3e8ff;
+                        border: 1px solid #d8b4fe;
+                        padding: 1px 7px;
+                        border-radius: 999px;
+                    }
+
+                    #gexf-sel-clear-btn {
+                        border: 1px solid #e2e8f0;
+                        background: #f8fafc;
+                        color: #475569;
+                        font-size: 11px;
+                        font-weight: 600;
+                        padding: 2px 8px;
+                        border-radius: 999px;
+                        cursor: pointer;
+                    }
+
+                    #gexf-sel-clear-btn:hover {
+                        background: #fee2e2;
+                        border-color: #fecaca;
+                        color: #b91c1c;
+                    }
+
+                    #gexf-sel-close-btn {
+                        border: none;
+                        background: transparent;
+                        color: #64748b;
+                        font-size: 15px;
+                        font-weight: bold;
+                        line-height: 1;
+                        padding: 2px 5px;
+                        border-radius: 50%;
+                        cursor: pointer;
+                    }
+
+                    #gexf-sel-close-btn:hover {
+                        background: #f1f5f9;
+                        color: #0f172a;
+                    }
                 </style>
                 <div id="zonecentre" class="gradient" style="position: relative; width: 100%; height: 100%;">
                     <canvas id="carte" width="0" height="0"></canvas>
@@ -520,6 +676,22 @@ var loadGexfDependencies = function(callback) {
                         <li><a href="#" id="lensButton"></a></li>
                         <li><a href="#" id="edgesButton"></a></li>
                     </ul>
+                    <div id="gexf-select-toolbar">
+                        <div class="gexf-sel-group">
+                            <button type="button" id="gexf-sel-tool-box" class="gexf-sel-btn active" onclick="window.setGexfSelectTool('box'); return false;" title="Rectangle Marquee: Drag box to select (Shift/Cmd+Drag to add, Alt+Drag to subtract)">&#9634; Box</button>
+                            <button type="button" id="gexf-sel-tool-brush" class="gexf-sel-btn" onclick="window.setGexfSelectTool('brush'); return false;" title="Circular Paint Brush: Click or drag continuously along angled/curved segments (Alt or Erase to remove, [ / ] to resize)">&#9679; Brush</button>
+                            <button type="button" id="gexf-sel-tool-strand" class="gexf-sel-btn" onclick="window.setGexfSelectTool('strand'); return false;" title="1-Click Collinear Strand: Hover any node to preview maximal unbranched segment, click to accumulate/toggle (Alt+Click to remove)">&#10239; Strand</button>
+                        </div>
+                        <div id="gexf-brush-controls">
+                            <button type="button" id="gexf-brush-erase-btn" onclick="window.toggleGexfBrushErase(); return false;" title="Toggle Paint (+) vs. Erase (-) brush mode (or hold Alt/Option)">+ Paint</button>
+                            <input type="range" id="gexf-brush-size" min="6" max="80" step="2" value="22" oninput="window.setGexfBrushRadius(this.value);" title="Brush radius (Shortcut: [ and ] keys)" />
+                            <span id="gexf-brush-size-val" style="font-size:11px; color:#475569; min-width:28px;">22px</span>
+                        </div>
+                        <span id="gexf-select-hint">Drag box &middot; Shift add &middot; Alt subtract &middot; Space pan</span>
+                        <span id="gexf-sel-count-badge">0</span>
+                        <button type="button" id="gexf-sel-clear-btn" onclick="window.displayNode(-1); return false;" title="Clear active node selection (keeps SELECT toolbar open)">Clear</button>
+                        <button type="button" id="gexf-sel-close-btn" onclick="window.setGexfSelectMode(false); return false;" title="Exit SELECT mode (Esc)">&times;</button>
+                    </div>
                 </div>
                 <div id="overviewzone" class="gradient">
                     <canvas id="overview" width="0" height="0"></canvas>
@@ -603,25 +775,17 @@ var loadGexfDependencies = function(callback) {
                     persistent: true,
                     validTypes: ["*"],
                     validContainerTypes: ["*"],
-                    tooltip: "Toggle Box Selection Tool (Drag box to select nodes; Shift/Cmd+Drag or Shift/Cmd+Click to add/toggle nodes)",
+                    tooltip: "Toggle Selection Tools: Box Marquee, Circular Paint Brush, or 1-Click Collinear Strand",
                     ignoreDataType: true
                 },
                 function(selection, container, button) {
                     if (window.GexfJS && GexfJS.params) {
-                        GexfJS.params.boxSelectMode = !GexfJS.params.boxSelectMode;
-                        var isActive = Boolean(GexfJS.params.boxSelectMode);
-                        var carte = document.getElementById("carte");
-                        if (carte) {
-                            carte.style.cursor = isActive ? "crosshair" : "default";
-                        }
-                        document.body.style.cursor = isActive ? "crosshair" : "default";
-                        var btnNode = button || (this.selectionActionBar._actions.BoxSelect && this.selectionActionBar._actions.BoxSelect.button);
-                        if (btnNode) {
-                            domStyle.set(btnNode, {
-                                background: isActive ? "rgba(142, 36, 170, 0.28)" : "",
-                                borderRadius: isActive ? "4px" : "",
-                                boxShadow: isActive ? "inset 0 0 0 1px #8e24aa" : ""
-                            });
+                        var nextActive = !GexfJS.params.boxSelectMode;
+                        if (window.setGexfSelectMode) {
+                            window.setGexfSelectMode(nextActive, button);
+                        } else {
+                            GexfJS.params.boxSelectMode = nextActive;
+                            this.syncSelectToolbarUI(button);
                         }
                     }
                 },
@@ -686,7 +850,9 @@ var loadGexfDependencies = function(callback) {
 
                         var hmToggle = this.visualsMenuDiv.querySelector('#gexfHeatmapEdgesToggle');
                         if (hmToggle) {
-                            hmToggle.checked = Boolean((window.GexfJS && GexfJS.params && GexfJS.params.heatmapEdges) || this.customHeatmapEdges);
+                            hmToggle.checked = (window.GexfJS && GexfJS.params && typeof GexfJS.params.heatmapEdges === 'boolean')
+                                ? GexfJS.params.heatmapEdges
+                                : (this.customHeatmapEdges !== false);
                         }
                         var hmRow = this.visualsMenuDiv.querySelector('#gexfHeatmapEdgesRow');
                         if (hmRow) {
@@ -699,6 +865,21 @@ var loadGexfDependencies = function(callback) {
                             arrowToggle.checked = (window.GexfJS && GexfJS.params && typeof GexfJS.params.showEdgeArrows === 'boolean')
                                 ? GexfJS.params.showEdgeArrows
                                 : (this.customEdgeArrows !== false);
+                        }
+
+                        var crossToggle = this.visualsMenuDiv.querySelector('#gexfCrossEdgesToggle');
+                        if (crossToggle) {
+                            var hideCross = (window.GexfJS && GexfJS.params && typeof GexfJS.params.hideCrossRepliconEdges === 'boolean')
+                                ? GexfJS.params.hideCrossRepliconEdges
+                                : Boolean(this.customHideCrossEdges);
+                            crossToggle.checked = !hideCross;
+                        }
+
+                        var specMaskToggle = this.visualsMenuDiv.querySelector('#gexfSpecMaskToggle');
+                        if (specMaskToggle) {
+                            specMaskToggle.checked = (window.GexfJS && GexfJS.params && typeof GexfJS.params.specialtyFadeActive === 'boolean')
+                                ? GexfJS.params.specialtyFadeActive
+                                : (this.customSpecialtyFade !== false);
                         }
 
                         var ewVal = (window.GexfJS && GexfJS.params && typeof GexfJS.params.defaultEdgeWidth === 'number' && !isNaN(GexfJS.params.defaultEdgeWidth))
@@ -1138,17 +1319,29 @@ var loadGexfDependencies = function(callback) {
                            '<input type="color" id="gexfEdgeColorPicker" value="#6e7681" style="cursor: pointer; width: 28px; height: 24px; padding: 0; border: 1px solid #ccc; border-radius: 3px;">' +
                            '<button id="gexfEdgeColorReset" type="button" style="padding: 2px 7px; font-size: 0.85em; cursor: pointer;" title="Reset default edge color">Default</button>' +
                            '</div></div>' +
-                           '<div id="gexfHeatmapEdgesRow" style="margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; gap: 10px;" title="Propagate core conservation heatmap colors from connected nodes onto edges">' +
+                           '<div id="gexfHeatmapEdgesRow" style="margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; gap: 10px;" title="Color edges by genome conservation (Grey -> Yellow -> Orange -> Red) when Core Conservation Heatmap is active">' +
                            '<label for="gexfHeatmapEdgesToggle" style="font-weight: 600; color: #333; cursor: pointer;">Heatmap Edges:</label>' +
                            '<label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; color: #475569;">' +
-                           '<input type="checkbox" id="gexfHeatmapEdgesToggle" style="cursor: pointer; margin: 0;">' +
-                           '<span>Propagate Node Colors</span>' +
+                           '<input type="checkbox" id="gexfHeatmapEdgesToggle" checked style="cursor: pointer; margin: 0;">' +
+                           '<span>Conservation Edge Colors</span>' +
                            '</label></div>' +
                            '<div style="margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; gap: 10px;" title="Show outward-pointing arrowheads at edge ends indicating one-way vs. bidirectional syntenic flow across genomes">' +
                            '<label for="gexfEdgeArrowsToggle" style="font-weight: 600; color: #333; cursor: pointer;">Edge Direction Arrows:</label>' +
                            '<label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; color: #475569;">' +
                            '<input type="checkbox" id="gexfEdgeArrowsToggle" checked style="cursor: pointer; margin: 0;">' +
                            '<span>Outward End Arrows</span>' +
+                           '</label></div>' +
+                           '<div style="margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; gap: 10px;" title="Show or hide background edges that cross between major replicon blocks (Shortcut: Cmd/Ctrl+Click the bottom-left Edges button)">' +
+                           '<label for="gexfCrossEdgesToggle" style="font-weight: 600; color: #333; cursor: pointer;">Cross-Replicon Edges:</label>' +
+                           '<label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; color: #475569;">' +
+                           '<input type="checkbox" id="gexfCrossEdgesToggle" checked style="cursor: pointer; margin: 0;">' +
+                           '<span>Show Inter-Block Links</span>' +
+                           '</label></div>' +
+                           '<div style="margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; gap: 10px;" title="Fade/mask unmarked background nodes and edges when Specialty Gene highlights are active">' +
+                           '<label for="gexfSpecMaskToggle" style="font-weight: 600; color: #333; cursor: pointer;">Specialty Gene Masking:</label>' +
+                           '<label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; color: #475569;">' +
+                           '<input type="checkbox" id="gexfSpecMaskToggle" checked style="cursor: pointer; margin: 0;">' +
+                           '<span>Mask Background</span>' +
                            '</label></div>' +
                            '<div style="margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; gap: 10px;" title="Stroke width (px) for default graph edges">' +
                            '<label for="gexfEdgeWeightInput" style="font-weight: 600; color: #333;">Default Edge Weight:</label>' +
@@ -1233,6 +1426,35 @@ var loadGexfDependencies = function(callback) {
                 }
             });
 
+            var refreshCrossEdgesVisuals = lang.hitch(this, function(showCross) {
+                var hideCross = !Boolean(showCross);
+                this.customHideCrossEdges = hideCross;
+                if (window.GexfJS && GexfJS.params) {
+                    GexfJS.params.hideCrossRepliconEdges = hideCross;
+                    if (hideCross && !GexfJS.params.showEdges) {
+                        GexfJS.params.showEdges = true;
+                    }
+                    if (window.updateButtonStates) window.updateButtonStates();
+                    if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel;
+                }
+            });
+
+            var refreshSpecMaskVisuals = lang.hitch(this, function(isEnabled) {
+                var enabled = Boolean(isEnabled);
+                this.customSpecialtyFade = enabled;
+                if (window.GexfJS && GexfJS.params) {
+                    GexfJS.params.specialtyFadeActive = enabled;
+                    if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel;
+                    var isSummaryView = Boolean(
+                        GexfJS.params.currentNode === -1 &&
+                        (!Array.isArray(this.multiSelectedNodeIndices) || this.multiSelectedNodeIndices.length === 0)
+                    );
+                    if (isSummaryView && this.itemDetailPanel && this.itemDetailPanel.customDisplayNode) {
+                        this.showDefaultSummary();
+                    }
+                }
+            });
+
             var refreshEdgeWeightVisuals = lang.hitch(this, function(weightVal) {
                 var parsed = parseFloat(weightVal);
                 var w = (!isNaN(parsed) && parsed > 0) ? parsed : 1.0;
@@ -1286,6 +1508,14 @@ var loadGexfDependencies = function(callback) {
                 if (evt && evt.target) refreshEdgeArrowsVisuals(evt.target.checked);
             }));
 
+            on(visualsMenuDiv, "#gexfCrossEdgesToggle:change", lang.hitch(this, function(evt) {
+                if (evt && evt.target) refreshCrossEdgesVisuals(evt.target.checked);
+            }));
+
+            on(visualsMenuDiv, "#gexfSpecMaskToggle:change", lang.hitch(this, function(evt) {
+                if (evt && evt.target) refreshSpecMaskVisuals(evt.target.checked);
+            }));
+
             on(visualsMenuDiv, "#gexfEdgeWeightSlider:input, #gexfEdgeWeightSlider:change", lang.hitch(this, function(evt) {
                 var numEl = visualsMenuDiv.querySelector('#gexfEdgeWeightInput');
                 if (numEl && evt && evt.target) numEl.value = evt.target.value;
@@ -1319,22 +1549,28 @@ var loadGexfDependencies = function(callback) {
                 var edgePicker = visualsMenuDiv.querySelector('#gexfEdgeColorPicker');
                 var hmToggle = visualsMenuDiv.querySelector('#gexfHeatmapEdgesToggle');
                 var arrowToggle = visualsMenuDiv.querySelector('#gexfEdgeArrowsToggle');
+                var crossToggle = visualsMenuDiv.querySelector('#gexfCrossEdgesToggle');
+                var specMaskToggle = visualsMenuDiv.querySelector('#gexfSpecMaskToggle');
                 var ewSlider = visualsMenuDiv.querySelector('#gexfEdgeWeightSlider');
                 var ewInput = visualsMenuDiv.querySelector('#gexfEdgeWeightInput');
                 var lblPicker = visualsMenuDiv.querySelector('#gexfLblColorPicker');
                 if (bgPicker) bgPicker.value = '#ffffff';
                 if (hlPicker) hlPicker.value = '#d500f9';
                 if (edgePicker) edgePicker.value = '#6e7681';
-                if (hmToggle) hmToggle.checked = false;
+                if (hmToggle) hmToggle.checked = true;
                 if (arrowToggle) arrowToggle.checked = true;
+                if (crossToggle) crossToggle.checked = true;
+                if (specMaskToggle) specMaskToggle.checked = true;
                 if (ewSlider) ewSlider.value = 1.0;
                 if (ewInput) ewInput.value = 1.0;
                 if (lblPicker) lblPicker.value = '#000000';
                 applyBgColor(null);
                 refreshHighlightVisuals(null);
                 refreshEdgeColorVisuals(null);
-                refreshHeatmapEdgesVisuals(false);
+                refreshHeatmapEdgesVisuals(true);
                 refreshEdgeArrowsVisuals(true);
+                refreshCrossEdgesVisuals(true);
+                refreshSpecMaskVisuals(true);
                 refreshEdgeWeightVisuals(1.0);
                 refreshLabelColorVisuals(null);
             }));
@@ -1516,12 +1752,166 @@ var loadGexfDependencies = function(callback) {
             this.watch("state", lang.hitch(this, "onSetState"));
         },
 
+        syncSelectToolbarUI: function(button) {
+            if (!window.GexfJS || !GexfJS.params) return;
+            var isActive = Boolean(GexfJS.params.boxSelectMode);
+            var tool = GexfJS.params.selectTool || this.customSelectTool || "box";
+            var radius = Math.max(6, Math.min(80, parseInt(GexfJS.params.brushRadius || this.customBrushRadius || 22, 10) || 22));
+            var isErase = Boolean(GexfJS.params.brushEraseMode);
+
+            var tb = document.getElementById("gexf-select-toolbar");
+            if (tb) {
+                tb.style.display = isActive ? "flex" : "none";
+                tb.style.borderLeftColor = (tool === "strand") ? "#0284c7" : (isErase && tool === "brush" ? "#dc2626" : "#8e24aa");
+            }
+
+            var btnBox = document.getElementById("gexf-sel-tool-box");
+            var btnBrush = document.getElementById("gexf-sel-tool-brush");
+            var btnStrand = document.getElementById("gexf-sel-tool-strand");
+            if (btnBox) btnBox.className = "gexf-sel-btn" + (tool === "box" ? " active" : "");
+            if (btnBrush) btnBrush.className = "gexf-sel-btn" + (tool === "brush" ? " active" : "");
+            if (btnStrand) btnStrand.className = "gexf-sel-btn" + (tool === "strand" ? " strand-active" : "");
+
+            var brushCtrls = document.getElementById("gexf-brush-controls");
+            if (brushCtrls) {
+                brushCtrls.style.display = (tool === "brush") ? "inline-flex" : "none";
+            }
+
+            var eraseBtn = document.getElementById("gexf-brush-erase-btn");
+            if (eraseBtn) {
+                eraseBtn.className = isErase ? "erase-active" : "";
+                eraseBtn.innerHTML = isErase ? "&minus; Erase" : "+ Paint";
+            }
+
+            var sizeSlider = document.getElementById("gexf-brush-size");
+            if (sizeSlider && String(sizeSlider.value) !== String(radius)) {
+                sizeSlider.value = String(radius);
+            }
+            var sizeVal = document.getElementById("gexf-brush-size-val");
+            if (sizeVal) {
+                sizeVal.textContent = radius + "px";
+            }
+
+            var hintEl = document.getElementById("gexf-select-hint");
+            if (hintEl) {
+                if (tool === "brush") {
+                    hintEl.innerHTML = "Click/drag to paint &middot; Alt erase &middot; [ ] size &middot; Space pan";
+                } else if (tool === "strand") {
+                    hintEl.innerHTML = "Click segment to toggle &middot; Alt remove &middot; Drag to pan";
+                } else {
+                    hintEl.innerHTML = "Drag box &middot; Shift add &middot; Alt subtract &middot; Space pan";
+                }
+            }
+
+            var selCount = Array.isArray(this.multiSelectedNodeIndices) ? this.multiSelectedNodeIndices.length : 0;
+            if (selCount === 0 && typeof GexfJS.params.currentNode === "number" && GexfJS.params.currentNode >= 0) {
+                selCount = 1;
+            }
+            var countBadge = document.getElementById("gexf-sel-count-badge");
+            if (countBadge) {
+                if (selCount > 0) {
+                    countBadge.style.display = "inline-block";
+                    countBadge.textContent = selCount + " sel";
+                } else {
+                    countBadge.style.display = "none";
+                }
+            }
+            var clearBtn = document.getElementById("gexf-sel-clear-btn");
+            if (clearBtn) {
+                clearBtn.style.display = selCount > 0 ? "inline-block" : "none";
+            }
+
+            var curStyle = "default";
+            if (GexfJS.spacePanActive) {
+                curStyle = GexfJS.dragOn ? "grabbing" : "grab";
+            } else if (isActive) {
+                curStyle = (tool === "strand")
+                    ? ((GexfJS.params.activeNode !== -1 && typeof GexfJS.params.activeNode === "number") ? "pointer" : "default")
+                    : "crosshair";
+            }
+            var carte = document.getElementById("carte");
+            if (carte) carte.style.cursor = curStyle;
+            document.body.style.cursor = curStyle;
+
+            var btnNode = button || (this.selectionActionBar && this.selectionActionBar._actions && this.selectionActionBar._actions.BoxSelect && this.selectionActionBar._actions.BoxSelect.button);
+            if (btnNode) {
+                domStyle.set(btnNode, {
+                    background: isActive ? "rgba(142, 36, 170, 0.28)" : "",
+                    borderRadius: isActive ? "4px" : "",
+                    boxShadow: isActive ? "inset 0 0 0 1px #8e24aa" : ""
+                });
+            }
+
+            if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel;
+        },
+
         startup: function(){
             if (this._started){ return; }
             this.inherited(arguments);
             
             // Bind resize to the window to handle outer layout changes
             this._resizeHandle = on(window, 'resize', lang.hitch(this, function(){ this.resize(); }));
+
+            // Bind keyboard shortcuts for SELECT tools ([ / ] brush radius, Space temporary pan, Esc exit SELECT mode)
+            this._selectKeyHandles = [
+                on(document, 'keydown', lang.hitch(this, function(evt) {
+                    if (!window.GexfJS || !GexfJS.params || !GexfJS.params.boxSelectMode) return;
+                    var tgt = evt.target || evt.srcElement;
+                    var tag = tgt && tgt.tagName ? tgt.tagName.toUpperCase() : "";
+                    var isTextInput = (
+                        tag === "TEXTAREA" ||
+                        tag === "SELECT" ||
+                        Boolean(tgt && tgt.isContentEditable) ||
+                        (tag === "INPUT" && tgt.type !== "range" && tgt.type !== "button" && tgt.type !== "checkbox")
+                    );
+                    if (isTextInput) return;
+
+                    if (evt.code === "Space" || evt.key === " " || evt.keyCode === 32) {
+                        evt.preventDefault();
+                        if (!GexfJS.spacePanActive) {
+                            GexfJS.spacePanActive = true;
+                            this.syncSelectToolbarUI();
+                        }
+                    } else if ((evt.key === "[" || evt.key === "]") && GexfJS.params.selectTool === "brush") {
+                        evt.preventDefault();
+                        var curR = parseInt(GexfJS.params.brushRadius || 22, 10) || 22;
+                        var delta = (evt.key === "[") ? -4 : 4;
+                        var nextR = Math.max(6, Math.min(80, curR + delta));
+                        if (window.setGexfBrushRadius) {
+                            window.setGexfBrushRadius(nextR);
+                        }
+                    } else if (evt.key === "Escape" || evt.keyCode === 27) {
+                        var ac = document.getElementById("autocomplete");
+                        if (ac && ac.offsetParent !== null) return;
+                        if (window.setGexfSelectMode) {
+                            window.setGexfSelectMode(false);
+                        }
+                    }
+                })),
+                on(document, 'keyup', lang.hitch(this, function(evt) {
+                    if (!window.GexfJS) return;
+                    if (evt.code === "Space" || evt.key === " " || evt.keyCode === 32) {
+                        if (GexfJS.spacePanActive) {
+                            GexfJS.spacePanActive = false;
+                            this.syncSelectToolbarUI();
+                        }
+                    } else if (evt.key === "Alt" || evt.keyCode === 18) {
+                        if (GexfJS.altKeyHeld) {
+                            GexfJS.altKeyHeld = false;
+                            if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel;
+                        }
+                    }
+                })),
+                on(window, 'blur', lang.hitch(this, function() {
+                    if (!window.GexfJS) return;
+                    var changed = Boolean(GexfJS.spacePanActive || GexfJS.altKeyHeld);
+                    GexfJS.spacePanActive = false;
+                    GexfJS.altKeyHeld = false;
+                    if (changed) {
+                        this.syncSelectToolbarUI();
+                    }
+                }))
+            ];
             
             if (this.treePane) this.treePane.startup();
             this.itemDetailPanel.startup();
@@ -1531,8 +1921,12 @@ var loadGexfDependencies = function(callback) {
         },
         
         destroy: function(){
-            // Clear resize listeners and rendering timers
+            // Clear resize listeners, keyboard handlers, and rendering timers
             if (this._resizeHandle){ this._resizeHandle.remove(); }
+            if (Array.isArray(this._selectKeyHandles)) {
+                this._selectKeyHandles.forEach(function(h) { if (h && h.remove) h.remove(); });
+                this._selectKeyHandles = null;
+            }
             if (window.GexfJS && GexfJS.timeRefresh) { clearInterval(GexfJS.timeRefresh); }
             if (this.phyloTree) {
                 try { this.phyloTree.destroy(); } catch (e) {}
@@ -1586,6 +1980,11 @@ var loadGexfDependencies = function(callback) {
             window.setLocusFilterMode = undefined;
             window.toggleLocusGenomeSpotlight = undefined;
             window.onBoxSelectNodes = undefined;
+            window.onModifyNodeSelection = undefined;
+            window.setGexfSelectMode = undefined;
+            window.setGexfSelectTool = undefined;
+            window.toggleGexfBrushErase = undefined;
+            window.setGexfBrushRadius = undefined;
             window.onAdditiveNodeClick = undefined;
             window.removeNodeFromSelection = undefined;
 
@@ -5028,11 +5427,15 @@ var loadGexfDependencies = function(callback) {
                 ? ' <span style="display:inline-block; padding:1px 7px; font-size:0.78em; background:#d32f2f; color:#fff; border-radius:10px; margin-left:6px;" title="' + markedNodeIds.length + ' nodes currently marked across ' + activeSpecKeys.length + ' category(ies)">' + markedNodeIds.length + ' marked</span>'
                 : (specData.loaded ? ' <span style="font-size:0.8em; font-weight:normal; color:#666; margin-left:4px;">(' + totalSpecNodes + ' nodes)</span>' : '');
 
+            var specFadeHeaderOn = (window.GexfJS && GexfJS.params && GexfJS.params.specialtyFadeActive !== false);
             html += '<details' + specOpenAttr + ' ontoggle="window.onSpecialtyDetailsToggle(this.open)" style="margin-bottom:10px; border:1px solid #d5dfe8; border-radius:5px; background:#fff;">';
             html += '<summary style="cursor:pointer; font-weight:bold; font-size:0.95em; color:#1f3a52; background:#f2f6fa; padding:6px 8px; border-radius:4px; outline:none; display:flex; align-items:center; justify-content:space-between;">';
             html += '<span><i class="fa icon-tags" style="color:#d32f2f; margin-right:4px;"></i> Specialty Genes' + specSpinner + specActiveBadge + '</span>';
             if (activeSpecKeys.length > 0) {
-                html += '<a href="javascript:void(0)" onclick="window.clearSpecialtyMarkers(event); return false;" style="font-size:0.8em; color:#a94442; font-weight:bold; text-decoration:none; margin-left:6px;" title="Clear all specialty gene markers">Clear &#10006;</a>';
+                html += '<span style="display:inline-flex; align-items:center; gap:6px; margin-left:6px;">';
+                html += '<a href="javascript:void(0)" onclick="window.toggleSpecialtyFade(' + (!specFadeHeaderOn) + ', event); return false;" style="font-size:0.78em; padding:1px 6px; border-radius:9px; font-weight:bold; text-decoration:none; ' + (specFadeHeaderOn ? 'background:#e8eef5; color:#334155; border:1px solid #cbd5e1;' : 'background:#fff; color:#64748b; border:1px dashed #cbd5e1;') + '" title="' + (specFadeHeaderOn ? 'Background masking ON (click to show full background colors alongside specialty markers)' : 'Background masking OFF (click to dim unmarked background nodes and edges)') + '">' + (specFadeHeaderOn ? 'Mask: On' : 'Mask: Off') + '</a>';
+                html += '<a href="javascript:void(0)" onclick="window.clearSpecialtyMarkers(event); return false;" style="font-size:0.8em; color:#a94442; font-weight:bold; text-decoration:none;" title="Clear all specialty gene markers">Clear &#10006;</a>';
+                html += '</span>';
             }
             html += '</summary>';
             html += '<div style="padding:6px 8px;">';
@@ -5114,10 +5517,10 @@ var loadGexfDependencies = function(callback) {
                 html += '<button type="button" onclick="window.toggleSpecialtyCardCollapse(event); return false;" style="padding:1px 8px; background:#fff; border:1px solid #e09ca3; border-radius:10px; color:#8e1d24; font-weight:bold; font-size:0.88em; cursor:pointer; flex-shrink:0;" title="' + (isCardCollapsed ? 'Expand Specialty Locus Explorer card' : 'Collapse browsing card while keeping Specialty Gene markers active on the graph') + '">' + (isCardCollapsed ? 'Expand &#9662;' : 'Collapse &#9652;') + '</button>';
                 html += '</div>';
 
-                // Compact quick controls strip (Dim unmarked + Select All)
+                // Compact quick controls strip (Mask background + Select All)
                 html += '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding-top:' + (isCardCollapsed ? '4px' : '0px') + ';' + (isCardCollapsed ? '' : ' margin-bottom:6px;') + '">';
-                html += '<label style="cursor:pointer; font-size:0.92em; color:#444; display:inline-flex; align-items:center; gap:4px; margin:0;" title="When no Graph Annotation phenomenon is active, dim unmarked nodes so Specialty Genes stand out">';
-                html += '<input type="checkbox" ' + (specFadeOn ? 'checked ' : '') + 'onchange="window.toggleSpecialtyFade(this.checked);" style="margin:0;"> Dim unmarked';
+                html += '<label style="cursor:pointer; font-size:0.92em; color:#334155; font-weight:600; display:inline-flex; align-items:center; gap:4px; margin:0;" title="Fade/mask unmarked background nodes and edges so highlighted Specialty Genes stand out (works in both Global and Locus Explorer views)">';
+                html += '<input type="checkbox" ' + (specFadeOn ? 'checked ' : '') + 'onchange="window.toggleSpecialtyFade(this.checked);" style="margin:0; cursor:pointer;"> Mask background';
                 html += '</label>';
                 if (markedNodeIds.length > 0) {
                     html += '<a href="javascript:void(0)" onclick="window.selectSpecialtyNodesInActionBar(); return false;" style="color:#1565c0; font-weight:bold; text-decoration:underline; font-size:0.92em;" title="Load all ' + markedNodeIds.length + ' marked Specialty Gene nodes into the Multi-Node Selection &amp; Action Bar (for PIN, Feature Group, or Feature List)">Select All (' + markedNodeIds.length + ' nodes)</a>';
@@ -5848,18 +6251,51 @@ var loadGexfDependencies = function(callback) {
                 : (hasPins ? 'Core Conservation Heatmap color layer active (click to switch to Pinned Manifest colors)' : 'Core Conservation Heatmap color layer active');
             var defLegendOpacity = isDefMuted ? '0.55' : '1.0';
 
+            var curConsPct = (window.GexfJS && GexfJS.params && typeof GexfJS.params.minConservationPct === 'number') ? GexfJS.params.minConservationPct : 0;
+            var consPassCount = 0;
+            if (curConsPct > 0 && window.GexfJS && GexfJS.graph && Array.isArray(GexfJS.graph.nodeList)) {
+                for (var cpi = 0; cpi < GexfJS.graph.nodeList.length; cpi++) {
+                    var cpn = GexfJS.graph.nodeList[cpi];
+                    if (cpn && ((typeof cpn.genomeConservationPct === 'number' ? cpn.genomeConservationPct : 100) + 1e-6 >= curConsPct)) {
+                        consPassCount++;
+                    }
+                }
+            }
+            var consStops = [
+                { pct: 0, label: 'All', bg: '#999ea6', border: '#737982', tip: 'Show all nodes (>0% conservation, including single-genome accessory)' },
+                { pct: 25, label: '&ge;25%', bg: '#e5d600', border: '#b5a800', tip: 'Filter graph to nodes conserved in at least 25% of genomes (click again to clear)' },
+                { pct: 50, label: '&ge;50%', bg: '#ff9e00', border: '#cc7e00', tip: 'Filter graph to nodes conserved in at least 50% of genomes (click again to clear)' },
+                { pct: 75, label: '&ge;75%', bg: '#ff5912', border: '#c93f05', tip: 'Filter graph to nodes conserved in at least 75% of genomes (soft core; click again to clear)' },
+                { pct: 100, label: '100%', bg: '#ee0e26', border: '#b3001c', tip: 'Filter graph to strict core nodes present in 100% of genomes (click again to clear)' }
+            ];
+
             html += '<div style="margin-bottom:14px;">';
-            html += '<h4 style="margin:0 0 3px 0; display:flex; align-items:center;">';
-            html += 'Core Conservation Heatmap <span style="font-weight:normal; font-size:0.85em; color:#666; margin-left:4px;">(Default Colors)</span>';
+            html += '<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">';
+            html += '<h4 style="margin:0; display:flex; align-items:center;">';
+            html += 'Core Conservation Heatmap <span style="font-weight:normal; font-size:0.85em; color:#666; margin-left:4px; opacity:' + defLegendOpacity + ';">(Default Colors)</span>';
             html += '<i class="' + defEyeIcon + '" style="' + defEyeStyle + '" onclick="window.toggleMuteDefaultColors();" title="' + defEyeTitle + '"></i>';
             html += '</h4>';
-            html += '<div style="font-size:0.78em; color:#555; display:flex; align-items:center; flex-wrap:wrap; gap:4px; transition:opacity 0.2s; opacity:' + defLegendOpacity + ';">';
-            html += '<span style="display:inline-block; width:10px; height:10px; background:#999; border-radius:2px; border:1px solid #777;"></span>Grey &rarr; ';
-            html += '<span style="display:inline-block; width:10px; height:10px; background:#e5e300; border-radius:2px; border:1px solid #b5b300;"></span>Yellow &rarr; ';
-            html += '<span style="display:inline-block; width:10px; height:10px; background:#ff7f00; border-radius:2px; border:1px solid #cc6600;"></span>Orange &rarr; ';
-            html += '<span style="display:inline-block; width:10px; height:10px; background:#ff0028; border-radius:2px; border:1px solid #b3001c;"></span>Red ';
-            html += '<span style="color:#666;">(increasingly conserved)</span>';
+            if (curConsPct > 0) {
+                html += '<a href="javascript:void(0)" onclick="window.toggleConservationThreshold(0, event); return false;" style="font-size:0.78em; padding:1px 7px; background:#d9534f; color:#fff; border-radius:10px; text-decoration:none; font-weight:bold; flex-shrink:0;" title="Clear conservation threshold filter and show all nodes">&ge;' + curConsPct + '% (' + consPassCount + ') &#10006;</a>';
+            }
             html += '</div>';
+            html += '<div style="font-size:0.78em; color:#334155; display:flex; align-items:center; flex-wrap:wrap; gap:3px;">';
+            consStops.forEach(function(st, sIdx) {
+                var isActStop = (curConsPct === st.pct && st.pct > 0) || (curConsPct === 0 && st.pct === 0);
+                var chipStyle = (st.pct > 0 && curConsPct === st.pct)
+                    ? 'display:inline-flex; align-items:center; gap:3px; padding:1px 5px; border-radius:4px; background:#e0f2fe; border:1.5px solid #0284c7; color:#0c4a6e; font-weight:bold; text-decoration:none; cursor:pointer;'
+                    : ((st.pct === 0 && curConsPct === 0)
+                        ? 'display:inline-flex; align-items:center; gap:3px; padding:1px 5px; border-radius:4px; background:#f1f5f9; border:1px solid #94a3b8; color:#1e293b; font-weight:600; text-decoration:none; cursor:pointer;'
+                        : 'display:inline-flex; align-items:center; gap:3px; padding:1px 5px; border-radius:4px; background:#ffffff; border:1px solid #dbe2ea; color:#475569; text-decoration:none; cursor:pointer;');
+                html += '<a href="javascript:void(0)" onclick="window.toggleConservationThreshold(' + st.pct + ', event); return false;" style="' + chipStyle + '" title="' + st.tip + '">';
+                html += '<span style="display:inline-block; width:9px; height:9px; background:' + st.bg + '; border-radius:2px; border:1px solid ' + st.border + '; opacity:' + (isActStop ? '1.0' : defLegendOpacity) + ';"></span>';
+                html += '<span>' + st.label + '</span></a>';
+                if (sIdx < consStops.length - 1) {
+                    html += '<span style="color:#94a3b8; font-size:0.9em;">&rarr;</span>';
+                }
+            });
+            html += '</div>';
+            html += '<div style="font-size:0.72em; color:#64748b; margin-top:2px;">Click any % threshold to filter nodes by genome conservation</div>';
             html += '</div>';
 
             var isMuted = !isPinsLayerActive;
@@ -6549,6 +6985,7 @@ var loadGexfDependencies = function(callback) {
                         // CRITICAL: Wipe temporary pins and restore only persistent user pins
                         this.rebuildPinnedElements(); 
                     }
+                    this.syncSelectToolbarUI();
                     this.showDefaultSummary();
                     return;
                 }
@@ -6557,6 +6994,7 @@ var loadGexfDependencies = function(callback) {
                 if (!node) return;
 
                 this.multiSelectedNodeIndices = [nodeIndex];
+                this.syncSelectToolbarUI();
                 
                 // Save active phenomenon &/or focused specialty locus context so the user can return to their exact locus after inspecting a gene
                 var hasFocusedSpecLocus = (typeof GexfJS.params.activeSpecialtyLocusIndex === 'number' && GexfJS.params.activeSpecialtyLocusIndex >= 0);
@@ -6631,31 +7069,112 @@ var loadGexfDependencies = function(callback) {
                 }
             });
 
-            window.onBoxSelectNodes = lang.hitch(this, function(boxedIndices, isAdditive) {
-                if (!window.GexfJS || !GexfJS.graph) return;
-                var incoming = Array.isArray(boxedIndices) ? boxedIndices : [];
-                var current = Array.isArray(this.multiSelectedNodeIndices) ? this.multiSelectedNodeIndices.slice() : [];
+            window.setGexfSelectMode = lang.hitch(this, function(isActive, button) {
+                if (!window.GexfJS || !GexfJS.params) return;
+                GexfJS.params.boxSelectMode = Boolean(isActive);
+                if (!isActive) {
+                    GexfJS.spacePanActive = false;
+                    GexfJS.boxSelecting = false;
+                    GexfJS.brushSelecting = false;
+                    GexfJS.selectionBox = null;
+                    GexfJS.brushHitMap = null;
+                    GexfJS.brushHitList = null;
+                }
+                this.syncSelectToolbarUI(button);
+            });
 
-                if (!isAdditive) {
-                    current = incoming.slice();
-                } else {
-                    if (current.length === 0 && typeof GexfJS.params.currentNode === 'number' && GexfJS.params.currentNode >= 0) {
-                        current.push(GexfJS.params.currentNode);
+            window.setGexfSelectTool = lang.hitch(this, function(toolName) {
+                if (!window.GexfJS || !GexfJS.params) return;
+                var validTool = (toolName === "brush" || toolName === "strand") ? toolName : "box";
+                this.customSelectTool = validTool;
+                GexfJS.params.selectTool = validTool;
+                GexfJS.params.boxSelectMode = true;
+                this.syncSelectToolbarUI();
+            });
+
+            window.toggleGexfBrushErase = lang.hitch(this, function() {
+                if (!window.GexfJS || !GexfJS.params) return;
+                GexfJS.params.brushEraseMode = !GexfJS.params.brushEraseMode;
+                this.syncSelectToolbarUI();
+            });
+
+            window.setGexfBrushRadius = lang.hitch(this, function(val) {
+                if (!window.GexfJS || !GexfJS.params) return;
+                var r = Math.max(6, Math.min(80, parseInt(val, 10) || 22));
+                this.customBrushRadius = r;
+                GexfJS.params.brushRadius = r;
+                this.syncSelectToolbarUI();
+            });
+
+            window.onModifyNodeSelection = lang.hitch(this, function(incomingIndices, mode) {
+                if (!window.GexfJS || !GexfJS.graph) return;
+                var op = mode || "replace";
+                var rawIncoming = Array.isArray(incomingIndices) ? incomingIndices : [];
+                var maxLen = GexfJS.graph.nodeList ? GexfJS.graph.nodeList.length : 0;
+                var incoming = [];
+                var inSet = {};
+                for (var i = 0; i < rawIncoming.length; i++) {
+                    var idx = rawIncoming[i];
+                    if (typeof idx === "number" && idx >= 0 && idx < maxLen && !inSet[idx]) {
+                        inSet[idx] = true;
+                        incoming.push(idx);
                     }
-                    incoming.forEach(function(idx) {
-                        if (current.indexOf(idx) === -1) {
-                            current.push(idx);
+                }
+
+                var current = Array.isArray(this.multiSelectedNodeIndices) ? this.multiSelectedNodeIndices.slice() : [];
+                if (op !== "replace" && current.length === 0 && typeof GexfJS.params.currentNode === "number" && GexfJS.params.currentNode >= 0) {
+                    current.push(GexfJS.params.currentNode);
+                }
+                var wasEmpty = (current.length === 0);
+
+                if (op === "replace") {
+                    current = incoming.slice();
+                } else if (op === "add") {
+                    var curSetAdd = {};
+                    current.forEach(function(cIdx) { curSetAdd[cIdx] = true; });
+                    incoming.forEach(function(nIdx) {
+                        if (!curSetAdd[nIdx]) {
+                            curSetAdd[nIdx] = true;
+                            current.push(nIdx);
                         }
                     });
+                } else if (op === "subtract") {
+                    if (incoming.length > 0 && current.length > 0) {
+                        current = current.filter(function(cIdx) { return !inSet[cIdx]; });
+                    }
+                } else if (op === "toggle") {
+                    if (incoming.length > 0) {
+                        var curSetTog = {};
+                        current.forEach(function(cIdx) { curSetTog[cIdx] = true; });
+                        var allPresent = incoming.every(function(nIdx) { return Boolean(curSetTog[nIdx]); });
+                        if (allPresent) {
+                            current = current.filter(function(cIdx) { return !inSet[cIdx]; });
+                        } else {
+                            incoming.forEach(function(nIdx) {
+                                if (!curSetTog[nIdx]) {
+                                    curSetTog[nIdx] = true;
+                                    current.push(nIdx);
+                                }
+                            });
+                        }
+                    }
                 }
 
                 this.multiSelectedNodeIndices = current;
                 if (current.length === 0) {
-                    if (!isAdditive) {
+                    if (op === "replace" || !wasEmpty) {
                         window.displayNode(-1);
+                    } else {
+                        this.syncSelectToolbarUI();
                     }
                 } else {
                     this.applyMultiNodeSelection();
+                }
+            });
+
+            window.onBoxSelectNodes = lang.hitch(this, function(boxedIndices, isAdditive) {
+                if (window.onModifyNodeSelection) {
+                    window.onModifyNodeSelection(boxedIndices, isAdditive ? "add" : "replace");
                 }
             });
 
@@ -6744,8 +7263,9 @@ var loadGexfDependencies = function(callback) {
             GexfJS.params.muteDefaultColors = false;
             GexfJS.params.highlightColorOverride = this.customHlColor || null;
             GexfJS.params.edgeColorOverride = this.customEdgeColor || null;
-            GexfJS.params.heatmapEdges = Boolean(this.customHeatmapEdges);
+            GexfJS.params.heatmapEdges = (this.customHeatmapEdges !== false) && !this.customEdgeColor;
             GexfJS.params.showEdgeArrows = (this.customEdgeArrows !== false);
+            GexfJS.params.hideCrossRepliconEdges = Boolean(this.customHideCrossEdges);
             GexfJS.params.labelColorOverride = this.customLblColor || null;
             GexfJS.params.defaultEdgeWidth = this.customEdgeWidth || 1.0;
             if (this.customBgColor) {
@@ -6775,17 +7295,23 @@ var loadGexfDependencies = function(callback) {
             GexfJS.params.specialtyLocusVisitActive = false;
             this._activeHighlightedPathKey = null;
             GexfJS.params.boxSelectMode = false;
+            GexfJS.params.selectTool = this.customSelectTool || "box";
+            GexfJS.params.brushRadius = this.customBrushRadius || 22;
+            GexfJS.params.brushEraseMode = false;
+            GexfJS.spacePanActive = false;
+            GexfJS.altKeyHeld = false;
             this.savedPhenomenonContext = null;
             GexfJS.params.activeGenomeFilter = {};
             GexfJS.params.activeContigFilter = {};
             GexfJS.params.activeBlockFilter = {};
             GexfJS.params.activePinFilter = {};
+            GexfJS.params.minConservationPct = 0;
             GexfJS.params.activeSpecialtyCategories = {};
             GexfJS.params.specialtyNodeMarkers = {};
             GexfJS.params.specialtyLoci = [];
             GexfJS.params.activeSpecialtyLocusIndex = -1;
             GexfJS.params.specialtySpotlightContigs = {};
-            if (typeof GexfJS.params.specialtyFadeActive === 'undefined') GexfJS.params.specialtyFadeActive = true;
+            GexfJS.params.specialtyFadeActive = (this.customSpecialtyFade !== false);
             this.expandedGenomes = {};
             this.guideExpanded = false;
             this.specialtySectionExpanded = false;
@@ -6965,10 +7491,40 @@ var loadGexfDependencies = function(callback) {
                 this.showDefaultSummary();
             });
 
-            window.toggleSpecialtyFade = lang.hitch(this, function(isChecked) {
+            window.toggleSpecialtyFade = lang.hitch(this, function(isChecked, evt) {
+                if (evt && evt.stopPropagation) evt.stopPropagation();
+                if (evt && evt.preventDefault) evt.preventDefault();
                 if (!window.GexfJS || !GexfJS.params) return;
-                GexfJS.params.specialtyFadeActive = Boolean(isChecked);
+                var enabled = Boolean(isChecked);
+                this.customSpecialtyFade = enabled;
+                GexfJS.params.specialtyFadeActive = enabled;
+                if (this.visualsMenuDiv) {
+                    var smEl = this.visualsMenuDiv.querySelector('#gexfSpecMaskToggle');
+                    if (smEl) smEl.checked = enabled;
+                }
                 if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel;
+                var isSummaryView = Boolean(
+                    GexfJS.params.currentNode === -1 &&
+                    (!Array.isArray(this.multiSelectedNodeIndices) || this.multiSelectedNodeIndices.length === 0)
+                );
+                if (isSummaryView && this.itemDetailPanel && this.itemDetailPanel.customDisplayNode) {
+                    this.showDefaultSummary();
+                }
+            });
+
+            window.toggleConservationThreshold = lang.hitch(this, function(pctVal, evt) {
+                if (evt && evt.stopPropagation) evt.stopPropagation();
+                if (evt && evt.preventDefault) evt.preventDefault();
+                if (!window.GexfJS || !GexfJS.params) return;
+                var parsed = parseFloat(pctVal);
+                var target = (!isNaN(parsed) && parsed > 0) ? parsed : 0;
+                if (target > 0 && GexfJS.params.minConservationPct === target) {
+                    GexfJS.params.minConservationPct = 0;
+                } else {
+                    GexfJS.params.minConservationPct = target;
+                }
+                if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel;
+                this.showDefaultSummary();
             });
 
             window.selectSpecialtyNodesInActionBar = lang.hitch(this, function() {
@@ -7238,6 +7794,7 @@ var loadGexfDependencies = function(callback) {
             });
 
             startGraphViewer(gexf_dom);
+            if (window.updateButtonStates) window.updateButtonStates();
             this._phenomenonDataCache = {};
             this.initEdgeFlowDirections();
             this._activeTreeCladeGenomes = null;
@@ -7255,6 +7812,42 @@ var loadGexfDependencies = function(callback) {
                     var palette = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf'];
                     var colorIndex = 0;
 
+                    // Identify all Replicon Bridge & Mobile Cassette nodes and their incident attachment edges so every edge
+                    // touching a Replicon Bridge or Mobile Cassette node consistently inherits that manifest class color
+                    // (with Replicon Bridge taking precedence if an edge bridges both).
+                    var rbNodeSet = {};
+                    var mcNodeSet = {};
+                    var stickyEdgeClass = {};
+                    if (typeof blockAttrId !== 'undefined' && GexfJS.graph && GexfJS.graph.nodeList) {
+                        GexfJS.graph.nodeList.forEach(function(node) {
+                            if (node && node.attributes && node.attributes[blockAttrId]) {
+                                var bTokens = String(node.attributes[blockAttrId]).split(',').map(function(s) { return s.trim(); });
+                                if (bTokens.indexOf('Replicon Bridge') !== -1) {
+                                    rbNodeSet[node.id] = true;
+                                }
+                                if (bTokens.indexOf('Mobile Cassette') !== -1) {
+                                    mcNodeSet[node.id] = true;
+                                }
+                            }
+                        });
+                    }
+                    if (GexfJS.graph && Array.isArray(GexfJS.graph.edgeList)) {
+                        GexfJS.graph.edgeList.forEach(function(eObj) {
+                            if (!eObj) return;
+                            var sNode = GexfJS.graph.nodeList[eObj.source];
+                            var tNode = GexfJS.graph.nodeList[eObj.target];
+                            var touchesRb = Boolean((sNode && rbNodeSet[sNode.id]) || (tNode && rbNodeSet[tNode.id]));
+                            var touchesMc = Boolean((sNode && mcNodeSet[sNode.id]) || (tNode && mcNodeSet[tNode.id]));
+                            if (touchesRb) {
+                                stickyEdgeClass[eObj.id] = 'Replicon Bridge';
+                                if (eObj.blocks) eObj.blocks['Replicon Bridge'] = true;
+                            } else if (touchesMc) {
+                                stickyEdgeClass[eObj.id] = 'Mobile Cassette';
+                                if (eObj.blocks) eObj.blocks['Mobile Cassette'] = true;
+                            }
+                        });
+                    }
+
                     this.graphSummary['block_manifest'].forEach(function(blockName) {
                         var elementsToPin = {};
                         var applied = false;
@@ -7262,19 +7855,34 @@ var loadGexfDependencies = function(callback) {
                         // Find all nodes belonging to this block (including multi-block paralog hubs)
                         if (typeof blockAttrId !== 'undefined' && GexfJS.graph && GexfJS.graph.nodeList) {
                             GexfJS.graph.nodeList.forEach(function(node) {
-                                if (node.attributes && node.attributes[blockAttrId] && String(node.attributes[blockAttrId]).split(',').indexOf(blockName) !== -1) {
-                                    elementsToPin['n_' + node.id] = true;
-                                    applied = true;
+                                if (node.attributes && node.attributes[blockAttrId]) {
+                                    var nTokens = String(node.attributes[blockAttrId]).split(',').map(function(s) { return s.trim(); });
+                                    if (nTokens.indexOf(blockName) !== -1) {
+                                        elementsToPin['n_' + node.id] = true;
+                                        applied = true;
+                                    }
                                 }
                             });
                         }
 
-                        // Also include edges belonging to this block (so edge-level Replicon Bridge / block paths are pinned)
+                        // Include edges belonging to this block; edges touching any Replicon Bridge or Mobile Cassette node
+                        // belong strictly to that cross-replicon class so attachment edges share its pinned color.
                         if (typeof edgeBlockAttrId !== 'undefined' && GexfJS.path_highlights && GexfJS.path_highlights[edgeBlockAttrId]) {
                             var matchingEdges = GexfJS.path_highlights[edgeBlockAttrId][blockName];
                             if (matchingEdges) {
                                 for (var edgeId in matchingEdges) {
+                                    if (stickyEdgeClass[edgeId] && stickyEdgeClass[edgeId] !== blockName) {
+                                        continue;
+                                    }
                                     elementsToPin['e_' + edgeId] = true;
+                                    applied = true;
+                                }
+                            }
+                        }
+                        if (blockName === 'Replicon Bridge' || blockName === 'Mobile Cassette') {
+                            for (var stEid in stickyEdgeClass) {
+                                if (stickyEdgeClass[stEid] === blockName) {
+                                    elementsToPin['e_' + stEid] = true;
                                     applied = true;
                                 }
                             }
@@ -7301,6 +7909,7 @@ var loadGexfDependencies = function(callback) {
 
             this.initPhyloTree();
             this.resize();
+            this.syncSelectToolbarUI();
             GexfJS.timeRefresh = setInterval(window.traceMap, 60);
             this.showDefaultSummary();
 
@@ -7405,6 +8014,7 @@ var loadGexfDependencies = function(callback) {
                 ? ("Node: " + (selectedNodes[0].node.label || selectedNodes[0].node.id))
                 : ("Selected Nodes (" + selectedNodes.length + ")");
             delete GexfJS.oldParams.zoomLevel;
+            this.syncSelectToolbarUI();
 
             var featureAttrIndex = GexfJS._node_attr_value ? GexfJS._node_attr_value["features"] : null;
             var fallbackRecords = [];
@@ -7598,7 +8208,8 @@ var loadGexfDependencies = function(callback) {
             html += '<div><b>Contigs:</b> ' + allContigIds.length + '</div>';
             html += '</div>';
             html += '<div style="font-size:0.78em; color:#555; background:rgba(255,255,255,0.7); padding:5px 7px; border-radius:3px; line-height:1.35;">';
-            html += '<div>&bull; <b>Add / Toggle Nodes:</b> <code>Shift+Click</code> or <code>Cmd/Ctrl+Click</code> a node, or <code>Shift+Drag</code> a box.</div>';
+            html += '<div>&bull; <b>Selection Tools (SELECT):</b> Switch between <b>Box</b>, <b>Brush</b> (paint angled/curved strands), and <b>Strand</b> (1-click collinear segment).</div>';
+            html += '<div>&bull; <b>Add / Remove Nodes:</b> <code>Shift/Cmd+Click</code> to toggle, <code>Alt+Click/Drag</code> to subtract, or <code>Space+Drag</code> to pan.</div>';
             html += '<div>&bull; <b>View Tables:</b> Click <b>FEATURES</b> (' + totalFeatureCount + ') or <b>GENOMES</b> (' + allGenomeIds.length + ') on the Action Bar.</div>';
             html += '<div>&bull; <b>Create Group:</b> Click <b>GROUP</b> on the Action Bar to create a <b>Feature Group</b> (' + totalFeatureCount + ') or <b>Genome Group</b> (' + allGenomeIds.length + ').</div>';
             html += '<div>&bull; <b>Pin Selection:</b> Click <b>PIN</b> on the Action Bar to color and save this selection.</div>';
