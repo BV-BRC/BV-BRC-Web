@@ -553,12 +553,18 @@ class PhyloTreeSvg extends PhyloTreeBase {
 
 	update_selection_class() {
 		if (!this.svg) return;
-		const hasSel = Boolean(this.branch_highlight || (this.focus_tips && this.focus_tips.length > 0));
+		const hasMultiBranch = Boolean(this.branch_highlights && this.branch_highlights.length > 0);
+		const hasSel = Boolean(hasMultiBranch || this.branch_highlight || (this.focus_tips && this.focus_tips.length > 0));
 		this.svg.classList.toggle('has_selection', hasSel);
 	}
 
-	highlight_branch(node_id=null) {
-		if (this.branch_highlight && this.node_by_id[this.branch_highlight]) {
+	highlight_branches(node_ids = null) {
+		if (this._highlighted_node_set) {
+			for (const prevId of this._highlighted_node_set) {
+				const prevNode = this.node_by_id[prevId];
+				if (prevNode) prevNode.highlight_branch(false);
+			}
+		} else if (this.branch_highlight && this.node_by_id[this.branch_highlight]) {
 			this.node_by_id[this.branch_highlight].highlight_branch(false);
 			if (this.node_highlight_mode & PhyloTreeSvg.Descendants) {
 				const des_nodes = [];
@@ -568,32 +574,47 @@ class PhyloTreeSvg extends PhyloTreeBase {
 				}
 			}
 		}
-		if (node_id == this.branch_highlight) {
-			this.branch_highlight = null;
-			this.update_selection_class();
-			this.show_branch_selected_info(null);
-			return false; //toggle branch that is already highlighted
+
+		this._highlighted_node_set = new Set();
+		const validIds = [];
+		for (const nid of (node_ids || [])) {
+			if (nid && this.node_by_id[nid] && !validIds.includes(nid)) {
+				validIds.push(nid);
+			}
 		}
-		if (node_id && this.node_by_id[node_id]) {
-			const node = this.node_by_id[node_id];
-			if (this.node_highlight_mode & PhyloTreeSvg.Ancestor)
+
+		for (const nid of validIds) {
+			const node = this.node_by_id[nid];
+			if (!node) continue;
+			if (this.node_highlight_mode & PhyloTreeSvg.Ancestor) {
 				node.highlight_branch(true);
+				this._highlighted_node_set.add(nid);
+			}
 			if (this.node_highlight_mode & PhyloTreeSvg.Descendants) {
 				const des_nodes = [];
 				node.get_descendant_nodes(des_nodes);
 				for (const des_node of des_nodes) {
 					des_node.highlight_branch(true);
+					this._highlighted_node_set.add(des_node.id);
 				}
 			}
-			this.branch_highlight = node_id;
-			this.update_selection_class();
-			this.show_branch_selected_info(node_id);
-			return true;
 		}
-		this.branch_highlight = null;
+
+		this.branch_highlights = validIds;
+		this.branch_highlight = validIds.length > 0 ? validIds[validIds.length - 1] : null;
 		this.update_selection_class();
-		this.show_branch_selected_info(null);
-		return false;
+		this.show_branch_selected_info(this.branch_highlight);
+		return validIds.length > 0;
+	}
+
+	highlight_branch(node_id=null) {
+		if (!node_id) {
+			return this.highlight_branches([]);
+		}
+		if (node_id == this.branch_highlight && (!this.branch_highlights || this.branch_highlights.length <= 1)) {
+			return this.highlight_branches([]); // toggle branch that is already highlighted
+		}
+		return this.highlight_branches([node_id]);
 	}
 
 	show_branch_selected_info(node_id, force = false) {
@@ -871,7 +892,7 @@ class PhyloTreeSvg extends PhyloTreeBase {
 	}
 
 	hover_tip(genome_id, on) {
-		if (genome_id === this.branch_highlight)
+		if (genome_id === this.branch_highlight || (this._highlighted_node_set && this._highlighted_node_set.has(genome_id)))
 			return;
 		const node = this.node_by_id[genome_id];
 		if (node)
@@ -939,7 +960,11 @@ class PhyloNodeSvg extends PhyloNodeBase {
 		this.branch = document.createElementNS(ns, "path");
 		this.branch.classList.add('branch');
 		this.branch.dataset.nodeId = this.id;
-		this.branch.onclick = () => this.tree.emit('node-click', {node_id: this.id});
+		this.branch.onclick = (event) => this.tree.emit('node-click', {
+			node_id: this.id,
+			event,
+			additive: Boolean(event && (event.metaKey || event.ctrlKey || event.shiftKey))
+		});
 		this.branch.addEventListener('mouseenter', () => this.tree.emit('node-hover', {node_id: this.id, on: true}));
 		this.branch.addEventListener('mouseleave', () => this.tree.emit('node-hover', {node_id: this.id, on: false}));
 		this.group.appendChild(this.branch);
@@ -954,7 +979,11 @@ class PhyloNodeSvg extends PhyloNodeBase {
 			el.setAttribute('cx', '0');
 			el.setAttribute('cy', '0');
 		}
-		el.onclick = () => this.tree.emit('node-click', {node_id: this.id});
+		el.onclick = (event) => this.tree.emit('node-click', {
+			node_id: this.id,
+			event,
+			additive: Boolean(event && (event.metaKey || event.ctrlKey || event.shiftKey))
+		});
 		el.addEventListener('mouseenter', (e) => {
 			if (el.dataset.tooltip)
 				this.tree.show_glyph_tooltip(e, el.dataset.tooltip);
@@ -1015,7 +1044,11 @@ class PhyloNodeSvg extends PhyloNodeBase {
 		this.labelDisplay.setAttribute('dx', 8);
 		this.labelDisplay.setAttribute('dy', 3.5); 
 		this.labelDisplay.textContent = this.id;
-		this.labelDisplay.onclick = () => this.tree.emit('node-click', {node_id: this.id});
+		this.labelDisplay.onclick = (event) => this.tree.emit('node-click', {
+			node_id: this.id,
+			event,
+			additive: Boolean(event && (event.metaKey || event.ctrlKey || event.shiftKey))
+		});
 		this.labelDisplay.addEventListener('mouseenter', (e) => {
 			if (this.marker && this.marker.dataset.tooltip)
 				this.tree.show_glyph_tooltip(e, this.marker.dataset.tooltip);

@@ -27,7 +27,7 @@ define([
 var loadGexfDependencies = function(callback) {
         var stylesToLoad =[
             '/vendor/gexf-js/styles/jquery-ui-1.10.3.custom.min.css',
-            '/vendor/gexf-js/styles/gexfjs.css?v=20261214a',
+            '/vendor/gexf-js/styles/gexfjs.css?v=20261214b',
             '/js/p3/resources/phylotree.css'
         ];
 
@@ -59,7 +59,7 @@ var loadGexfDependencies = function(callback) {
             '/vendor/gexf-js/js/jquery-2.0.2.min.js',
             '/vendor/gexf-js/js/jquery-ui-1.10.4.custom.min.js',
             '/vendor/gexf-js/js/jquery.mousewheel.min.js',
-            '/vendor/gexf-js/js/gexfjs.js?v=20261214a'
+            '/vendor/gexf-js/js/gexfjs.js?v=20261214b'
         ];
         
         var loadScript = function(index) {
@@ -1149,6 +1149,52 @@ var loadGexfDependencies = function(callback) {
                 false
             ],
             [
+                "CopySelection",
+                "fa icon-clipboard2 fa-2x",
+                {
+                    label: "COPY",
+                    ignoreDataType: true,
+                    multiple: true,
+                    validTypes: ["*"],
+                    max: 0,
+                    tooltip: "Copy Selection to Clipboard (Family IDs, Function Descriptions, Feature IDs, or TSV Table)",
+                    validContainerTypes: ["feature_data", "genome_data"]
+                },
+                function(selection, container, button) {
+                    if (!this.copyMenu || !this.copyMenuDiv) return;
+                    var copyData = this.getCopySelectionData();
+                    var hdrEl = this.copyMenuDiv.querySelector("#gexfCopyHeader");
+                    if (hdrEl) {
+                        var nCnt = copyData.nodeRows.length;
+                        var fCnt = copyData.featureIdList.length;
+                        hdrEl.textContent = "Copy Selection (" + nCnt + (nCnt === 1 ? " node" : " nodes") + (fCnt > 0 ? (", " + fCnt + (fCnt === 1 ? " feature" : " features")) : "") + ") as...";
+                    }
+                    var setBadge = lang.hitch(this, function(sel, count) {
+                        var el = this.copyMenuDiv.querySelector(sel);
+                        if (el) el.textContent = "(" + count + ")";
+                    });
+                    setBadge("#gexfCopyCountFam", copyData.familyList.length);
+                    setBadge("#gexfCopyCountFunc", copyData.functionList.length);
+                    setBadge("#gexfCopyCountFeat", copyData.featureIdList.length);
+                    setBadge("#gexfCopyCountRows", copyData.featureRows.length);
+                    setBadge("#gexfCopyCountNodes", copyData.nodeRows.length);
+
+                    if (this._copyMenuAutoCloseTimer) {
+                        clearTimeout(this._copyMenuAutoCloseTimer);
+                    }
+                    var targetBtn = button || (this.selectionActionBar._actions.CopySelection && this.selectionActionBar._actions.CopySelection.button);
+                    popup.open({
+                        popup: this.copyMenu,
+                        around: targetBtn,
+                        orient: ["before-centered", "above", "below"]
+                    });
+                    this._copyMenuAutoCloseTimer = setTimeout(lang.hitch(this, function() {
+                        if (this.copyMenu) popup.close(this.copyMenu);
+                    }), 4500);
+                },
+                false
+            ],
+            [
             "LabelSettings",
                 "fa icon-tag fa-2x", 
                 {
@@ -1691,6 +1737,48 @@ var loadGexfDependencies = function(callback) {
             on(labelMenuDiv, "#gexfLabelCancel:click", lang.hitch(this, function() {
                 popup.close(this.labelMenu);
             }));
+
+            // --- 4. Copy Selection Menu (matches BV-BRC CopyTooltipDialog styling) ---
+            var copyRowStyle = 'padding: 5px 10px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 0.92em; border-radius: 2px;';
+            var copyBadgeStyle = 'color: #64748b; font-size: 0.88em; font-weight: normal;';
+            var copyMenuDiv = domConstruct.create("div", {
+                innerHTML: '<div style="min-width: 270px; white-space: nowrap; font-family: inherit;">' +
+                           '<div id="gexfCopyHeader" style="background: #09456f; color: #fff; margin: 0 0 4px 0; padding: 5px 10px; text-align: center; font-weight: bold; font-size: 0.92em;">Copy Selection as...</div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="family_ids" style="' + copyRowStyle + '" title="Copy unique Family IDs (e.g. PGF / PLF), one per line"><span>Family ID List</span><span id="gexfCopyCountFam" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="function_descs" style="' + copyRowStyle + '" title="Copy unique Function Descriptions, one per line"><span>Function Description List</span><span id="gexfCopyCountFunc" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="feature_ids" style="' + copyRowStyle + '" title="Copy all Feature IDs (BV-BRC / PATRIC IDs), one per line"><span>Feature ID List</span><span id="gexfCopyCountFeat" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div style="border-top: 1px solid #cbd5e1; margin: 4px 4px;"></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="table_core_w_header" style="' + copyRowStyle + '" title="Copy 3-column TSV table: Feature ID, Family ID, Function Description (with header row)"><span>Table: Feature, Family &amp; Function (with headers)</span><span id="gexfCopyCountRows" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="table_core_wo_header" style="' + copyRowStyle + '" title="Copy 3-column TSV table: Feature ID, Family ID, Function Description (without header row)"><span>Table: Feature, Family &amp; Function (without headers)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="table_full_w_header" style="' + copyRowStyle + '" title="Copy full feature TSV table including Gene, Genome ID, Genome Name, Contig ID, and Node ID"><span>Table: All Feature Columns (with headers)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="table_nodes_w_header" style="' + copyRowStyle + '" title="Copy 1-row-per-node TSV summary: Node ID, Family ID, Function Description, Genomes, Features, Feature IDs"><span>Table: Node Summary (with headers)</span><span id="gexfCopyCountNodes" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '</div>'
+            });
+            this.copyMenuDiv = copyMenuDiv;
+            this.copyMenu = new TooltipDialog({
+                content: copyMenuDiv,
+                onMouseEnter: lang.hitch(this, function() {
+                    if (this._copyMenuAutoCloseTimer) {
+                        clearTimeout(this._copyMenuAutoCloseTimer);
+                        this._copyMenuAutoCloseTimer = null;
+                    }
+                }),
+                onMouseLeave: lang.hitch(this, function() {
+                    if (this.copyMenu) popup.close(this.copyMenu);
+                })
+            });
+
+            on(copyMenuDiv, "click", lang.hitch(this, function(evt) {
+                var el = evt && evt.target;
+                while (el && el !== copyMenuDiv && (!el.getAttribute || !el.getAttribute("data-copy-mode"))) {
+                    el = el.parentNode;
+                }
+                var mode = (el && el.getAttribute) ? el.getAttribute("data-copy-mode") : null;
+                if (mode) {
+                    this.executeGraphCopy(mode);
+                    popup.close(this.copyMenu);
+                }
+            }));
             
 
             // 0. Create the Left Pane (Coordinated Phylogenetic Tree — starts closed; opened via ActionBar TREE button)
@@ -1750,6 +1838,264 @@ var loadGexfDependencies = function(callback) {
 
             this.setupActions();
             this.watch("state", lang.hitch(this, "onSetState"));
+        },
+
+        getCopySelectionData: function() {
+            var empty = {
+                familyList: [],
+                functionList: [],
+                featureIdList: [],
+                featureRows: [],
+                nodeRows: []
+            };
+            if (!window.GexfJS || !GexfJS.graph || !Array.isArray(GexfJS.graph.nodeList)) {
+                return empty;
+            }
+
+            var cleanCell = function(val) {
+                return String(val == null ? "" : val).replace(/[\t\r\n]+/g, " ").trim();
+            };
+
+            var indices = [];
+            var seenIdx = {};
+            var pushIdx = function(idx) {
+                if (typeof idx === "number" && idx >= 0 && idx < GexfJS.graph.nodeList.length && !seenIdx[idx]) {
+                    seenIdx[idx] = true;
+                    indices.push(idx);
+                }
+            };
+
+            if (Array.isArray(this.multiSelectedNodeIndices) && this.multiSelectedNodeIndices.length > 0) {
+                this.multiSelectedNodeIndices.forEach(pushIdx);
+            } else if (GexfJS.params && typeof GexfJS.params.currentNode === "number" && GexfJS.params.currentNode >= 0) {
+                pushIdx(GexfJS.params.currentNode);
+            } else if (GexfJS.params && GexfJS.params.activeNodes && Array.isArray(GexfJS.graph.nodeIndexById)) {
+                Object.keys(GexfJS.params.activeNodes).forEach(function(nid) {
+                    var found = GexfJS.graph.nodeIndexById.indexOf(String(nid));
+                    if (found >= 0) pushIdx(found);
+                });
+            }
+
+            var apiByFid = {};
+            (this.selection || []).forEach(function(rec) {
+                if (!rec) return;
+                if (rec.patric_id) apiByFid[String(rec.patric_id).trim()] = rec;
+                if (rec.feature_id) apiByFid[String(rec.feature_id).trim()] = rec;
+            });
+
+            var nav = GexfJS._node_attr_value || {};
+            var famAttrId = nav["family"] || nav["pgfam_id"] || nav["plfam_id"] || nav["figfam_id"];
+            var funcAttrId = nav["function"] || nav["product"];
+            var featAttrId = nav["features"];
+
+            var seenFam = {};
+            var seenFunc = {};
+            var seenFid = {};
+            var familyList = [];
+            var functionList = [];
+            var featureIdList = [];
+            var featureRows = [];
+            var nodeRows = [];
+
+            indices.forEach(lang.hitch(this, function(idx) {
+                var node = GexfJS.graph.nodeList[idx];
+                if (!node) return;
+
+                var famId = "";
+                if (node.searchMeta && node.searchMeta.family) {
+                    famId = cleanCell(node.searchMeta.family);
+                } else if (typeof famAttrId !== "undefined" && node.attributes && node.attributes[famAttrId]) {
+                    famId = cleanCell(String(node.attributes[famAttrId]).replace(/"/g, ""));
+                }
+
+                var funcDesc = "";
+                if (node.searchMeta && node.searchMeta.func) {
+                    funcDesc = cleanCell(node.searchMeta.func);
+                } else if (typeof funcAttrId !== "undefined" && node.attributes && node.attributes[funcAttrId]) {
+                    funcDesc = cleanCell(String(node.attributes[funcAttrId]).replace(/"/g, ""));
+                } else if (node.label && cleanCell(node.label) !== famId) {
+                    funcDesc = cleanCell(node.label);
+                }
+
+                var fMap = node.featureMap || null;
+                if (!fMap && typeof featAttrId !== "undefined" && node.attributes && node.attributes[featAttrId]) {
+                    try {
+                        fMap = JSON.parse(String(node.attributes[featAttrId]).replace(/""/g, '"'));
+                    } catch (e) {
+                        fMap = null;
+                    }
+                }
+
+                var thisNodeFeatRows = [];
+                var thisNodeFids = [];
+                var thisNodeGenomes = {};
+
+                if (fMap && typeof fMap === "object") {
+                    Object.keys(fMap).forEach(lang.hitch(this, function(gid) {
+                        if (gid === "info" || gid === "md5" || gid === "start" || gid === "end") return;
+                        var contigs = fMap[gid];
+                        if (!contigs || typeof contigs !== "object") return;
+                        thisNodeGenomes[gid] = true;
+                        var baseGName = (this.genomeNameMap && this.genomeNameMap[gid]) ? cleanCell(this.genomeNameMap[gid]) : cleanCell(gid);
+                        Object.keys(contigs).forEach(function(cid) {
+                            var feats = contigs[cid];
+                            if (!Array.isArray(feats)) return;
+                            feats.forEach(function(rawFid) {
+                                var fid = cleanCell(String(rawFid).replace(/"/g, ""));
+                                if (!fid) return;
+                                var apiRec = apiByFid[fid];
+                                var featFunc = (apiRec && apiRec.product) ? cleanCell(apiRec.product) : funcDesc;
+                                if (!funcDesc && featFunc) {
+                                    funcDesc = featFunc;
+                                }
+                                var featGene = (apiRec && apiRec.gene) ? cleanCell(apiRec.gene) : "";
+                                var featGName = (apiRec && apiRec.genome_name) ? cleanCell(apiRec.genome_name) : baseGName;
+
+                                if (!seenFid[fid]) {
+                                    seenFid[fid] = true;
+                                    featureIdList.push(fid);
+                                }
+                                thisNodeFids.push(fid);
+                                thisNodeFeatRows.push({
+                                    feature_id: fid,
+                                    family_id: famId,
+                                    function_desc: featFunc,
+                                    gene: featGene,
+                                    genome_id: cleanCell(gid),
+                                    genome_name: featGName,
+                                    contig_id: cleanCell(cid),
+                                    node_id: cleanCell(node.id)
+                                });
+                            });
+                        });
+                    }));
+                }
+
+                if (funcDesc) {
+                    thisNodeFeatRows.forEach(function(r) {
+                        if (!r.function_desc) r.function_desc = funcDesc;
+                    });
+                }
+
+                if (famId && !seenFam[famId]) {
+                    seenFam[famId] = true;
+                    familyList.push(famId);
+                }
+                if (funcDesc && !seenFunc[funcDesc]) {
+                    seenFunc[funcDesc] = true;
+                    functionList.push(funcDesc);
+                }
+
+                if (thisNodeFeatRows.length > 0) {
+                    Array.prototype.push.apply(featureRows, thisNodeFeatRows);
+                } else {
+                    featureRows.push({
+                        feature_id: "",
+                        family_id: famId,
+                        function_desc: funcDesc || cleanCell(node.label || node.id),
+                        gene: "",
+                        genome_id: "",
+                        genome_name: "",
+                        contig_id: "",
+                        node_id: cleanCell(node.id)
+                    });
+                }
+
+                nodeRows.push({
+                    node_id: cleanCell(node.id),
+                    family_id: famId,
+                    function_desc: funcDesc || cleanCell(node.label || node.id),
+                    genome_count: Object.keys(thisNodeGenomes).length || (node.genomes ? Object.keys(node.genomes).length : 0),
+                    feature_count: thisNodeFids.length,
+                    feature_ids: thisNodeFids.join(";")
+                });
+            }));
+
+            return {
+                familyList: familyList,
+                functionList: functionList,
+                featureIdList: featureIdList,
+                featureRows: featureRows,
+                nodeRows: nodeRows
+            };
+        },
+
+        copyTextToClipboard: function(text) {
+            var str = String(text == null ? "" : text);
+            var fallbackCopy = function() {
+                var ta = document.createElement("textarea");
+                ta.value = str;
+                ta.setAttribute("readonly", "");
+                ta.style.position = "fixed";
+                ta.style.top = "-9999px";
+                ta.style.left = "-9999px";
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand("copy"); } catch (e) {}
+                document.body.removeChild(ta);
+            };
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                navigator.clipboard.writeText(str).then(null, fallbackCopy);
+            } else {
+                fallbackCopy();
+            }
+        },
+
+        flashCopyButtonFeedback: function() {
+            var btnNode = this.selectionActionBar && this.selectionActionBar._actions && this.selectionActionBar._actions.CopySelection && this.selectionActionBar._actions.CopySelection.button;
+            if (!btnNode) return;
+            if (this._copyFeedbackTimer) {
+                clearTimeout(this._copyFeedbackTimer);
+            }
+            query(".ActionButtonText", btnNode).forEach(function(n) { n.innerHTML = "COPIED!"; });
+            domStyle.set(btnNode, {
+                background: "rgba(46, 125, 50, 0.35)",
+                borderRadius: "4px",
+                boxShadow: "inset 0 0 0 1px #a5d6a7"
+            });
+            this._copyFeedbackTimer = setTimeout(lang.hitch(this, function() {
+                this._copyFeedbackTimer = null;
+                if (!btnNode) return;
+                query(".ActionButtonText", btnNode).forEach(function(n) { n.innerHTML = "COPY"; });
+                domStyle.set(btnNode, {
+                    background: "",
+                    borderRadius: "",
+                    boxShadow: ""
+                });
+            }), 1200);
+        },
+
+        executeGraphCopy: function(mode) {
+            var data = this.getCopySelectionData();
+            var outLines = [];
+
+            if (mode === "family_ids") {
+                outLines = data.familyList;
+            } else if (mode === "function_descs") {
+                outLines = data.functionList;
+            } else if (mode === "feature_ids") {
+                outLines = data.featureIdList;
+            } else if (mode === "table_core_w_header" || mode === "table_core_wo_header") {
+                if (mode === "table_core_w_header") {
+                    outLines.push(["Feature ID", "Family ID", "Function Description"].join("\t"));
+                }
+                data.featureRows.forEach(function(r) {
+                    outLines.push([r.feature_id, r.family_id, r.function_desc].join("\t"));
+                });
+            } else if (mode === "table_full_w_header") {
+                outLines.push(["Feature ID", "Family ID", "Function Description", "Gene", "Genome ID", "Genome Name", "Contig ID", "Node ID"].join("\t"));
+                data.featureRows.forEach(function(r) {
+                    outLines.push([r.feature_id, r.family_id, r.function_desc, r.gene, r.genome_id, r.genome_name, r.contig_id, r.node_id].join("\t"));
+                });
+            } else if (mode === "table_nodes_w_header") {
+                outLines.push(["Node ID", "Family ID", "Function Description", "Genomes", "Features", "Feature IDs"].join("\t"));
+                data.nodeRows.forEach(function(r) {
+                    outLines.push([r.node_id, r.family_id, r.function_desc, r.genome_count, r.feature_count, r.feature_ids].join("\t"));
+                });
+            }
+
+            this.copyTextToClipboard(outLines.join("\n"));
+            this.flashCopyButtonFeedback();
         },
 
         syncSelectToolbarUI: function(button) {
@@ -1933,8 +2279,11 @@ var loadGexfDependencies = function(callback) {
                 this.phyloTree = null;
             }
 
+            if (this._copyMenuAutoCloseTimer) { clearTimeout(this._copyMenuAutoCloseTimer); this._copyMenuAutoCloseTimer = null; }
+            if (this._copyFeedbackTimer) { clearTimeout(this._copyFeedbackTimer); this._copyFeedbackTimer = null; }
+
             // Cleanly close and destroy TooltipDialog popups so no duplicate DOM IDs remain in document.body
-            ["colorMenu", "visualsMenu", "labelMenu"].forEach(lang.hitch(this, function(menuKey) {
+            ["colorMenu", "visualsMenu", "labelMenu", "copyMenu"].forEach(lang.hitch(this, function(menuKey) {
                 if (this[menuKey]) {
                     try { popup.close(this[menuKey]); } catch (e) {}
                     try { this[menuKey].destroyRecursive(); } catch (e) {}
@@ -6524,8 +6873,14 @@ var loadGexfDependencies = function(callback) {
                 anc = anc.parentNode;
             }
 
-            // Clear current selection state to reset action bar (unless a tree clade path highlight is active)
-            if (window.GexfJS && GexfJS.params && GexfJS.params.path_active && Array.isArray(this._activeTreeCladeGenomes) && this._activeTreeCladeGenomes.length > 0) {
+            // Clear current selection state to reset action bar (unless a tree clade/selection highlight is active)
+            var hasTreeHighlight = Boolean(
+                window.GexfJS && GexfJS.params && (
+                    GexfJS.params.path_active ||
+                    (GexfJS.params.activeNodes && Object.keys(GexfJS.params.activeNodes).length > 0)
+                )
+            );
+            if (hasTreeHighlight && Array.isArray(this._activeTreeCladeGenomes) && this._activeTreeCladeGenomes.length > 0) {
                 this.containerType = "genome_data";
                 this.selection = this._activeTreeCladeGenomes.map(lang.hitch(this, function(gid) {
                     return {
@@ -6649,7 +7004,11 @@ var loadGexfDependencies = function(callback) {
                 GexfJS.params.dashedEdges = {};
                 GexfJS.params.focusLocusActive = false;
                 GexfJS.params.specialtyLocusVisitActive = false;
+                GexfJS.params.forceFadeEmptyHighlight = false;
                 this._activeHighlightedPathKey = null;
+                if (!this._applyingTreeAction && this._treeClickMode !== 'filter') {
+                    this.resetTreeSelectionVisualsOnly();
+                }
                 
                 var hlColor = GexfJS.params.highlightColorOverride || '#d500f9';
                 this.rebuildPinnedElements();
@@ -6976,11 +7335,15 @@ var loadGexfDependencies = function(callback) {
                         GexfJS.params.focusLocusActive = false;
                         GexfJS.params.specialtyLocusVisitActive = false;
                         GexfJS.params.path_active = false;
+                        GexfJS.params.forceFadeEmptyHighlight = false;
                         this._activeHighlightedPathKey = null;
                         GexfJS.params.activePhenomenon = null;
                         GexfJS.params.activeLocusIndex = -1;
                         GexfJS.params.phenomenonLoci = [];
                         GexfJS.params.activeSpecialtyLocusIndex = -1;
+                        if (!this._applyingTreeAction && this._treeClickMode !== 'filter') {
+                            this.resetTreeSelectionVisualsOnly();
+                        }
                         
                         // CRITICAL: Wipe temporary pins and restore only persistent user pins
                         this.rebuildPinnedElements(); 
@@ -7016,7 +7379,11 @@ var loadGexfDependencies = function(callback) {
                 GexfJS.params.activeSpecialtyLocusIndex = -1;
                 GexfJS.params.focusLocusActive = false;
                 GexfJS.params.specialtyLocusVisitActive = false;
+                GexfJS.params.forceFadeEmptyHighlight = false;
                 this._activeHighlightedPathKey = null;
+                if (!this._applyingTreeAction && this._treeClickMode !== 'filter') {
+                    this.resetTreeSelectionVisualsOnly();
+                }
                 GexfJS.params.activeEdges = {};
                 GexfJS.params.activeNodes = {};
                 GexfJS.params.anchorNodes = {};
@@ -7293,6 +7660,7 @@ var loadGexfDependencies = function(callback) {
             if (!GexfJS.params.specialtyFilterMode) GexfJS.params.specialtyFilterMode = 'locus';
             GexfJS.params.focusLocusActive = false;
             GexfJS.params.specialtyLocusVisitActive = false;
+            GexfJS.params.forceFadeEmptyHighlight = false;
             this._activeHighlightedPathKey = null;
             GexfJS.params.boxSelectMode = false;
             GexfJS.params.selectTool = this.customSelectTool || "box";
@@ -7302,6 +7670,7 @@ var loadGexfDependencies = function(callback) {
             GexfJS.altKeyHeld = false;
             this.savedPhenomenonContext = null;
             GexfJS.params.activeGenomeFilter = {};
+            GexfJS.params.activeGenomeGroupFilter = null;
             GexfJS.params.activeContigFilter = {};
             GexfJS.params.activeBlockFilter = {};
             GexfJS.params.activePinFilter = {};
@@ -7570,6 +7939,10 @@ var loadGexfDependencies = function(callback) {
                 if (evt && evt.preventDefault) evt.preventDefault();
                 if (!window.GexfJS || !GexfJS.params) return;
                 if (!GexfJS.params.activeGenomeFilter) GexfJS.params.activeGenomeFilter = {};
+                GexfJS.params.activeGenomeGroupFilter = null;
+                if (!this._applyingTreeAction && this._treeClickMode === 'filter') {
+                    this.resetTreeSelectionVisualsOnly();
+                }
                 if (GexfJS.params.activeGenomeFilter[genomeId]) {
                     delete GexfJS.params.activeGenomeFilter[genomeId];
                 } else {
@@ -7596,7 +7969,11 @@ var loadGexfDependencies = function(callback) {
             window.resetManifestFilter = lang.hitch(this, function() {
                 if (!window.GexfJS || !GexfJS.params) return;
                 GexfJS.params.activeGenomeFilter = {};
+                GexfJS.params.activeGenomeGroupFilter = null;
                 GexfJS.params.activeContigFilter = {};
+                if (!this._applyingTreeAction && this._treeClickMode === 'filter') {
+                    this.resetTreeSelectionVisualsOnly();
+                }
                 delete GexfJS.oldParams.zoomLevel;
                 this.showDefaultSummary();
             });
@@ -7713,6 +8090,9 @@ var loadGexfDependencies = function(callback) {
 
                 if (isTogglingOff) {
                     this._activeHighlightedPathKey = null;
+                    if (!this._applyingTreeAction && this._treeClickMode !== 'filter') {
+                        this.resetTreeSelectionVisualsOnly();
+                    }
                     if (!isSummaryView) {
                         window.clearNodePathHighlight();
                         return;
@@ -7720,6 +8100,7 @@ var loadGexfDependencies = function(callback) {
                     GexfJS.params.activeEdges = {};
                     GexfJS.params.activeNodes = {};
                     GexfJS.params.path_active = false;
+                    GexfJS.params.forceFadeEmptyHighlight = false;
                     GexfJS.params.currentHighlightName = "Selection";
                     this.rebuildPinnedElements();
                     if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel;
@@ -7730,7 +8111,11 @@ var loadGexfDependencies = function(callback) {
                 }
 
                 this._activeHighlightedPathKey = pathKey;
+                if (!this._applyingTreeAction && this._treeClickMode !== 'filter') {
+                    this.resetTreeSelectionVisualsOnly();
+                }
                 if (window.GexfJS && GexfJS.params) {
+                    GexfJS.params.forceFadeEmptyHighlight = false;
                     GexfJS.params.currentHighlightName = name || pstr;
                     // Clear any leftover locus/block anchor rings or temporary pins so only nodes on the selected sequence path stay highlighted
                     GexfJS.params.anchorNodes = {};
@@ -7785,6 +8170,7 @@ var loadGexfDependencies = function(callback) {
                 GexfJS.params.activeEdges = {};
                 GexfJS.params.activeNodes = {};
                 GexfJS.params.path_active = false;
+                GexfJS.params.forceFadeEmptyHighlight = false;
                 if (GexfJS.params.currentNode !== -1 && GexfJS.graph && GexfJS.graph.nodeList[GexfJS.params.currentNode]) {
                     var curN = GexfJS.graph.nodeList[GexfJS.params.currentNode];
                     GexfJS.params.currentHighlightName = "Node: " + (curN.label || curN.id);
@@ -7799,6 +8185,9 @@ var loadGexfDependencies = function(callback) {
             this.initEdgeFlowDirections();
             this._activeTreeCladeGenomes = null;
             this._activeTreeBranchNodeId = null;
+            this._activeTreeBranchNodeIds = [];
+            this._activeTreeGroupCount = 0;
+            this._treeStatusOverrideHtml = null;
             this.fetchSpecialtyGenes();
 
             // --- START: AUTO-PIN BLOCKS ---
@@ -7972,6 +8361,10 @@ var loadGexfDependencies = function(callback) {
             }
 
             // Clear phenomenon states and single-node neighbor lens
+            if (!this._applyingTreeAction && this._treeClickMode !== 'filter') {
+                this.resetTreeSelectionVisualsOnly();
+            }
+            GexfJS.params.forceFadeEmptyHighlight = false;
             GexfJS.params.currentNode = -1;
             GexfJS.params.activePhenomenon = null;
             GexfJS.params.focusLocusActive = false;
@@ -8211,7 +8604,7 @@ var loadGexfDependencies = function(callback) {
             html += '<div>&bull; <b>Selection Tools (SELECT):</b> Switch between <b>Box</b>, <b>Brush</b> (paint angled/curved strands), and <b>Strand</b> (1-click collinear segment).</div>';
             html += '<div>&bull; <b>Add / Remove Nodes:</b> <code>Shift/Cmd+Click</code> to toggle, <code>Alt+Click/Drag</code> to subtract, or <code>Space+Drag</code> to pan.</div>';
             html += '<div>&bull; <b>View Tables:</b> Click <b>FEATURES</b> (' + totalFeatureCount + ') or <b>GENOMES</b> (' + allGenomeIds.length + ') on the Action Bar.</div>';
-            html += '<div>&bull; <b>Create Group:</b> Click <b>GROUP</b> on the Action Bar to create a <b>Feature Group</b> (' + totalFeatureCount + ') or <b>Genome Group</b> (' + allGenomeIds.length + ').</div>';
+            html += '<div>&bull; <b>Create Group / Copy:</b> Click <b>GROUP</b> to save a Feature/Genome Group, or <b>COPY</b> to copy IDs, functions, or a TSV table.</div>';
             html += '<div>&bull; <b>Pin Selection:</b> Click <b>PIN</b> on the Action Bar to color and save this selection.</div>';
             html += '</div>';
             if (pinnedName) {
@@ -9103,6 +9496,12 @@ var loadGexfDependencies = function(callback) {
             if (!this._treeClickMode) {
                 this._treeClickMode = "path";
             }
+            if (!this._treeOperatorMode) {
+                this._treeOperatorMode = "union";
+            }
+            if (!Array.isArray(this._activeTreeBranchNodeIds)) {
+                this._activeTreeBranchNodeIds = [];
+            }
 
             // Build container layout inside this.treePane.domNode:
             // Top coordination control bar + flex child for PhyloTreeSvg
@@ -9114,6 +9513,7 @@ var loadGexfDependencies = function(callback) {
                         '.phylotree .branch:hover { stroke-width: 3.2; stroke: #0284c7; }' +
                         '.phylotree.has_selection .branch:not(.branch_highlight) { stroke: #cbd5e1; }' +
                         '.phylotree path.branch_highlight { stroke: #1565c0 !important; stroke-width: 3.0; }' +
+                        '.phylotree path.coalition_mark { cursor: pointer; stroke-width: 1.4; }' +
                         '.phylotree g.tip text { cursor: pointer; fill: #1e293b; stroke: none !important; font-weight: normal !important; }' +
                         '.phylotree.has_selection g.tip text:not(.branch_highlight):not(.tip_focus):not(.tip_highlight):not(.tip_search_hit) { fill: #94a3b8 !important; }' +
                         '.phylotree g.tip text:hover, .phylotree text.tip_highlight { fill: #0284c7 !important; stroke: none !important; text-decoration: underline; font-weight: normal !important; }' +
@@ -9127,23 +9527,33 @@ var loadGexfDependencies = function(callback) {
                                 '<span style="font-weight:600; color:#64748b; font-size:11px;">(' + genomes.length + ')</span>' +
                             '</span>' +
                             '<span style="display:inline-flex; align-items:center; gap:6px;">' +
-                                '<a href="javascript:void(0)" id="gexfTreeClearBtn" style="display:none; font-size:11px; font-weight:700; color:#c62828; text-decoration:none; padding:1px 6px; background:#ffebee; border:1px solid #ef9a9a; border-radius:4px;" title="Clear active tree clade selection">[Clear]</a>' +
+                                '<a href="javascript:void(0)" id="gexfTreeClearBtn" style="display:none; font-size:11px; font-weight:700; color:#c62828; text-decoration:none; padding:1px 6px; background:#ffebee; border:1px solid #ef9a9a; border-radius:4px;" title="Clear active tree selection">[Clear]</a>' +
                                 '<a href="javascript:void(0)" id="gexfTreeCollapseBtn" style="color:#475569; text-decoration:none; display:inline-flex; align-items:center; cursor:pointer;" title="Hide Tree Pane">' +
                                     '<i class="fa icon-chevron-circle-left" style="font-size:16px;"></i>' +
                                 '</a>' +
                             '</span>' +
                         '</div>' +
                         '<div style="display:flex; align-items:center; gap:5px; font-size:11px; color:#334155;">' +
-                            '<label for="gexfTreeClickMode" style="font-weight:600; white-space:nowrap;">Click:</label>' +
+                            '<label for="gexfTreeClickMode" style="font-weight:600; white-space:nowrap;">Action:</label>' +
                             '<select id="gexfTreeClickMode" style="flex:1; min-width:0; padding:2px 5px; font-size:11px; border:1px solid #cbd5e1; border-radius:4px; background:#fff; color:#1e293b;">' +
-                                '<option value="path"' + (this._treeClickMode === 'path' ? ' selected' : '') + '>Highlight Clade Path</option>' +
-                                '<option value="filter"' + (this._treeClickMode === 'filter' ? ' selected' : '') + '>Isolate Clade (Filter)</option>' +
-                                '<option value="unique"' + (this._treeClickMode === 'unique' ? ' selected' : '') + '>Select Clade-Unique Genes</option>' +
-                                '<option value="core"' + (this._treeClickMode === 'core' ? ' selected' : '') + '>Select Clade Core Genes</option>' +
+                                '<option value="path"' + (this._treeClickMode === 'path' ? ' selected' : '') + '>Highlight Selection Path</option>' +
+                                '<option value="filter"' + (this._treeClickMode === 'filter' ? ' selected' : '') + '>Isolate Selection (Filter)</option>' +
+                                '<option value="unique"' + (this._treeClickMode === 'unique' ? ' selected' : '') + '>Select Unique Genes</option>' +
+                                '<option value="core"' + (this._treeClickMode === 'core' ? ' selected' : '') + '>Select Core / Shared Genes</option>' +
                             '</select>' +
                         '</div>' +
-                        '<div id="gexfTreeContextStatus" style="margin-top:5px; font-size:10.5px; color:#475569; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="Click any tip or clade branch to coordinate with the graph">' +
-                            'Click any tip or branch to coordinate with graph' +
+                        '<div style="display:flex; align-items:center; justify-content:space-between; gap:5px; margin-top:5px; font-size:11px; color:#334155;">' +
+                            '<div style="display:inline-flex; align-items:center; gap:4px;">' +
+                                '<span style="font-weight:600; white-space:nowrap;">Mode:</span>' +
+                                '<div style="display:inline-flex; border:1px solid #cbd5e1; border-radius:4px; overflow:hidden; background:#fff;">' +
+                                    '<button type="button" id="gexfTreeOpUnion" title="Union (OR): highlight or select items present in ANY selected branch or tip" style="border:none; padding:2px 7px; font-size:10.5px; cursor:pointer; outline:none;">&#8746; Union</button>' +
+                                    '<button type="button" id="gexfTreeOpIntersect" title="Intersection (AND): highlight or select items shared across ALL selected branches or tips (or across all tips of a single selected clade)" style="border:none; border-left:1px solid #cbd5e1; padding:2px 7px; font-size:10.5px; cursor:pointer; outline:none;">&#8745; Intersect</button>' +
+                                '</div>' +
+                            '</div>' +
+                            '<span id="gexfTreeMultiBadge" style="font-size:10px; color:#64748b; white-space:nowrap;" title="Hold Cmd (Mac) or Ctrl/Shift (Win/Linux) while clicking tips or branches to combine multiple tree selections">&#8984;/Ctrl+Click multi</span>' +
+                        '</div>' +
+                        '<div id="gexfTreeContextStatus" style="margin-top:5px; font-size:10.5px; color:#475569; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="Click any tip or clade branch to coordinate with the graph (Cmd/Ctrl+Click to multi-select)">' +
+                            'Click tip or branch (&#8984;/Ctrl+Click for multi-select)' +
                         '</div>' +
                     '</div>' +
                     '<div id="gexfPhyloTreeMount" style="flex:1; min-height:0; width:100%; position:relative; overflow:hidden;"></div>' +
@@ -9151,17 +9561,38 @@ var loadGexfDependencies = function(callback) {
 
             var mountEl = rootEl.querySelector('#gexfPhyloTreeMount');
             var modeSelect = rootEl.querySelector('#gexfTreeClickMode');
+            var opUnionBtn = rootEl.querySelector('#gexfTreeOpUnion');
+            var opIntersectBtn = rootEl.querySelector('#gexfTreeOpIntersect');
             var clearBtn = rootEl.querySelector('#gexfTreeClearBtn');
             var collapseBtn = rootEl.querySelector('#gexfTreeCollapseBtn');
 
             if (modeSelect) {
                 on(modeSelect, 'change', lang.hitch(this, function(evt) {
                     this._treeClickMode = evt.target.value || 'path';
-                    if (this._activeTreeBranchNodeId && this.phyloTree) {
-                        var tipIds = this.phyloTree.get_descendant_tip_ids(this._activeTreeBranchNodeId);
-                        if (tipIds && tipIds.length > 0) {
-                            this.applyTreeCladeAction(this._activeTreeBranchNodeId, tipIds);
-                        }
+                    if (Array.isArray(this._activeTreeBranchNodeIds) && this._activeTreeBranchNodeIds.length > 0 && this.phyloTree) {
+                        this.applyTreeSelectionsAction(this._activeTreeBranchNodeIds);
+                    }
+                }));
+            }
+            if (opUnionBtn) {
+                on(opUnionBtn, 'click', lang.hitch(this, function(evt) {
+                    if (evt && evt.preventDefault) evt.preventDefault();
+                    if (this._treeOperatorMode === 'union') return;
+                    this._treeOperatorMode = 'union';
+                    this.syncTreeOperatorUI();
+                    if (Array.isArray(this._activeTreeBranchNodeIds) && this._activeTreeBranchNodeIds.length > 0 && this.phyloTree) {
+                        this.applyTreeSelectionsAction(this._activeTreeBranchNodeIds);
+                    }
+                }));
+            }
+            if (opIntersectBtn) {
+                on(opIntersectBtn, 'click', lang.hitch(this, function(evt) {
+                    if (evt && evt.preventDefault) evt.preventDefault();
+                    if (this._treeOperatorMode === 'intersection') return;
+                    this._treeOperatorMode = 'intersection';
+                    this.syncTreeOperatorUI();
+                    if (Array.isArray(this._activeTreeBranchNodeIds) && this._activeTreeBranchNodeIds.length > 0 && this.phyloTree) {
+                        this.applyTreeSelectionsAction(this._activeTreeBranchNodeIds);
                     }
                 }));
             }
@@ -9182,6 +9613,8 @@ var loadGexfDependencies = function(callback) {
                     this.resize();
                 }));
             }
+
+            this.syncTreeOperatorUI();
 
             var mObj = this.buildPhyloTreeMetadata();
             try {
@@ -9211,17 +9644,41 @@ var loadGexfDependencies = function(callback) {
 
             this.phyloTree.on('node-click', lang.hitch(this, function(ev) {
                 if (!ev || !ev.node_id || !this.phyloTree) return;
-                if (this._activeTreeBranchNodeId === ev.node_id) {
-                    this.clearTreeCladeSelection(false);
-                    return;
-                }
                 var tipIds = this.phyloTree.get_descendant_tip_ids(ev.node_id);
                 if (!tipIds || tipIds.length === 0) return;
-                this.applyTreeCladeAction(ev.node_id, tipIds);
+
+                var isAdditive = Boolean(
+                    ev.additive ||
+                    (ev.event && (ev.event.metaKey || ev.event.ctrlKey || ev.event.shiftKey))
+                );
+                var curIds = Array.isArray(this._activeTreeBranchNodeIds)
+                    ? this._activeTreeBranchNodeIds.slice()
+                    : (this._activeTreeBranchNodeId ? [this._activeTreeBranchNodeId] : []);
+
+                if (isAdditive) {
+                    var existingIdx = curIds.indexOf(ev.node_id);
+                    if (existingIdx >= 0) {
+                        curIds.splice(existingIdx, 1);
+                    } else {
+                        curIds.push(ev.node_id);
+                    }
+                } else {
+                    if (curIds.length === 1 && curIds[0] === ev.node_id) {
+                        curIds = [];
+                    } else {
+                        curIds = [ev.node_id];
+                    }
+                }
+
+                if (curIds.length === 0) {
+                    this.clearTreeCladeSelection(false);
+                } else {
+                    this.applyTreeSelectionsAction(curIds);
+                }
             }));
 
             this.phyloTree.on('background-click', lang.hitch(this, function() {
-                if (this._activeTreeBranchNodeId) {
+                if ((Array.isArray(this._activeTreeBranchNodeIds) && this._activeTreeBranchNodeIds.length > 0) || this._activeTreeBranchNodeId) {
                     this.clearTreeCladeSelection(false);
                 }
             }));
@@ -9235,113 +9692,394 @@ var loadGexfDependencies = function(callback) {
             this.syncGraphStateToTree();
         },
 
-        applyTreeCladeAction: function(nodeId, tipIds) {
-            if (!window.GexfJS || !GexfJS.params || !this.phyloTree) return;
-            this._activeTreeBranchNodeId = nodeId;
-            this._activeTreeCladeGenomes = tipIds.slice();
-            this.phyloTree.set_node_states(null);
-            this.phyloTree.set_tip_quantities(null);
-            this.phyloTree.highlight_branch(nodeId);
-            this.phyloTree.set_focus_tips(tipIds);
-
-            var clearBtn = this.treePane && this.treePane.domNode ? this.treePane.domNode.querySelector('#gexfTreeClearBtn') : null;
-            if (clearBtn) clearBtn.style.display = 'inline-block';
-
-            var mode = this._treeClickMode || 'path';
-            var cladeLabel = tipIds.length === 1
-                ? ("Genome: " + ((this.genomeNameMap && this.genomeNameMap[tipIds[0]]) ? this.genomeNameMap[tipIds[0]] : tipIds[0]))
-                : ("Tree Clade (" + tipIds.length + " genomes)");
-
-            if (mode === 'path') {
-                this.multiSelectedNodeIndices = [];
-                GexfJS.params.currentNode = -1;
-                GexfJS.params.activeGenomeFilter = {};
-                var genomeAttrId = (GexfJS._edge_attr_value && GexfJS._edge_attr_value['genomes']) ? GexfJS._edge_attr_value['genomes'] : 'genomes';
-                if (window.doHighlightPath) {
-                    window.doHighlightPath(undefined, tipIds.join(','), genomeAttrId, cladeLabel);
-                }
-            } else if (mode === 'filter') {
-                this.multiSelectedNodeIndices = [];
-                GexfJS.params.currentNode = -1;
-                GexfJS.params.activeEdges = {};
-                GexfJS.params.activeNodes = {};
-                GexfJS.params.path_active = false;
-                this.rebuildPinnedElements();
-                var filterMap = {};
-                tipIds.forEach(function(gid) { filterMap[gid] = true; });
-                GexfJS.params.activeGenomeFilter = filterMap;
-                delete GexfJS.oldParams.zoomLevel;
-                this.showDefaultSummary();
-            } else if (mode === 'unique' || mode === 'core') {
-                GexfJS.params.activeGenomeFilter = {};
-                GexfJS.params.currentNode = -1;
-                var tipSet = {};
-                tipIds.forEach(function(gid) { tipSet[gid] = true; });
-                var matchedIndices = [];
-                var nodeList = (GexfJS.graph && GexfJS.graph.nodeList) ? GexfJS.graph.nodeList : [];
-
-                nodeList.forEach(function(n, idx) {
-                    if (!n) return;
-                    var gKeys = [];
-                    if (n.genomes && Object.keys(n.genomes).length > 0) {
-                        gKeys = Object.keys(n.genomes);
-                    } else if (n.featureMap) {
-                        gKeys = Object.keys(n.featureMap).filter(function(k) {
-                            return k !== 'info' && k !== 'md5' && k !== 'start' && k !== 'end';
-                        });
-                    }
-                    if (gKeys.length === 0) return;
-
-                    var inCladeCount = 0;
-                    var outCladeCount = 0;
-                    for (var i = 0; i < gKeys.length; i++) {
-                        if (tipSet[gKeys[i]]) inCladeCount++;
-                        else outCladeCount++;
-                    }
-                    if (mode === 'unique') {
-                        // Present in at least 1 clade genome and 0 non-clade genomes
-                        if (inCladeCount > 0 && outCladeCount === 0) {
-                            matchedIndices.push(idx);
-                        }
-                    } else if (mode === 'core') {
-                        // Present in every genome of the selected clade
-                        if (inCladeCount === tipIds.length) {
-                            matchedIndices.push(idx);
-                        }
-                    }
-                });
-
-                if (matchedIndices.length > 0) {
-                    this.multiSelectedNodeIndices = matchedIndices;
-                    this.applyMultiNodeSelection();
+        resetTreeSelectionVisualsOnly: function() {
+            this._activeTreeBranchNodeIds = [];
+            this._activeTreeBranchNodeId = null;
+            this._activeTreeCladeGenomes = null;
+            this._activeTreeGroupCount = 0;
+            this._treeStatusOverrideHtml = null;
+            this._lastTreePathStats = null;
+            this._lastTreeFilterNodeCount = null;
+            if (this.phyloTree) {
+                if (typeof this.phyloTree.highlight_branches === "function") {
+                    this.phyloTree.highlight_branches([]);
                 } else {
-                    this.multiSelectedNodeIndices = [];
-                    GexfJS.params.activeEdges = {};
-                    GexfJS.params.activeNodes = {};
-                    GexfJS.params.path_active = false;
-                    this.rebuildPinnedElements();
-                    delete GexfJS.oldParams.zoomLevel;
-                    this.showDefaultSummary();
-                    var statusEl = this.treePane && this.treePane.domNode ? this.treePane.domNode.querySelector('#gexfTreeContextStatus') : null;
-                    if (statusEl) {
-                        statusEl.innerHTML = '<span style="color:#c62828; font-weight:600;">No ' + (mode === 'unique' ? 'clade-unique' : 'clade-core') + ' genes found for these ' + tipIds.length + ' genome(s).</span>';
-                    }
+                    this.phyloTree.highlight_branch(null);
+                }
+                if (typeof this.phyloTree.clear_node_marks === "function") {
+                    this.phyloTree.clear_node_marks();
+                }
+            }
+            var clearBtn = this.treePane && this.treePane.domNode ? this.treePane.domNode.querySelector('#gexfTreeClearBtn') : null;
+            if (clearBtn) clearBtn.style.display = 'none';
+            this.syncTreeOperatorUI();
+        },
+
+        syncTreeOperatorUI: function() {
+            if (!this.treePane || !this.treePane.domNode) return;
+            var rootEl = this.treePane.domNode;
+            var opUnionBtn = rootEl.querySelector('#gexfTreeOpUnion');
+            var opIntersectBtn = rootEl.querySelector('#gexfTreeOpIntersect');
+            var badgeEl = rootEl.querySelector('#gexfTreeMultiBadge');
+            var isIntersect = (this._treeOperatorMode === 'intersection');
+
+            if (opUnionBtn) {
+                opUnionBtn.style.background = !isIntersect ? '#1565c0' : '#ffffff';
+                opUnionBtn.style.color = !isIntersect ? '#ffffff' : '#475569';
+                opUnionBtn.style.fontWeight = !isIntersect ? '700' : '500';
+            }
+            if (opIntersectBtn) {
+                opIntersectBtn.style.background = isIntersect ? '#7b1fa2' : '#ffffff';
+                opIntersectBtn.style.color = isIntersect ? '#ffffff' : '#475569';
+                opIntersectBtn.style.fontWeight = isIntersect ? '700' : '500';
+            }
+            if (badgeEl) {
+                var selCount = Array.isArray(this._activeTreeBranchNodeIds) ? this._activeTreeBranchNodeIds.length : 0;
+                var tipCount = Array.isArray(this._activeTreeCladeGenomes) ? this._activeTreeCladeGenomes.length : 0;
+                if (selCount >= 2) {
+                    badgeEl.innerHTML = selCount + ' sel &middot; ' + tipCount + ' tip' + (tipCount === 1 ? '' : 's');
+                    badgeEl.style.color = isIntersect ? '#6a1b9a' : '#1e3a8a';
+                    badgeEl.style.background = isIntersect ? '#f3e5f5' : '#dbeafe';
+                    badgeEl.style.border = '1px solid ' + (isIntersect ? '#ce93d8' : '#93c5fd');
+                    badgeEl.style.borderRadius = '9px';
+                    badgeEl.style.padding = '0 6px';
+                    badgeEl.style.fontWeight = '700';
+                } else {
+                    badgeEl.innerHTML = '&#8984;/Ctrl+Click multi';
+                    badgeEl.style.color = '#64748b';
+                    badgeEl.style.background = 'transparent';
+                    badgeEl.style.border = 'none';
+                    badgeEl.style.borderRadius = '0';
+                    badgeEl.style.padding = '0';
+                    badgeEl.style.fontWeight = 'normal';
                 }
             }
         },
 
+        applyTreeCladeAction: function(nodeId) {
+            this.applyTreeSelectionsAction(nodeId ? [nodeId] : []);
+        },
+
+        applyTreeSelectionsAction: function(branchNodeIds) {
+            if (!window.GexfJS || !GexfJS.params || !this.phyloTree) return;
+            var rawIds = Array.isArray(branchNodeIds) ? branchNodeIds : (branchNodeIds ? [branchNodeIds] : []);
+
+            var validGroups = [];
+            var seenNodeId = {};
+            var unionSet = {};
+            var unionTips = [];
+
+            rawIds.forEach(lang.hitch(this, function(nid) {
+                if (!nid || seenNodeId[nid]) return;
+                var tips = this.phyloTree.get_descendant_tip_ids(nid);
+                if (!tips || tips.length === 0) return;
+                seenNodeId[nid] = true;
+                validGroups.push({ nodeId: nid, tips: tips });
+                tips.forEach(function(gid) {
+                    if (!unionSet[gid]) {
+                        unionSet[gid] = true;
+                        unionTips.push(gid);
+                    }
+                });
+            }));
+
+            if (validGroups.length === 0 || unionTips.length === 0) {
+                this.clearTreeCladeSelection(false);
+                return;
+            }
+
+            var validBranchIds = validGroups.map(function(g) { return g.nodeId; });
+            this._activeTreeBranchNodeIds = validBranchIds;
+            this._activeTreeBranchNodeId = validBranchIds[0];
+            this._activeTreeCladeGenomes = unionTips.slice();
+            this._activeTreeGroupCount = validGroups.length;
+            this._treeStatusOverrideHtml = null;
+            this._lastTreePathStats = null;
+            this._lastTreeFilterNodeCount = null;
+
+            this.phyloTree.set_node_states(null);
+            this.phyloTree.set_tip_quantities(null);
+            if (typeof this.phyloTree.highlight_branches === "function") {
+                this.phyloTree.highlight_branches(validBranchIds);
+            } else {
+                this.phyloTree.highlight_branch(validBranchIds[0]);
+            }
+            this.phyloTree.set_focus_tips(unionTips);
+
+            if (typeof this.phyloTree.set_node_marks === "function" && typeof this.phyloTree.clear_node_marks === "function") {
+                if (validGroups.length >= 2) {
+                    var markPalette = ['#1565c0', '#7b1fa2', '#00838f', '#ef6c00', '#2e7d32', '#c62828'];
+                    var marks = validGroups.map(lang.hitch(this, function(grp, mIdx) {
+                        var mColor = markPalette[mIdx % markPalette.length];
+                        return {
+                            node: grp.nodeId,
+                            color: mColor,
+                            selected: true,
+                            title: 'Selection #' + (mIdx + 1) + ' (' + grp.tips.length + ' tip' + (grp.tips.length === 1 ? '' : 's') + ') — click diamond to remove',
+                            action: lang.hitch(this, function() {
+                                var nextIds = (this._activeTreeBranchNodeIds || []).filter(function(id) { return id !== grp.nodeId; });
+                                if (nextIds.length === 0) {
+                                    this.clearTreeCladeSelection(false);
+                                } else {
+                                    this.applyTreeSelectionsAction(nextIds);
+                                }
+                            })
+                        };
+                    }));
+                    this.phyloTree.set_node_marks(marks);
+                } else {
+                    this.phyloTree.clear_node_marks();
+                }
+            }
+
+            var clearBtn = this.treePane && this.treePane.domNode ? this.treePane.domNode.querySelector('#gexfTreeClearBtn') : null;
+            if (clearBtn) clearBtn.style.display = 'inline-block';
+            this.syncTreeOperatorUI();
+
+            var toMap = function(arr) {
+                var m = {};
+                (arr || []).forEach(function(k) { m[k] = true; });
+                return m;
+            };
+
+            var op = (this._treeOperatorMode === 'intersection') ? 'intersection' : 'union';
+            var effectiveGroups = [];
+            if (op === 'union') {
+                effectiveGroups = [unionSet];
+            } else if (validGroups.length >= 2) {
+                effectiveGroups = validGroups.map(function(grp) { return toMap(grp.tips); });
+            } else {
+                effectiveGroups = validGroups[0].tips.map(function(gid) {
+                    var m = {};
+                    m[gid] = true;
+                    return m;
+                });
+            }
+
+            var matchesEffectiveGroups = function(gKeys) {
+                if (!gKeys || gKeys.length === 0 || effectiveGroups.length === 0) return false;
+                for (var gi = 0; gi < effectiveGroups.length; gi++) {
+                    var grpMap = effectiveGroups[gi];
+                    var hit = false;
+                    for (var ki = 0; ki < gKeys.length; ki++) {
+                        if (grpMap[gKeys[ki]]) {
+                            hit = true;
+                            break;
+                        }
+                    }
+                    if (!hit) return false;
+                }
+                return true;
+            };
+
+            var getNodeGenomeKeys = function(n) {
+                if (!n) return [];
+                if (n.genomes && Object.keys(n.genomes).length > 0) {
+                    return Object.keys(n.genomes);
+                }
+                if (n.featureMap) {
+                    return Object.keys(n.featureMap).filter(function(k) {
+                        return k !== 'info' && k !== 'md5' && k !== 'start' && k !== 'end';
+                    });
+                }
+                return [];
+            };
+
+            var edgeGenomeAttrId = (GexfJS._edge_attr_value && GexfJS._edge_attr_value['genomes']) ? GexfJS._edge_attr_value['genomes'] : null;
+            var getEdgeGenomeKeys = function(e) {
+                if (!e) return [];
+                if (e.genomes && Object.keys(e.genomes).length > 0) {
+                    return Object.keys(e.genomes);
+                }
+                if (edgeGenomeAttrId !== null && e.attributes && e.attributes[edgeGenomeAttrId]) {
+                    return String(e.attributes[edgeGenomeAttrId]).split(',').map(function(s) { return s.trim(); }).filter(Boolean);
+                }
+                return [];
+            };
+
+            var mode = this._treeClickMode || 'path';
+            var selectionLabel;
+            if (validGroups.length === 1) {
+                if (unionTips.length === 1) {
+                    var singleGid = unionTips[0];
+                    selectionLabel = "Genome: " + ((this.genomeNameMap && this.genomeNameMap[singleGid]) ? this.genomeNameMap[singleGid] : singleGid);
+                } else {
+                    selectionLabel = "Tree Clade (" + unionTips.length + " genomes" + (op === 'intersection' ? ", \u2229 shared" : "") + ")";
+                }
+            } else {
+                selectionLabel = "Tree " + (op === 'intersection' ? "Intersection \u2229" : "Union \u222a") +
+                    " (" + validGroups.length + " selections, " + unionTips.length + " genomes)";
+            }
+
+            this._applyingTreeAction = true;
+            try {
+                if (mode === 'path') {
+                    this.multiSelectedNodeIndices = [];
+                    this._activeHighlightedPathKey = null;
+                    GexfJS.params.currentNode = -1;
+                    GexfJS.params.activeGenomeFilter = {};
+                    GexfJS.params.activeGenomeGroupFilter = null;
+                    GexfJS.params.activePhenomenon = null;
+                    GexfJS.params.activeLocusIndex = -1;
+                    GexfJS.params.activeSpecialtyLocusIndex = -1;
+                    GexfJS.params.focusLocusActive = false;
+                    GexfJS.params.specialtyLocusVisitActive = false;
+                    GexfJS.params.focusedLocusNodes = {};
+                    GexfJS.params.locusContigFilter = {};
+                    GexfJS.params.anchorNodes = {};
+                    GexfJS.params.referenceEdges = {};
+                    GexfJS.params.dashedEdges = {};
+                    GexfJS.params.cnvNodeBadges = {};
+                    GexfJS.params.locusSpotlightActive = false;
+                    GexfJS.params.locusNodeSpotlight = {};
+                    GexfJS.params.locusEdgeSpotlight = {};
+
+                    var matchedEdges = {};
+                    var matchedNodes = {};
+                    var edgeList = (GexfJS.graph && Array.isArray(GexfJS.graph.edgeList)) ? GexfJS.graph.edgeList : [];
+                    var nodeList = (GexfJS.graph && Array.isArray(GexfJS.graph.nodeList)) ? GexfJS.graph.nodeList : [];
+
+                    edgeList.forEach(function(e) {
+                        if (!e) return;
+                        if (matchesEffectiveGroups(getEdgeGenomeKeys(e))) {
+                            matchedEdges[e.id] = true;
+                            var sNode = nodeList[e.source];
+                            var tNode = nodeList[e.target];
+                            if (sNode) matchedNodes[sNode.id] = true;
+                            if (tNode) matchedNodes[tNode.id] = true;
+                        }
+                    });
+                    nodeList.forEach(function(n) {
+                        if (!n) return;
+                        if (matchesEffectiveGroups(getNodeGenomeKeys(n))) {
+                            matchedNodes[n.id] = true;
+                        }
+                    });
+
+                    var eCount = Object.keys(matchedEdges).length;
+                    var nCount = Object.keys(matchedNodes).length;
+                    GexfJS.params.activeEdges = matchedEdges;
+                    GexfJS.params.activeNodes = matchedNodes;
+                    GexfJS.params.path_active = (eCount > 0);
+                    GexfJS.params.forceFadeEmptyHighlight = (eCount === 0 && nCount === 0);
+                    GexfJS.params.currentHighlightName = selectionLabel;
+                    this._lastTreePathStats = { edges: eCount, nodes: nCount };
+                    this.rebuildPinnedElements();
+
+                    if (eCount === 0 && nCount === 0) {
+                        this._treeStatusOverrideHtml = '<span style="color:#c62828; font-weight:600;">Empty intersection (&cap;): 0 shared nodes/edges across ' +
+                            (validGroups.length >= 2 ? (validGroups.length + ' selections') : (unionTips.length + ' tips')) + '.</span>';
+                    }
+                    if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel;
+                    this.showDefaultSummary();
+                } else if (mode === 'filter') {
+                    this.multiSelectedNodeIndices = [];
+                    GexfJS.params.currentNode = -1;
+                    GexfJS.params.activeEdges = {};
+                    GexfJS.params.activeNodes = {};
+                    GexfJS.params.path_active = false;
+                    GexfJS.params.forceFadeEmptyHighlight = false;
+                    this.rebuildPinnedElements();
+
+                    GexfJS.params.activeGenomeFilter = jQuery.extend({}, unionSet);
+                    GexfJS.params.activeGenomeGroupFilter = (op === 'intersection' && effectiveGroups.length > 1)
+                        ? effectiveGroups
+                        : null;
+
+                    var fNodeList = (GexfJS.graph && Array.isArray(GexfJS.graph.nodeList)) ? GexfJS.graph.nodeList : [];
+                    var fVisCount = 0;
+                    fNodeList.forEach(function(n) {
+                        if (n && matchesEffectiveGroups(getNodeGenomeKeys(n))) {
+                            fVisCount++;
+                        }
+                    });
+                    this._lastTreeFilterNodeCount = fVisCount;
+                    if (fVisCount === 0) {
+                        this._treeStatusOverrideHtml = '<span style="color:#c62828; font-weight:600;">Empty filter (&cap;): 0 shared nodes across ' +
+                            (validGroups.length >= 2 ? (validGroups.length + ' selections') : (unionTips.length + ' tips')) + '.</span>';
+                    }
+
+                    if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel;
+                    this.showDefaultSummary();
+                } else if (mode === 'unique' || mode === 'core') {
+                    GexfJS.params.activeGenomeFilter = {};
+                    GexfJS.params.activeGenomeGroupFilter = null;
+                    GexfJS.params.currentNode = -1;
+                    var matchedIndices = [];
+                    var uNodeList = (GexfJS.graph && Array.isArray(GexfJS.graph.nodeList)) ? GexfJS.graph.nodeList : [];
+
+                    uNodeList.forEach(function(n, idx) {
+                        if (!n) return;
+                        var gKeys = getNodeGenomeKeys(n);
+                        if (gKeys.length === 0) return;
+
+                        var gMap = {};
+                        var inUnionCount = 0;
+                        var outUnionCount = 0;
+                        for (var i = 0; i < gKeys.length; i++) {
+                            var gk = gKeys[i];
+                            gMap[gk] = true;
+                            if (unionSet[gk]) inUnionCount++;
+                            else outUnionCount++;
+                        }
+
+                        if (mode === 'unique') {
+                            // Absent outside the selected union AND matches active Union/Intersect operator across selected groups
+                            if (inUnionCount > 0 && outUnionCount === 0 && matchesEffectiveGroups(gKeys)) {
+                                matchedIndices.push(idx);
+                            }
+                        } else if (mode === 'core') {
+                            if (op === 'intersection') {
+                                // Strictly present in 100% of all selected tips across all selections
+                                if (inUnionCount === unionTips.length) {
+                                    matchedIndices.push(idx);
+                                }
+                            } else {
+                                // Union of clade cores: present in 100% of the tips of at least one selected branch
+                                var isCoreInAnyGroup = validGroups.some(function(grp) {
+                                    return grp.tips.every(function(tid) { return Boolean(gMap[tid]); });
+                                });
+                                if (isCoreInAnyGroup) {
+                                    matchedIndices.push(idx);
+                                }
+                            }
+                        }
+                    });
+
+                    if (matchedIndices.length > 0) {
+                        GexfJS.params.forceFadeEmptyHighlight = false;
+                        this.multiSelectedNodeIndices = matchedIndices;
+                        this.applyMultiNodeSelection();
+                        GexfJS.params.currentHighlightName = selectionLabel + " \u2014 " + matchedIndices.length + (mode === 'unique' ? " Unique" : " Core") + " Nodes";
+                        this.syncGraphStateToTree();
+                    } else {
+                        this.multiSelectedNodeIndices = [];
+                        GexfJS.params.activeEdges = {};
+                        GexfJS.params.activeNodes = {};
+                        GexfJS.params.path_active = false;
+                        GexfJS.params.forceFadeEmptyHighlight = true;
+                        this.rebuildPinnedElements();
+                        this._treeStatusOverrideHtml = '<span style="color:#c62828; font-weight:600;">No ' +
+                            (mode === 'unique' ? 'unique' : 'core') + ' genes matched (' +
+                            (op === 'intersection' ? '&cap; Intersect' : '&cup; Union') + ', ' + unionTips.length + ' tips).</span>';
+                        if (GexfJS.oldParams) delete GexfJS.oldParams.zoomLevel;
+                        this.showDefaultSummary();
+                    }
+                }
+            } finally {
+                this._applyingTreeAction = false;
+            }
+        },
+
         clearTreeCladeSelection: function(skipGraphReset) {
-            this._activeTreeBranchNodeId = null;
-            this._activeTreeCladeGenomes = null;
+            this.resetTreeSelectionVisualsOnly();
             if (this.phyloTree) {
-                this.phyloTree.highlight_branch(null);
                 this.phyloTree.set_focus_tips(null);
             }
-            var clearBtn = this.treePane && this.treePane.domNode ? this.treePane.domNode.querySelector('#gexfTreeClearBtn') : null;
-            if (clearBtn) clearBtn.style.display = 'none';
-
             if (!skipGraphReset && window.GexfJS && GexfJS.params) {
                 GexfJS.params.activeGenomeFilter = {};
+                GexfJS.params.activeGenomeGroupFilter = null;
+                GexfJS.params.forceFadeEmptyHighlight = false;
                 window.displayNode(-1);
             }
         },
@@ -9358,20 +10096,36 @@ var loadGexfDependencies = function(callback) {
             // Always keep the tree free of overlapping quantity bubbles or state dots so all modes share one clean selection style
             this.phyloTree.set_node_states(null);
             this.phyloTree.set_tip_quantities(null);
+            this.syncTreeOperatorUI();
 
-            // If a clade was explicitly clicked on the tree, keep that clade's uniform selection style across all 4 tree modes
-            if (this._activeTreeBranchNodeId && Array.isArray(this._activeTreeCladeGenomes) && this._activeTreeCladeGenomes.length > 0) {
+            // If one or more branches/tips are explicitly selected on the tree, keep their uniform selection style across all 4 tree modes
+            var selBranchCount = Array.isArray(this._activeTreeBranchNodeIds) ? this._activeTreeBranchNodeIds.length : (this._activeTreeBranchNodeId ? 1 : 0);
+            if (selBranchCount > 0 && Array.isArray(this._activeTreeCladeGenomes) && this._activeTreeCladeGenomes.length > 0) {
                 this.phyloTree.set_focus_tips(this._activeTreeCladeGenomes);
                 if (statusEl) {
-                    var mode = this._treeClickMode || 'path';
-                    var nClade = this._activeTreeCladeGenomes.length;
-                    if (mode === 'unique' || mode === 'core') {
-                        var nSel = Array.isArray(this.multiSelectedNodeIndices) ? this.multiSelectedNodeIndices.length : 0;
-                        statusEl.innerHTML = '<b>Active Clade (' + nClade + '):</b> ' + nSel + ' ' + (mode === 'unique' ? 'clade-unique' : 'clade-core') + ' node(s)';
-                    } else if (mode === 'filter') {
-                        statusEl.innerHTML = '<b>Isolated Clade:</b> ' + nClade + ' genome(s) shown on graph';
+                    if (this._treeStatusOverrideHtml) {
+                        statusEl.innerHTML = this._treeStatusOverrideHtml;
                     } else {
-                        statusEl.innerHTML = '<b>Highlighted Clade:</b> ' + nClade + ' genome path(s)';
+                        var mode = this._treeClickMode || 'path';
+                        var opSym = (this._treeOperatorMode === 'intersection') ? '&cap;' : '&cup;';
+                        var nTips = this._activeTreeCladeGenomes.length;
+                        var prefix = selBranchCount >= 2
+                            ? ('<b>' + selBranchCount + ' Selections (' + opSym + ', ' + nTips + ' tips):</b> ')
+                            : ('<b>Clade (' + opSym + ', ' + nTips + ' tip' + (nTips === 1 ? '' : 's') + '):</b> ');
+
+                        if (mode === 'unique' || mode === 'core') {
+                            var nSel = Array.isArray(this.multiSelectedNodeIndices) ? this.multiSelectedNodeIndices.length : 0;
+                            statusEl.innerHTML = prefix + nSel + ' ' + (mode === 'unique' ? 'unique' : 'core') + ' node(s)';
+                        } else if (mode === 'filter') {
+                            var fCnt = (typeof this._lastTreeFilterNodeCount === 'number') ? (this._lastTreeFilterNodeCount + ' node(s)') : (nTips + ' genome(s)');
+                            statusEl.innerHTML = prefix + 'isolated ' + fCnt;
+                        } else {
+                            var pStats = this._lastTreePathStats;
+                            var statTxt = pStats
+                                ? (pStats.edges + ' edge(s), ' + pStats.nodes + ' node(s)')
+                                : (nTips + ' genome path(s)');
+                            statusEl.innerHTML = prefix + statTxt;
+                        }
                     }
                 }
                 return;
@@ -9395,7 +10149,7 @@ var loadGexfDependencies = function(callback) {
                         }
                     });
                     var hlName = String(params.currentHighlightName || '');
-                    if (/^(Genome|Genomes|Contig|Sequences|Selected Genomes|Selected Contigs|Tree Clade)/i.test(hlName)) {
+                    if (/^(Genome|Genomes|Contig|Sequences|Selected Genomes|Selected Contigs|Tree )/i.test(hlName)) {
                         Object.keys(gCounts).forEach(function(g) { focusSet[g] = true; });
                     }
                 }
