@@ -5,7 +5,7 @@ define([
     "dojo/query", "dojo/dom-geometry", "dojo/dom-style", "dojo/dom-construct",
     "../ActionBar", "../ItemDetailPanel", "../PerspectiveToolTip", "dojo/dom-class",
     "../SelectionToGroup", "dijit/Dialog",
-    "dijit/TooltipDialog", "dijit/popup", "../../auth/authHeaders",
+    "dijit/TooltipDialog", "dijit/popup", "dijit/registry", "../../auth/authHeaders",
     "./phylotree/phylotree_svg"
 
 ], function(
@@ -15,7 +15,7 @@ define([
     query, domGeom, domStyle, domConstruct,
     ActionBar, ItemDetailPanel, PerspectiveToolTipDialog, domClass,
     SelectionToGroup, Dialog,
-    TooltipDialog, popup, authHeader,
+    TooltipDialog, popup, registry, authHeader,
     PhyloTreeModule
 ){
     var scriptsReady = false;
@@ -813,7 +813,8 @@ var loadGexfDependencies = function(callback) {
                     if (window.GexfJS && GexfJS.params && this.colorMenuDiv) {
                         var nameInput = this.colorMenuDiv.querySelector("#gexfPinNameInput");
                         if (nameInput) {
-                            nameInput.value = GexfJS.params.currentHighlightName || "Custom Selection";
+                            var visitInfo = this.getActiveVisitCardInfo ? this.getActiveVisitCardInfo() : null;
+                            nameInput.value = (visitInfo && visitInfo.label) || GexfJS.params.currentHighlightName || "Custom Selection";
                         }
                     }
                 },
@@ -927,6 +928,7 @@ var loadGexfDependencies = function(callback) {
                     label: "FEATURE",
                     validTypes: ["*"],
                     multiple: false,
+                    ignoreDataType: true,
                     tooltip: "Switch to Feature View. Press and Hold for more options.",
                     validContainerTypes: ["feature_data"],
                     pressAndHold: function(selection, button, opts, evt){
@@ -936,7 +938,7 @@ var loadGexfDependencies = function(callback) {
                         popup.open({
                             popup: new PerspectiveToolTipDialog({
                                 perspective: "Feature",
-                                perspectiveUrl: "/view/Feature/" + featureId
+                                perspectiveUrl: "/view/Feature/" + encodeURIComponent(featureId)
                             }),
                             around: button,
                             orient: ["below"]
@@ -947,7 +949,7 @@ var loadGexfDependencies = function(callback) {
                     var sel = selection && selection[0];
                     var featureId = sel && (sel.feature_id || sel.patric_id);
                     if (!featureId) return;
-                    Topic.publish("/navigate", { href: "/view/Feature/" + featureId + "#view_tab=overview", target: "blank" });
+                    Topic.publish("/navigate", { href: "/view/Feature/" + encodeURIComponent(featureId) + "#view_tab=overview", target: "blank" });
                 },
                 false
             ],
@@ -1157,7 +1159,7 @@ var loadGexfDependencies = function(callback) {
                     multiple: true,
                     validTypes: ["*"],
                     max: 0,
-                    tooltip: "Copy Selection to Clipboard (Family IDs, Function Descriptions, Feature IDs, or TSV Table)",
+                    tooltip: "Copy Selection to Clipboard (Family IDs, Function Descriptions, Feature IDs, TSV Table, or Subgraph in chat format)",
                     validContainerTypes: ["feature_data", "genome_data"]
                 },
                 function(selection, container, button) {
@@ -1178,6 +1180,12 @@ var loadGexfDependencies = function(callback) {
                     setBadge("#gexfCopyCountFeat", copyData.featureIdList.length);
                     setBadge("#gexfCopyCountRows", copyData.featureRows.length);
                     setBadge("#gexfCopyCountNodes", copyData.nodeRows.length);
+                    var subBadgeEl = this.copyMenuDiv.querySelector("#gexfCopyCountSubgraph");
+                    if (subBadgeEl) {
+                        var cNodes = copyData.chatNodeRows ? copyData.chatNodeRows.length : copyData.nodeRows.length;
+                        var cEdges = copyData.chatInducedEdges ? copyData.chatInducedEdges.length : (copyData.inducedEdges ? copyData.inducedEdges.length : 0);
+                        subBadgeEl.textContent = "(" + cNodes + "n, " + cEdges + "e)";
+                    }
 
                     if (this._copyMenuAutoCloseTimer) {
                         clearTimeout(this._copyMenuAutoCloseTimer);
@@ -1191,6 +1199,23 @@ var loadGexfDependencies = function(callback) {
                     this._copyMenuAutoCloseTimer = setTimeout(lang.hitch(this, function() {
                         if (this.copyMenu) popup.close(this.copyMenu);
                     }), 4500);
+                },
+                false
+            ],
+            [
+                "AskCopilot",
+                "fa icon-commenting fa-2x",
+                {
+                    label: "COPILOT",
+                    ignoreDataType: true,
+                    multiple: true,
+                    validTypes: ["*"],
+                    max: 0,
+                    tooltip: "Ask BV-BRC Copilot a question with the selected Synteny Subgraph context attached",
+                    validContainerTypes: ["*"]
+                },
+                function(selection, container, button) {
+                    this.openAskCopilotPopup(button);
                 },
                 false
             ],
@@ -1752,6 +1777,8 @@ var loadGexfDependencies = function(callback) {
                            '<div class="wsActionTooltip" data-copy-mode="table_core_wo_header" style="' + copyRowStyle + '" title="Copy 3-column TSV table: Feature ID, Family ID, Function Description (without header row)"><span>Table: Feature, Family &amp; Function (without headers)</span></div>' +
                            '<div class="wsActionTooltip" data-copy-mode="table_full_w_header" style="' + copyRowStyle + '" title="Copy full feature TSV table including Gene, Genome ID, Genome Name, Contig ID, and Node ID"><span>Table: All Feature Columns (with headers)</span></div>' +
                            '<div class="wsActionTooltip" data-copy-mode="table_nodes_w_header" style="' + copyRowStyle + '" title="Copy 1-row-per-node TSV summary: Node ID, Family ID, Function Description, Genomes, Features, Feature IDs"><span>Table: Node Summary (with headers)</span><span id="gexfCopyCountNodes" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div style="border-top: 1px solid #cbd5e1; margin: 4px 4px;"></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="subgraph_chat" style="' + copyRowStyle + '" title="Copy compact LLM-ready synteny subgraph with node annotations and collapsed directed/bidirectional path topology"><span>Subgraph (chat fmt)</span><span id="gexfCopyCountSubgraph" style="' + copyBadgeStyle + '">(0n, 0e)</span></div>' +
                            '</div>'
             });
             this.copyMenuDiv = copyMenuDiv;
@@ -1779,6 +1806,90 @@ var loadGexfDependencies = function(callback) {
                     popup.close(this.copyMenu);
                 }
             }));
+
+            // --- 5. Ask Copilot Prompt Popup (attaches Subgraph chat context file & opens BV-BRC Copilot chat window) ---
+            var chipStyle = 'padding: 2px 8px; font-size: 11px; background: #f1f5f9; color: #1e3a8a; border: 1px solid #cbd5e1; border-radius: 11px; cursor: pointer; white-space: nowrap;';
+            var copilotMenuDiv = domConstruct.create("div", {
+                innerHTML:
+                    '<div style="width: 385px; max-width: 88vw; font-family: inherit; white-space: normal;">' +
+                        '<div style="background: #09456f; color: #fff; padding: 6px 10px; display: flex; align-items: center; justify-content: space-between; border-radius: 3px 3px 0 0;">' +
+                            '<span style="font-weight: 700; font-size: 0.94em;"><i class="fa icon-commenting" style="margin-right: 6px; color: #fff;"></i>Ask BV-BRC Copilot</span>' +
+                            '<a href="javascript:void(0)" id="gexfCopilotCloseX" style="color: #e2e8f0; text-decoration: none; font-weight: bold; font-size: 14px; line-height: 1;" title="Close">&times;</a>' +
+                        '</div>' +
+                        '<div style="padding: 9px 10px 8px 10px; display: flex; flex-direction: column; gap: 7px; background: #fff;">' +
+                            '<div id="gexfCopilotCtxBadge" style="font-size: 11.5px; color: #0c4a6e; background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 4px; padding: 5px 8px; line-height: 1.38;">' +
+                                'Attaching selected synteny subgraph context' +
+                            '</div>' +
+                            '<div id="gexfCopilotChipsRow" style="display: flex; flex-wrap: wrap; gap: 4px;">' +
+                                '<button type="button" class="gexf-copilot-chip" data-prompt="What is the biological function and operon or pathway organization of these connected genes?" style="' + chipStyle + '" title="Insert starter question">Operon &amp; function</button>' +
+                                '<button type="button" class="gexf-copilot-chip" data-prompt="Explain the branching topology, structural variation, and strain/genome differences in this synteny subgraph." style="' + chipStyle + '" title="Insert starter question">Topology &amp; strain diffs</button>' +
+                                '<button type="button" class="gexf-copilot-chip" data-prompt="Are any mobile elements, resistance determinants, or virulence factors implicated in this locus, and how are they arranged?" style="' + chipStyle + '" title="Insert starter question">Mobile / AMR / VF</button>' +
+                            '</div>' +
+                            '<textarea id="gexfCopilotQuestionInput" rows="3" placeholder="Type your question about this selection... (Enter to ask, Shift+Enter for newline)" style="width: 100%; box-sizing: border-box; padding: 6px 8px; font-size: 12.5px; line-height: 1.4; font-family: inherit; border: 1px solid #94a3b8; border-radius: 4px; resize: vertical; min-height: 62px;"></textarea>' +
+                            '<details id="gexfCopilotPreviewDetails" style="font-size: 11px; color: #475569; border: 1px solid #e2e8f0; border-radius: 4px; background: #f8fafc; padding: 3px 7px;">' +
+                                '<summary id="gexfCopilotPreviewSummary" style="cursor: pointer; font-weight: 600; outline: none; user-select: none;">Preview attached graph context</summary>' +
+                                '<pre id="gexfCopilotPreviewPre" style="margin: 5px 0 3px 0; max-height: 140px; overflow: auto; font-size: 10.5px; line-height: 1.35; white-space: pre-wrap; word-break: break-word; color: #1e293b;"></pre>' +
+                            '</details>' +
+                            '<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px;">' +
+                                '<label style="font-size: 11.5px; color: #334155; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none;" title="Create a fresh Copilot chat session before sending instead of continuing the active session">' +
+                                    '<input type="checkbox" id="gexfCopilotNewSession" style="margin: 0; cursor: pointer;"> Start in new chat' +
+                                '</label>' +
+                                '<div style="display: inline-flex; align-items: center; gap: 6px;">' +
+                                    '<button type="button" id="gexfCopilotCancelBtn" style="padding: 4px 10px; font-size: 12px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 4px; cursor: pointer;">Cancel</button>' +
+                                    '<button type="button" id="gexfCopilotSendBtn" style="padding: 4px 12px; font-size: 12px; font-weight: 700; background: #007bff; color: #fff; border: 1px solid #0062cc; border-radius: 4px; cursor: pointer;">Ask Copilot &#10148;</button>' +
+                                '</div>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>'
+            });
+            this.copilotMenuDiv = copilotMenuDiv;
+            this.copilotMenu = new TooltipDialog({
+                content: copilotMenuDiv
+            });
+
+            on(copilotMenuDiv, "click", lang.hitch(this, function(evt) {
+                var t = evt && evt.target;
+                if (!t) return;
+                if (t.id === "gexfCopilotCloseX" || t.id === "gexfCopilotCancelBtn") {
+                    evt.preventDefault();
+                    this.closeAskCopilotPopup();
+                    return;
+                }
+                if (t.id === "gexfCopilotSendBtn") {
+                    evt.preventDefault();
+                    this.submitAskCopilotFromPopup();
+                    return;
+                }
+                var chipEl = t;
+                while (chipEl && chipEl !== copilotMenuDiv && (!chipEl.getAttribute || !chipEl.getAttribute("data-prompt"))) {
+                    chipEl = chipEl.parentNode;
+                }
+                var chipPrompt = (chipEl && chipEl.getAttribute) ? chipEl.getAttribute("data-prompt") : null;
+                if (chipPrompt) {
+                    evt.preventDefault();
+                    var qInput = copilotMenuDiv.querySelector("#gexfCopilotQuestionInput");
+                    if (qInput) {
+                        var existing = (qInput.value || "").trim();
+                        qInput.value = existing ? (existing + " " + chipPrompt) : chipPrompt;
+                        qInput.focus();
+                    }
+                }
+            }));
+
+            var copilotTextarea = copilotMenuDiv.querySelector("#gexfCopilotQuestionInput");
+            if (copilotTextarea) {
+                on(copilotTextarea, "keydown", lang.hitch(this, function(evt) {
+                    if (evt.key === "Escape" || evt.keyCode === 27) {
+                        evt.preventDefault();
+                        evt.stopPropagation();
+                        this.closeAskCopilotPopup();
+                    } else if ((evt.key === "Enter" || evt.keyCode === 13) && (!evt.shiftKey || evt.metaKey || evt.ctrlKey)) {
+                        evt.preventDefault();
+                        evt.stopPropagation();
+                        this.submitAskCopilotFromPopup();
+                    }
+                }));
+            }
             
 
             // 0. Create the Left Pane (Coordinated Phylogenetic Tree — starts closed; opened via ActionBar TREE button)
@@ -1801,7 +1912,7 @@ var loadGexfDependencies = function(callback) {
             this.selectionActionBar = new ActionBar({
                 region: "right",
                 layoutPriority: 2,
-                style: "width:56px; text-align:center;",
+                style: "width:56px; text-align:center; overflow-y:auto; overflow-x:hidden;",
                 splitter: false,
                 currentContainerWidget: this
             });
@@ -1840,13 +1951,319 @@ var loadGexfDependencies = function(callback) {
             this.watch("state", lang.hitch(this, "onSetState"));
         },
 
+        resolveNodeIndexById: function(nid) {
+            if (!window.GexfJS || !GexfJS.graph || !Array.isArray(GexfJS.graph.nodeList)) return -1;
+            var key = String(nid);
+            if (!this._nodeIdxByIdMap || this._nodeIdxByIdMapLen !== GexfJS.graph.nodeList.length) {
+                var m = {};
+                GexfJS.graph.nodeList.forEach(function(n, i) {
+                    if (n && n.id != null) m[String(n.id)] = i;
+                });
+                this._nodeIdxByIdMap = m;
+                this._nodeIdxByIdMapLen = GexfJS.graph.nodeList.length;
+            }
+            return (typeof this._nodeIdxByIdMap[key] === "number") ? this._nodeIdxByIdMap[key] : -1;
+        },
+
+        getActiveVisitCardInfo: function() {
+            if (!window.GexfJS || !GexfJS.params || !GexfJS.graph) return null;
+            var params = GexfJS.params;
+
+            // Manual single-node or multi-node selections and explicit tree highlights manage their own selection
+            if (typeof params.currentNode === "number" && params.currentNode >= 0) return null;
+            if (Array.isArray(this.multiSelectedNodeIndices) && this.multiSelectedNodeIndices.length > 0) return null;
+            if (Array.isArray(this._activeTreeCladeGenomes) && this._activeTreeCladeGenomes.length > 0) return null;
+
+            var phenomLoci = Array.isArray(params.phenomenonLoci) ? params.phenomenonLoci : [];
+            var phenomIdx = (params.activePhenomenon && typeof params.activeLocusIndex === "number") ? params.activeLocusIndex : -1;
+            var isSinglePhenom = (phenomIdx >= 0 && phenomIdx < phenomLoci.length);
+
+            var specLoci = Array.isArray(params.specialtyLoci) ? params.specialtyLoci : [];
+            var specIdx = (typeof params.activeSpecialtyLocusIndex === "number") ? params.activeSpecialtyLocusIndex : -1;
+            var isSingleSpec = (!isSinglePhenom && specIdx >= 0 && specIdx < specLoci.length);
+
+            // 1. Focused Single Graph Annotation Locus Card
+            if (isSinglePhenom) {
+                var pLoc = phenomLoci[phenomIdx];
+                var siteIdx = (typeof params.activeRemoteSiteIndex === "number") ? params.activeRemoteSiteIndex : -1;
+                var useRemoteSite = Boolean(pLoc.remoteSites && siteIdx >= 0 && siteIdx < pLoc.remoteSites.length);
+                var pFocal = useRemoteSite ? (pLoc.remoteSites[siteIdx].focalNodeIds || []) : (pLoc.focalNodeIds || []);
+                var pAnchors = useRemoteSite ? (pLoc.remoteSites[siteIdx].anchorNodeIds || []) : (pLoc.anchorNodeIds || []);
+                if (pFocal.length > 0) {
+                    return {
+                        kind: "phenomenon_locus",
+                        nodeIds: pFocal.slice(),
+                        anchorIds: pAnchors.slice(),
+                        label: params.currentHighlightName || ("Locus #" + (phenomIdx + 1))
+                    };
+                }
+            }
+
+            // 2. Focused Single Specialty Gene Locus Card
+            if (isSingleSpec) {
+                var sLoc = specLoci[specIdx];
+                var sFocal = (sLoc && sLoc.focalNodeIds) ? sLoc.focalNodeIds : [];
+                if (sFocal.length > 0) {
+                    return {
+                        kind: "specialty_locus",
+                        nodeIds: sFocal.slice(),
+                        anchorIds: (sLoc.anchorNodeIds || []).slice(),
+                        label: "Specialty Locus #" + (specIdx + 1) + (sLoc.catBadge ? (" [" + sLoc.catBadge + "]") : "")
+                    };
+                }
+            }
+
+            // 3. Global Graph Annotation Card vs. Global Specialty Genes Card
+            var activeNodeKeys = params.activeNodes ? Object.keys(params.activeNodes) : [];
+            var hasGlobalPhenom = Boolean(params.activePhenomenon && activeNodeKeys.length > 0);
+
+            var specMarkerIds = params.specialtyNodeMarkers ? Object.keys(params.specialtyNodeMarkers) : [];
+            var hasGlobalSpec = (specMarkerIds.length > 0);
+            var buildGlobalSpecLabel = lang.hitch(this, function() {
+                var activeCats = params.activeSpecialtyCategories || {};
+                var meta = this.getSpecialtyCategoryMeta ? this.getSpecialtyCategoryMeta() : [];
+                var tags = meta.filter(function(m) { return Boolean(activeCats[m.property]); }).map(function(m) { return m.tag; });
+                return tags.length > 0 ? ("Specialty Genes [" + tags.join(" + ") + "]") : "Specialty Genes";
+            });
+
+            if (hasGlobalPhenom && hasGlobalSpec) {
+                if (this._lastActiveVisitCard === "specialty") {
+                    return {
+                        kind: "specialty_global",
+                        nodeIds: specMarkerIds,
+                        anchorIds: [],
+                        label: buildGlobalSpecLabel()
+                    };
+                }
+                return {
+                    kind: "phenomenon_global",
+                    nodeIds: activeNodeKeys,
+                    anchorIds: [],
+                    label: params.currentHighlightName || "Graph Annotation"
+                };
+            }
+            if (hasGlobalPhenom) {
+                return {
+                    kind: "phenomenon_global",
+                    nodeIds: activeNodeKeys,
+                    anchorIds: [],
+                    label: params.currentHighlightName || "Graph Annotation"
+                };
+            }
+            if (hasGlobalSpec) {
+                return {
+                    kind: "specialty_global",
+                    nodeIds: specMarkerIds,
+                    anchorIds: [],
+                    label: buildGlobalSpecLabel()
+                };
+            }
+
+            // 4. Syntenic Block or other Summary Highlight with activeNodes
+            if (activeNodeKeys.length > 0) {
+                return {
+                    kind: "summary_highlight",
+                    nodeIds: activeNodeKeys,
+                    anchorIds: [],
+                    label: params.currentHighlightName || "Highlighted Selection"
+                };
+            }
+
+            return null;
+        },
+
+        syncVisitCardActionBarSelection: function() {
+            if (!window.GexfJS || !GexfJS.params || !GexfJS.graph) return;
+            if (!this._featureRecordCache) this._featureRecordCache = {};
+
+            // 1. Tree Clade / Selection Highlight takes precedence when active on Summary view
+            var hasTreeHighlight = Boolean(
+                GexfJS.params.path_active ||
+                (GexfJS.params.activeNodes && Object.keys(GexfJS.params.activeNodes).length > 0)
+            );
+            if (hasTreeHighlight && Array.isArray(this._activeTreeCladeGenomes) && this._activeTreeCladeGenomes.length > 0) {
+                this._visitSelectionReqSeq = (this._visitSelectionReqSeq || 0) + 1;
+                this.containerType = "genome_data";
+                this.selection = this._activeTreeCladeGenomes.map(lang.hitch(this, function(gid) {
+                    return {
+                        genome_id: gid,
+                        genome_name: (this.genomeNameMap && this.genomeNameMap[gid]) ? this.genomeNameMap[gid] : gid
+                    };
+                }));
+                if (this.selectionActionBar) {
+                    this.selectionActionBar.set("currentContainerType", this.containerType);
+                    this.selectionActionBar.set("selection", this.selection);
+                }
+                return;
+            }
+
+            // 2. Active Graph Annotation or Specialty Genes Visit Card (or Block Highlight)
+            var visitInfo = this.getActiveVisitCardInfo();
+            if (!visitInfo || !Array.isArray(visitInfo.nodeIds) || visitInfo.nodeIds.length === 0) {
+                this._visitSelectionReqSeq = (this._visitSelectionReqSeq || 0) + 1;
+                this.selection = [];
+                if (this.selectionActionBar) {
+                    this.selectionActionBar.set("selection", []);
+                }
+                return;
+            }
+
+            var featAttrId = GexfJS._node_attr_value ? GexfJS._node_attr_value["features"] : null;
+            var specByPatric = (this.specialtyGeneData && this.specialtyGeneData.byPatricId) ? this.specialtyGeneData.byPatricId : {};
+            var cache = this._featureRecordCache;
+
+            var records = [];
+            var seenFid = {};
+            var missingPatricIds = [];
+            var pureGenomeIds = [];
+            var seenGid = {};
+
+            visitInfo.nodeIds.forEach(lang.hitch(this, function(nid) {
+                var idx = this.resolveNodeIndexById(nid);
+                var node = (idx >= 0) ? GexfJS.graph.nodeList[idx] : null;
+                if (!node) return;
+
+                var fMap = node.featureMap || null;
+                if (!fMap && featAttrId !== null && typeof featAttrId !== "undefined" && node.attributes && node.attributes[featAttrId]) {
+                    try {
+                        fMap = JSON.parse(String(node.attributes[featAttrId]).replace(/""/g, '"'));
+                        node.featureMap = fMap;
+                    } catch (e) {
+                        fMap = null;
+                    }
+                }
+
+                var hasFeats = false;
+                if (fMap && typeof fMap === "object") {
+                    Object.keys(fMap).forEach(lang.hitch(this, function(gid) {
+                        if (gid === "info" || gid === "md5" || gid === "start" || gid === "end") return;
+                        var contigs = fMap[gid];
+                        if (!contigs || typeof contigs !== "object") return;
+                        seenGid[gid] = true;
+                        var gName = (this.genomeNameMap && this.genomeNameMap[gid]) ? this.genomeNameMap[gid] : gid;
+                        Object.keys(contigs).forEach(function(cid) {
+                            var feats = contigs[cid];
+                            if (!Array.isArray(feats)) return;
+                            feats.forEach(function(rawFid) {
+                                var cleanFid = String(rawFid).replace(/"/g, "").trim();
+                                if (!cleanFid) return;
+                                hasFeats = true;
+                                if (seenFid[cleanFid]) return;
+                                seenFid[cleanFid] = true;
+
+                                var cached = cache[cleanFid];
+                                var spRec = (!cached && specByPatric[cleanFid] && specByPatric[cleanFid][0]) ? specByPatric[cleanFid][0] : null;
+                                var resolvedFid = (cached && cached.feature_id)
+                                    ? cached.feature_id
+                                    : ((spRec && spRec.feature_id) ? spRec.feature_id : cleanFid);
+
+                                if (!cached && String(resolvedFid).indexOf("fig|") === 0) {
+                                    missingPatricIds.push(cleanFid);
+                                }
+
+                                records.push({
+                                    feature_id: resolvedFid,
+                                    patric_id: cleanFid,
+                                    genome_id: (cached && cached.genome_id) || (spRec && spRec.genome_id) || gid,
+                                    genome_name: (cached && cached.genome_name) || gName,
+                                    product: (cached && cached.product) || (spRec && spRec.product) || "",
+                                    gene: (cached && cached.gene) || (spRec && spRec.gene) || "",
+                                    contig_id: cid,
+                                    node_id: node.id,
+                                    node_label: node.label || node.id
+                                });
+                            });
+                        });
+                    }));
+                }
+
+                if (!hasFeats && node.genomes) {
+                    Object.keys(node.genomes).forEach(function(gid) {
+                        if (!seenGid[gid]) {
+                            seenGid[gid] = true;
+                            pureGenomeIds.push(gid);
+                        }
+                    });
+                }
+            }));
+
+            var reqToken = (this._visitSelectionReqSeq = (this._visitSelectionReqSeq || 0) + 1);
+
+            if (records.length > 0) {
+                this.containerType = "feature_data";
+                this.selection = records;
+                if (this.selectionActionBar) {
+                    this.selectionActionBar.set("currentContainerType", this.containerType);
+                    this.selectionActionBar.set("selection", this.selection);
+                }
+
+                if (missingPatricIds.length > 0) {
+                    var MAX_QUERY_FEATURES = 2500;
+                    var queryIds = missingPatricIds.slice(0, MAX_QUERY_FEATURES);
+                    var url = PathJoin(this.getDataAPI(), "genome_feature");
+                    var queryStr = "in(patric_id,(" + queryIds.map(encodeURIComponent).join(",") + "))&select(feature_id,patric_id,genome_id,genome_name,product,gene,refseq_locus_tag)&limit(25000)";
+                    xhr.post(url, {
+                        headers: {
+                            accept: "application/json",
+                            "X-Requested-With": null,
+                            Authorization: authHeader()
+                        },
+                        handleAs: "json",
+                        data: queryStr
+                    }).then(lang.hitch(this, function(apiRecords) {
+                        (apiRecords || []).forEach(function(rec) {
+                            if (rec && rec.patric_id) {
+                                cache[String(rec.patric_id).trim()] = rec;
+                            }
+                        });
+                        if (this._visitSelectionReqSeq !== reqToken) return;
+                        var enriched = records.map(function(fb) {
+                            var hit = cache[fb.patric_id];
+                            if (!hit) return fb;
+                            return lang.mixin({}, fb, hit, {
+                                feature_id: hit.feature_id || fb.feature_id,
+                                patric_id: hit.patric_id || fb.patric_id,
+                                genome_id: hit.genome_id || fb.genome_id,
+                                genome_name: hit.genome_name || fb.genome_name
+                            });
+                        });
+                        this.selection = enriched;
+                        if (this.selectionActionBar) {
+                            this.selectionActionBar.set("currentContainerType", this.containerType);
+                            this.selectionActionBar.set("selection", this.selection);
+                        }
+                    }), function() {});
+                }
+            } else if (pureGenomeIds.length > 0) {
+                this.containerType = "genome_data";
+                this.selection = pureGenomeIds.map(lang.hitch(this, function(gid) {
+                    return {
+                        genome_id: gid,
+                        genome_name: (this.genomeNameMap && this.genomeNameMap[gid]) ? this.genomeNameMap[gid] : gid
+                    };
+                }));
+                if (this.selectionActionBar) {
+                    this.selectionActionBar.set("currentContainerType", this.containerType);
+                    this.selectionActionBar.set("selection", this.selection);
+                }
+            } else {
+                this.selection = [];
+                if (this.selectionActionBar) {
+                    this.selectionActionBar.set("selection", []);
+                }
+            }
+        },
+
         getCopySelectionData: function() {
             var empty = {
                 familyList: [],
                 functionList: [],
                 featureIdList: [],
                 featureRows: [],
-                nodeRows: []
+                nodeRows: [],
+                inducedEdges: [],
+                chatNodeRows: [],
+                chatInducedEdges: []
             };
             if (!window.GexfJS || !GexfJS.graph || !Array.isArray(GexfJS.graph.nodeList)) {
                 return empty;
@@ -1865,18 +2282,44 @@ var loadGexfDependencies = function(callback) {
                 }
             };
 
+            var isPathDerivedSelection = false;
+            var activeVisitInfo = null;
             if (Array.isArray(this.multiSelectedNodeIndices) && this.multiSelectedNodeIndices.length > 0) {
                 this.multiSelectedNodeIndices.forEach(pushIdx);
             } else if (GexfJS.params && typeof GexfJS.params.currentNode === "number" && GexfJS.params.currentNode >= 0) {
                 pushIdx(GexfJS.params.currentNode);
-            } else if (GexfJS.params && GexfJS.params.activeNodes && Array.isArray(GexfJS.graph.nodeIndexById)) {
-                Object.keys(GexfJS.params.activeNodes).forEach(function(nid) {
-                    var found = GexfJS.graph.nodeIndexById.indexOf(String(nid));
-                    if (found >= 0) pushIdx(found);
-                });
+            } else {
+                activeVisitInfo = this.getActiveVisitCardInfo ? this.getActiveVisitCardInfo() : null;
+                if (activeVisitInfo && Array.isArray(activeVisitInfo.nodeIds) && activeVisitInfo.nodeIds.length > 0) {
+                    isPathDerivedSelection = (activeVisitInfo.kind !== "specialty_global");
+                    activeVisitInfo.nodeIds.forEach(lang.hitch(this, function(nid) {
+                        var found = this.resolveNodeIndexById(nid);
+                        if (found >= 0) pushIdx(found);
+                    }));
+                } else if (GexfJS.params && GexfJS.params.activeNodes) {
+                    isPathDerivedSelection = true;
+                    Object.keys(GexfJS.params.activeNodes).forEach(lang.hitch(this, function(nid) {
+                        var found = this.resolveNodeIndexById(nid);
+                        if (found >= 0) pushIdx(found);
+                    }));
+                }
             }
 
             var apiByFid = {};
+            if (this._featureRecordCache) {
+                Object.keys(this._featureRecordCache).forEach(lang.hitch(this, function(k) {
+                    var cr = this._featureRecordCache[k];
+                    if (cr) apiByFid[k] = cr;
+                }));
+            }
+            if (this.specialtyGeneData && this.specialtyGeneData.byPatricId) {
+                Object.keys(this.specialtyGeneData.byPatricId).forEach(lang.hitch(this, function(fid) {
+                    var spArr = this.specialtyGeneData.byPatricId[fid];
+                    if (!apiByFid[fid] && spArr && spArr[0]) {
+                        apiByFid[fid] = spArr[0];
+                    }
+                }));
+            }
             (this.selection || []).forEach(function(rec) {
                 if (!rec) return;
                 if (rec.patric_id) apiByFid[String(rec.patric_id).trim()] = rec;
@@ -1887,6 +2330,32 @@ var loadGexfDependencies = function(callback) {
             var famAttrId = nav["family"] || nav["pgfam_id"] || nav["plfam_id"] || nav["figfam_id"];
             var funcAttrId = nav["function"] || nav["product"];
             var featAttrId = nav["features"];
+            var blockAttrId = nav["block"] || nav["block_name"] || nav["block_id"];
+            var sbFlagAttrId = nav["is_superbubble"];
+            var sbIdAttrId = nav["superbubble_id"];
+            var altPathAttrId = nav["alternative_path"];
+            var invAttrId = nav["inverted_block"];
+            var rbAttrId = nav["replicon_bridge"];
+            var scafAttrId = nav["is_scaffold_path"];
+            var cnvIdAttrId = nav["cnv_cluster_id"];
+            var repAmbAttrId = nav["repeat_ambiguity"];
+
+            var specMeta = this.getSpecialtyCategoryMeta ? this.getSpecialtyCategoryMeta() : [];
+            var specTagByProp = {};
+            specMeta.forEach(function(sm) {
+                specTagByProp[sm.property] = sm.tag;
+            });
+            var specByNode = (this.specialtyGeneData && this.specialtyGeneData.byNodeId) ? this.specialtyGeneData.byNodeId : {};
+
+            var isTruthyAttr = function(attrs, aid) {
+                if (typeof aid === "undefined" || !attrs || attrs[aid] == null) return false;
+                var v = String(attrs[aid]).replace(/"/g, "").trim().toLowerCase();
+                return v === "true" || v === "1" || v === "yes";
+            };
+            var getCleanAttr = function(attrs, aid) {
+                if (typeof aid === "undefined" || !attrs || attrs[aid] == null) return "";
+                return cleanCell(String(attrs[aid]).replace(/"/g, ""));
+            };
 
             var seenFam = {};
             var seenFunc = {};
@@ -1929,6 +2398,8 @@ var loadGexfDependencies = function(callback) {
                 var thisNodeFeatRows = [];
                 var thisNodeFids = [];
                 var thisNodeGenomes = {};
+                var thisNodeGenes = [];
+                var seenNodeGene = {};
 
                 if (fMap && typeof fMap === "object") {
                     Object.keys(fMap).forEach(lang.hitch(this, function(gid) {
@@ -1949,6 +2420,10 @@ var loadGexfDependencies = function(callback) {
                                     funcDesc = featFunc;
                                 }
                                 var featGene = (apiRec && apiRec.gene) ? cleanCell(apiRec.gene) : "";
+                                if (featGene && !seenNodeGene[featGene]) {
+                                    seenNodeGene[featGene] = true;
+                                    thisNodeGenes.push(featGene);
+                                }
                                 var featGName = (apiRec && apiRec.genome_name) ? cleanCell(apiRec.genome_name) : baseGName;
 
                                 if (!seenFid[fid]) {
@@ -1969,6 +2444,10 @@ var loadGexfDependencies = function(callback) {
                             });
                         });
                     }));
+                }
+
+                if (Object.keys(thisNodeGenomes).length === 0 && node.genomes) {
+                    Object.keys(node.genomes).forEach(function(g) { thisNodeGenomes[g] = true; });
                 }
 
                 if (funcDesc) {
@@ -2001,23 +2480,582 @@ var loadGexfDependencies = function(callback) {
                     });
                 }
 
+                var attrs = node.attributes || {};
+                var blockVal = getCleanAttr(attrs, blockAttrId);
+                var nodeTags = [];
+                var specEntry = specByNode[node.id];
+                if (specEntry && specEntry.categories) {
+                    var sTags = [];
+                    Object.keys(specEntry.categories).forEach(function(catName) {
+                        sTags.push(specTagByProp[catName] || catName);
+                    });
+                    if (sTags.length > 0) {
+                        nodeTags.push("Specialty:" + sTags.join("/"));
+                    }
+                }
+                if (isTruthyAttr(attrs, rbAttrId)) nodeTags.push("replicon_bridge");
+                if (isTruthyAttr(attrs, invAttrId)) nodeTags.push("inverted");
+                var sbIdVal = getCleanAttr(attrs, sbIdAttrId);
+                if (sbIdVal && sbIdVal !== "0" && sbIdVal !== "-1" && sbIdVal.toLowerCase() !== "none") {
+                    nodeTags.push("SB#" + sbIdVal);
+                } else if (isTruthyAttr(attrs, sbFlagAttrId)) {
+                    nodeTags.push("superbubble");
+                }
+                if (isTruthyAttr(attrs, altPathAttrId)) nodeTags.push("alt_path");
+                var cnvVal = getCleanAttr(attrs, cnvIdAttrId);
+                if (cnvVal && cnvVal !== "0" && cnvVal !== "-1" && cnvVal.toLowerCase() !== "none") {
+                    nodeTags.push("CNV#" + cnvVal);
+                } else if (isTruthyAttr(attrs, repAmbAttrId)) {
+                    nodeTags.push("local_cnv");
+                }
+                if (isTruthyAttr(attrs, scafAttrId)) nodeTags.push("scaffold");
+
+                var gList = Object.keys(thisNodeGenomes).sort();
                 nodeRows.push({
+                    node_idx: idx,
                     node_id: cleanCell(node.id),
                     family_id: famId,
+                    gene: thisNodeGenes.join("/"),
                     function_desc: funcDesc || cleanCell(node.label || node.id),
-                    genome_count: Object.keys(thisNodeGenomes).length || (node.genomes ? Object.keys(node.genomes).length : 0),
+                    genomes: gList,
+                    genome_count: gList.length,
+                    block: blockVal,
+                    annotations: nodeTags,
                     feature_count: thisNodeFids.length,
+                    feature_list: thisNodeFids,
                     feature_ids: thisNodeFids.join(";")
                 });
             }));
+
+            var inducedEdges = [];
+            var restrictToActiveEdges = Boolean(
+                isPathDerivedSelection &&
+                GexfJS.params &&
+                GexfJS.params.path_active &&
+                GexfJS.params.activeEdges &&
+                Object.keys(GexfJS.params.activeEdges).length > 0
+            );
+            var edgeList = Array.isArray(GexfJS.graph.edgeList) ? GexfJS.graph.edgeList : [];
+            edgeList.forEach(function(e) {
+                if (!e) return;
+                if (seenIdx[e.source] && seenIdx[e.target]) {
+                    if (!restrictToActiveEdges || GexfJS.params.activeEdges[e.id]) {
+                        inducedEdges.push(e);
+                    }
+                }
+            });
+
+            // When visiting a single focused phenomenon or specialty locus card, include its 1-hop flanking anchor nodes
+            // (tagged "flanking_anchor") and reference bypass edges in Subgraph (chat fmt) so bubble/insertion topology is complete,
+            // while keeping Family/Function/Feature lists & tables strictly scoped to the focal nodes.
+            var chatNodeRows = nodeRows;
+            var chatInducedEdges = inducedEdges;
+            var isFocusedVisitLocus = Boolean(
+                activeVisitInfo &&
+                (activeVisitInfo.kind === "phenomenon_locus" || activeVisitInfo.kind === "specialty_locus") &&
+                Array.isArray(activeVisitInfo.anchorIds) &&
+                activeVisitInfo.anchorIds.length > 0
+            );
+            if (isFocusedVisitLocus) {
+                chatNodeRows = nodeRows.slice();
+                var chatSeenIdx = {};
+                Object.keys(seenIdx).forEach(function(k) { chatSeenIdx[k] = true; });
+
+                activeVisitInfo.anchorIds.forEach(lang.hitch(this, function(aid) {
+                    var aIdx = this.resolveNodeIndexById(aid);
+                    if (aIdx < 0 || chatSeenIdx[aIdx]) return;
+                    var aNode = GexfJS.graph.nodeList[aIdx];
+                    if (!aNode) return;
+                    chatSeenIdx[aIdx] = true;
+
+                    var aFam = (aNode.searchMeta && aNode.searchMeta.family)
+                        ? cleanCell(aNode.searchMeta.family)
+                        : getCleanAttr(aNode.attributes, famAttrId);
+                    var aFunc = (aNode.searchMeta && aNode.searchMeta.func)
+                        ? cleanCell(aNode.searchMeta.func)
+                        : (getCleanAttr(aNode.attributes, funcAttrId) || ((aNode.label && cleanCell(aNode.label) !== aFam) ? cleanCell(aNode.label) : ""));
+
+                    var aFMap = aNode.featureMap || null;
+                    if (!aFMap && typeof featAttrId !== "undefined" && aNode.attributes && aNode.attributes[featAttrId]) {
+                        try {
+                            aFMap = JSON.parse(String(aNode.attributes[featAttrId]).replace(/""/g, '"'));
+                        } catch (e) {
+                            aFMap = null;
+                        }
+                    }
+                    var aFids = [];
+                    var aGenomes = {};
+                    var aGenes = [];
+                    var seenAGene = {};
+                    if (aFMap && typeof aFMap === "object") {
+                        Object.keys(aFMap).forEach(function(gid) {
+                            if (gid === "info" || gid === "md5" || gid === "start" || gid === "end") return;
+                            var contigs = aFMap[gid];
+                            if (!contigs || typeof contigs !== "object") return;
+                            aGenomes[gid] = true;
+                            Object.keys(contigs).forEach(function(cid) {
+                                var feats = contigs[cid];
+                                if (!Array.isArray(feats)) return;
+                                feats.forEach(function(rawFid) {
+                                    var fid = cleanCell(String(rawFid).replace(/"/g, ""));
+                                    if (!fid) return;
+                                    aFids.push(fid);
+                                    var apiRec = apiByFid[fid];
+                                    if (!aFunc && apiRec && apiRec.product) aFunc = cleanCell(apiRec.product);
+                                    var fg = (apiRec && apiRec.gene) ? cleanCell(apiRec.gene) : "";
+                                    if (fg && !seenAGene[fg]) {
+                                        seenAGene[fg] = true;
+                                        aGenes.push(fg);
+                                    }
+                                });
+                            });
+                        });
+                    }
+                    if (Object.keys(aGenomes).length === 0 && aNode.genomes) {
+                        Object.keys(aNode.genomes).forEach(function(g) { aGenomes[g] = true; });
+                    }
+                    var aBlock = getCleanAttr(aNode.attributes, blockAttrId);
+                    var aTags = ["flanking_anchor"];
+                    var aSpec = specByNode[aNode.id];
+                    if (aSpec && aSpec.categories) {
+                        var asTags = [];
+                        Object.keys(aSpec.categories).forEach(function(catName) {
+                            asTags.push(specTagByProp[catName] || catName);
+                        });
+                        if (asTags.length > 0) aTags.push("Specialty:" + asTags.join("/"));
+                    }
+                    var agList = Object.keys(aGenomes).sort();
+                    chatNodeRows.push({
+                        node_idx: aIdx,
+                        node_id: cleanCell(aNode.id),
+                        family_id: aFam,
+                        gene: aGenes.join("/"),
+                        function_desc: aFunc || cleanCell(aNode.label || aNode.id),
+                        genomes: agList,
+                        genome_count: agList.length,
+                        block: aBlock,
+                        annotations: aTags,
+                        feature_count: aFids.length,
+                        feature_list: aFids,
+                        feature_ids: aFids.join(";")
+                    });
+                }));
+
+                var hasExplicitLocusEdges = Boolean(
+                    GexfJS.params && (
+                        (GexfJS.params.activeEdges && Object.keys(GexfJS.params.activeEdges).length > 0) ||
+                        (GexfJS.params.referenceEdges && Object.keys(GexfJS.params.referenceEdges).length > 0)
+                    )
+                );
+                chatInducedEdges = [];
+                edgeList.forEach(function(e) {
+                    if (!e) return;
+                    if (chatSeenIdx[e.source] && chatSeenIdx[e.target]) {
+                        if (!hasExplicitLocusEdges ||
+                            (GexfJS.params.activeEdges && GexfJS.params.activeEdges[e.id]) ||
+                            (GexfJS.params.referenceEdges && GexfJS.params.referenceEdges[e.id]) ||
+                            (seenIdx[e.source] && seenIdx[e.target])) {
+                            chatInducedEdges.push(e);
+                        }
+                    }
+                });
+            }
 
             return {
                 familyList: familyList,
                 functionList: functionList,
                 featureIdList: featureIdList,
                 featureRows: featureRows,
-                nodeRows: nodeRows
+                nodeRows: nodeRows,
+                inducedEdges: inducedEdges,
+                chatNodeRows: chatNodeRows,
+                chatInducedEdges: chatInducedEdges
             };
+        },
+
+        buildChatSubgraphText: function(data, opts) {
+            opts = opts || {};
+            var isCompact = Boolean(opts.compact);
+            var nodeRows = (data && Array.isArray(data.chatNodeRows) && data.chatNodeRows.length > 0)
+                ? data.chatNodeRows
+                : ((data && Array.isArray(data.nodeRows)) ? data.nodeRows : []);
+            var inducedEdges = (data && Array.isArray(data.chatInducedEdges))
+                ? data.chatInducedEdges
+                : ((data && Array.isArray(data.inducedEdges)) ? data.inducedEdges : []);
+            if (nodeRows.length === 0) {
+                return "# Synteny Subgraph Selection (0 nodes)";
+            }
+
+            var allGraphGenomes = this.getAllGraphGenomes ? this.getAllGraphGenomes() : [];
+            var totalGenomes = allGraphGenomes.length || ((this.graphSummary && this.graphSummary.total_genomes) ? Number(this.graphSummary.total_genomes) : 0);
+            var kParam = (this.graphSummary && this.graphSummary.parameters && this.graphSummary.parameters.k)
+                ? (", k=" + this.graphSummary.parameters.k)
+                : "";
+
+            var sanitizePipe = function(s) {
+                return String(s == null ? "" : s).replace(/\|/g, "/").replace(/[\r\n\t]+/g, " ").trim();
+            };
+
+            // Collect all genomes participating in the selected nodes or induced edges
+            var selGenomeSet = {};
+            nodeRows.forEach(function(nr) {
+                (nr.genomes || []).forEach(function(g) { selGenomeSet[g] = true; });
+            });
+
+            var eav = GexfJS._edge_attr_value || {};
+            var eGenAttr = eav["genomes"];
+            var eInvAttr = eav["inverted_block"];
+            var eRjAttr = eav["rearrangement_junction"];
+            var eRbAttr = eav["replicon_bridge"];
+            var eAltAttr = eav["alternative_path"];
+            var eScafAttr = eav["is_scaffold_path"];
+
+            var isTruthyEdgeAttr = function(attrs, aid) {
+                if (typeof aid === "undefined" || !attrs || attrs[aid] == null) return false;
+                var v = String(attrs[aid]).replace(/"/g, "").trim().toLowerCase();
+                return v === "true" || v === "1" || v === "yes";
+            };
+            var getEdgeGenomes = function(e) {
+                if (e.genomes && Object.keys(e.genomes).length > 0) {
+                    return Object.keys(e.genomes).sort();
+                }
+                if (typeof eGenAttr !== "undefined" && e.attributes && e.attributes[eGenAttr]) {
+                    return String(e.attributes[eGenAttr]).split(",").map(function(s) {
+                        return s.replace(/"/g, "").trim();
+                    }).filter(Boolean).sort();
+                }
+                return [];
+            };
+
+            var dirEdges = [];
+            var bidirEdges = [];
+            var totalDeg = {};
+            var inEdges = {};
+            var outEdges = {};
+            var bidirAdj = {};
+
+            nodeRows.forEach(function(nr) {
+                totalDeg[nr.node_id] = 0;
+                inEdges[nr.node_id] = [];
+                outEdges[nr.node_id] = [];
+                bidirAdj[nr.node_id] = [];
+            });
+
+            var nodeList = (GexfJS.graph && Array.isArray(GexfJS.graph.nodeList)) ? GexfJS.graph.nodeList : [];
+            inducedEdges.forEach(function(e, localIdx) {
+                var sNode = nodeList[e.source];
+                var tNode = nodeList[e.target];
+                if (!sNode || !tNode) return;
+                var uId = String(sNode.id).trim();
+                var vId = String(tNode.id).trim();
+                if (typeof totalDeg[uId] === "undefined" || typeof totalDeg[vId] === "undefined") return;
+
+                var eGens = getEdgeGenomes(e);
+                eGens.forEach(function(g) { selGenomeSet[g] = true; });
+
+                var eTags = [];
+                var eAttrs = e.attributes || {};
+                if (isTruthyEdgeAttr(eAttrs, eRbAttr)) eTags.push("replicon_bridge");
+                if (isTruthyEdgeAttr(eAttrs, eRjAttr)) eTags.push("rearrangement_junction");
+                if (isTruthyEdgeAttr(eAttrs, eInvAttr)) eTags.push("inverted");
+                if (isTruthyEdgeAttr(eAttrs, eAltAttr)) eTags.push("alt_path");
+                if (isTruthyEdgeAttr(eAttrs, eScafAttr)) eTags.push("scaffold");
+
+                var hasFwd = Boolean(e.hasForwardDir);
+                var hasRev = Boolean(e.hasReverseDir);
+                var isUnidir = (hasFwd !== hasRev);
+                var fromId = (!hasFwd && hasRev) ? vId : uId;
+                var toId = (!hasFwd && hasRev) ? uId : vId;
+                var sig = (isUnidir ? "D" : "B") + "|" + eGens.join(",") + "|" + eTags.join(",");
+
+                totalDeg[fromId] = (totalDeg[fromId] || 0) + 1;
+                totalDeg[toId] = (totalDeg[toId] || 0) + 1;
+
+                var rec = {
+                    idx: localIdx,
+                    from: fromId,
+                    to: toId,
+                    isBidir: !isUnidir,
+                    genomes: eGens,
+                    tags: eTags,
+                    sig: sig,
+                    visited: false
+                };
+
+                if (isUnidir) {
+                    dirEdges.push(rec);
+                    outEdges[fromId].push(rec);
+                    inEdges[toId].push(rec);
+                } else {
+                    bidirEdges.push(rec);
+                    bidirAdj[fromId].push(rec);
+                    if (toId !== fromId) {
+                        bidirAdj[toId].push(rec);
+                    }
+                }
+            });
+
+            // Lossless linear chain coalescing: only collapse internal degree-2 vertices whose incident edges share identical genomes & tags
+            var isCollapsibleDirNode = function(nid) {
+                return totalDeg[nid] === 2 &&
+                    inEdges[nid].length === 1 &&
+                    outEdges[nid].length === 1 &&
+                    inEdges[nid][0].sig === outEdges[nid][0].sig;
+            };
+
+            var chains = [];
+            var walkDirChain = function(startEdge) {
+                var nodes = [startEdge.from, startEdge.to];
+                startEdge.visited = true;
+                var cur = startEdge.to;
+                while (isCollapsibleDirNode(cur)) {
+                    var nxt = outEdges[cur][0];
+                    if (!nxt || nxt.visited) break;
+                    nxt.visited = true;
+                    nodes.push(nxt.to);
+                    cur = nxt.to;
+                }
+                chains.push({
+                    nodes: nodes,
+                    sep: " -> ",
+                    genomes: startEdge.genomes,
+                    tags: startEdge.tags
+                });
+            };
+
+            dirEdges.forEach(function(de) {
+                if (!de.visited && !isCollapsibleDirNode(de.from)) {
+                    walkDirChain(de);
+                }
+            });
+            // Handle any pure unbranched directed cycles
+            dirEdges.forEach(function(de) {
+                if (!de.visited) {
+                    walkDirChain(de);
+                }
+            });
+
+            var isCollapsibleBidirNode = function(nid) {
+                return totalDeg[nid] === 2 &&
+                    bidirAdj[nid].length === 2 &&
+                    bidirAdj[nid][0].sig === bidirAdj[nid][1].sig;
+            };
+            var walkBidirChain = function(startEdge, startNode) {
+                var cur = (startEdge.from === startNode) ? startEdge.to : startEdge.from;
+                var nodes = [startNode, cur];
+                startEdge.visited = true;
+                while (isCollapsibleBidirNode(cur)) {
+                    var cand0 = bidirAdj[cur][0];
+                    var cand1 = bidirAdj[cur][1];
+                    var nxt = (!cand0.visited) ? cand0 : ((!cand1.visited) ? cand1 : null);
+                    if (!nxt) break;
+                    nxt.visited = true;
+                    var nxtNode = (nxt.from === cur) ? nxt.to : nxt.from;
+                    nodes.push(nxtNode);
+                    cur = nxtNode;
+                }
+                chains.push({
+                    nodes: nodes,
+                    sep: " <-> ",
+                    genomes: startEdge.genomes,
+                    tags: startEdge.tags
+                });
+            };
+
+            bidirEdges.forEach(function(be) {
+                if (be.visited) return;
+                if (!isCollapsibleBidirNode(be.from)) {
+                    walkBidirChain(be, be.from);
+                } else if (!isCollapsibleBidirNode(be.to)) {
+                    walkBidirChain(be, be.to);
+                }
+            });
+            bidirEdges.forEach(function(be) {
+                if (!be.visited) {
+                    walkBidirChain(be, be.from);
+                }
+            });
+
+            // Sort chains by higher genome support first, then longer chains, then numeric starting node ID
+            var parseNumId = function(nid) {
+                var n = parseFloat(nid);
+                return isNaN(n) ? Infinity : n;
+            };
+            chains.sort(function(a, b) {
+                if (b.genomes.length !== a.genomes.length) return b.genomes.length - a.genomes.length;
+                if (b.nodes.length !== a.nodes.length) return b.nodes.length - a.nodes.length;
+                var na = parseNumId(a.nodes[0]), nb = parseNumId(b.nodes[0]);
+                if (na !== nb) return na - nb;
+                return String(a.nodes[0]).localeCompare(String(b.nodes[0]));
+            });
+
+            // Order nodeRows following chain walk appearance so ## Nodes aligns naturally with ## Topology
+            var nodeOrderRank = {};
+            var rankCounter = 1;
+            chains.forEach(function(ch) {
+                ch.nodes.forEach(function(nid) {
+                    if (!nodeOrderRank[nid]) {
+                        nodeOrderRank[nid] = rankCounter++;
+                    }
+                });
+            });
+            var orderedNodes = nodeRows.slice().sort(function(a, b) {
+                var ra = nodeOrderRank[a.node_id] || Infinity;
+                var rb = nodeOrderRank[b.node_id] || Infinity;
+                if (ra !== rb) return ra - rb;
+                var na = parseNumId(a.node_id), nb = parseNumId(b.node_id);
+                if (na !== nb) return na - nb;
+                return String(a.node_id).localeCompare(String(b.node_id));
+            });
+
+            var formatEdgeGenomes = function(eGens) {
+                var k = eGens.length;
+                if (totalGenomes > 0 && k === totalGenomes) {
+                    return "all " + k + "/" + totalGenomes + " genomes";
+                }
+                var denomStr = totalGenomes > 0 ? (k + "/" + totalGenomes + " genomes") : (k + " genome" + (k === 1 ? "" : "s"));
+                if (k === 0) return denomStr;
+                if (k <= 6) {
+                    return denomStr + ": " + eGens.join(", ");
+                }
+                if (totalGenomes > 0 && (totalGenomes - k) > 0 && (totalGenomes - k) <= 3 && allGraphGenomes.length === totalGenomes) {
+                    var eSet = {};
+                    eGens.forEach(function(g) { eSet[g] = true; });
+                    var missing = allGraphGenomes.filter(function(g) { return !eSet[g]; });
+                    if (missing.length > 0 && missing.length <= 3) {
+                        return denomStr + ": all except " + missing.join(", ");
+                    }
+                }
+                return denomStr + ": " + eGens.slice(0, 5).join(", ") + " (+" + (k - 5) + " more)";
+            };
+
+            // In compact mode (301-1,000 node Copilot tier), summarize >=2 consecutive unbranched,
+            // unannotated interior hypothetical-protein nodes inline in ## Topology and omit their redundant table rows
+            var nodeById = {};
+            orderedNodes.forEach(function(nr) { nodeById[nr.node_id] = nr; });
+            var isUnannotatedHypothetical = function(nr) {
+                if (!nr) return false;
+                if (nr.gene && String(nr.gene).trim()) return false;
+                if (nr.annotations && nr.annotations.length > 0) return false;
+                var fn = String(nr.function_desc || "").trim();
+                if (!fn || fn === "-") return true;
+                return /^(?:fig\d+\s*:\s*)?(?:hypothetical protein|uncharacterized protein|putative uncharacterized protein|duf\d+(?:\s+domain-containing|\s+family)?\s+protein)s?$/i.test(fn);
+            };
+
+            var collapsedHypoNodeIds = {};
+            var collapsedHypoCount = 0;
+            var formattedChainStrings = chains.map(function(ch) {
+                if (!isCompact || ch.nodes.length < 4) {
+                    return ch.nodes.map(function(nid) { return "n" + nid; }).join(ch.sep);
+                }
+                var tokens = ["n" + ch.nodes[0]];
+                var i = 1;
+                var lastInterior = ch.nodes.length - 2;
+                while (i <= lastInterior) {
+                    if (isUnannotatedHypothetical(nodeById[ch.nodes[i]])) {
+                        var runEnd = i;
+                        while (runEnd + 1 <= lastInterior && isUnannotatedHypothetical(nodeById[ch.nodes[runEnd + 1]])) {
+                            runEnd++;
+                        }
+                        var runLen = runEnd - i + 1;
+                        if (runLen >= 2) {
+                            for (var k = i; k <= runEnd; k++) {
+                                if (!collapsedHypoNodeIds[ch.nodes[k]]) {
+                                    collapsedHypoNodeIds[ch.nodes[k]] = true;
+                                    collapsedHypoCount++;
+                                }
+                            }
+                            tokens.push("[" + runLen + "x hypothetical: n" + ch.nodes[i] + "..n" + ch.nodes[runEnd] + "]");
+                            i = runEnd + 1;
+                            continue;
+                        }
+                    }
+                    tokens.push("n" + ch.nodes[i]);
+                    i++;
+                }
+                tokens.push("n" + ch.nodes[ch.nodes.length - 1]);
+                return tokens.join(ch.sep);
+            });
+
+            var lines = [];
+            lines.push(
+                "# Synteny Subgraph Selection (" + orderedNodes.length + " node" + (orderedNodes.length === 1 ? "" : "s") +
+                ", " + inducedEdges.length + " induced edge" + (inducedEdges.length === 1 ? "" : "s") +
+                (totalGenomes > 0 ? (" | Graph: " + totalGenomes + " genomes" + kParam) : "") + ")" +
+                (isCompact ? " [Auto-compact]" : "")
+            );
+            var hlName = (window.GexfJS && GexfJS.params && GexfJS.params.currentHighlightName) ? String(GexfJS.params.currentHighlightName).trim() : "";
+            if (hlName && hlName !== "Selection") {
+                lines.push("Context: " + hlName);
+            }
+
+            var selGenomes = Object.keys(selGenomeSet).sort();
+            if (selGenomes.length > 0) {
+                var maxLegend = 20;
+                var shownGen = selGenomes.slice(0, maxLegend).map(lang.hitch(this, function(gid) {
+                    var gName = (this.genomeNameMap && this.genomeNameMap[gid]) ? sanitizePipe(this.genomeNameMap[gid]) : "";
+                    return (gName && gName !== gid) ? (gid + "=" + gName) : gid;
+                }));
+                var extraGen = selGenomes.length > maxLegend ? (" (+" + (selGenomes.length - maxLegend) + " more)") : "";
+                lines.push("Genomes in selection (" + selGenomes.length + (totalGenomes > 0 ? ("/" + totalGenomes) : "") + "): " + shownGen.join("; ") + extraGen);
+            }
+
+            lines.push("");
+            if (isCompact) {
+                lines.push("## Nodes (compact: node | family | gene | function | genomes | block | annotations)");
+            } else {
+                lines.push("## Nodes (node | family | gene | function | genomes | block | annotations | sample_features)");
+            }
+            orderedNodes.forEach(function(nr) {
+                if (isCompact && collapsedHypoNodeIds[nr.node_id]) return;
+                var gRatio = totalGenomes > 0 ? (nr.genome_count + "/" + totalGenomes) : String(nr.genome_count);
+                var rowCells = [
+                    "n" + sanitizePipe(nr.node_id),
+                    sanitizePipe(nr.family_id) || "-",
+                    sanitizePipe(nr.gene) || "-",
+                    sanitizePipe(nr.function_desc) || "-",
+                    gRatio,
+                    sanitizePipe(nr.block) || "-",
+                    (nr.annotations && nr.annotations.length > 0) ? sanitizePipe(nr.annotations.join(", ")) : "-"
+                ];
+                if (!isCompact) {
+                    var fList = nr.feature_list || [];
+                    var featSample = "-";
+                    if (fList.length > 0) {
+                        if (fList.length <= 2) {
+                            featSample = fList.join(", ");
+                        } else {
+                            featSample = fList[0] + " (+" + (fList.length - 1) + ")";
+                        }
+                    }
+                    rowCells.push(String(featSample).replace(/[\r\n\t]+/g, " ").trim());
+                }
+                lines.push(rowCells.join(" | "));
+            });
+            if (isCompact && collapsedHypoCount > 0) {
+                lines.push("# Collapsed " + collapsedHypoCount + " unbranched interior unannotated hypothetical-protein node(s); shown inline as [Nx hypothetical: nA..nB] in ## Topology.");
+            }
+
+            lines.push("");
+            lines.push("## Topology (collapsed linear chains & branch edges within selection; -> unidirectional, <-> bidirectional/inverted)");
+            if (chains.length === 0) {
+                lines.push("No induced edges connect the selected node(s) within this selection.");
+            } else {
+                chains.forEach(function(ch, cIdx) {
+                    var chainStr = formattedChainStrings[cIdx];
+                    var metaParts = [formatEdgeGenomes(ch.genomes)];
+                    if (ch.tags && ch.tags.length > 0) {
+                        metaParts.push(ch.tags.join(", "));
+                    }
+                    lines.push(chainStr + " [" + metaParts.join(" | ") + "]");
+                });
+                var isolated = orderedNodes.filter(function(nr) { return !totalDeg[nr.node_id]; }).map(function(nr) { return "n" + nr.node_id; });
+                if (isolated.length > 0) {
+                    lines.push("Isolated selected nodes (no edges within selection): " + isolated.join(", "));
+                }
+            }
+
+            return lines.join("\n");
         },
 
         copyTextToClipboard: function(text) {
@@ -2067,8 +3105,13 @@ var loadGexfDependencies = function(callback) {
 
         executeGraphCopy: function(mode) {
             var data = this.getCopySelectionData();
-            var outLines = [];
+            if (mode === "subgraph_chat") {
+                this.copyTextToClipboard(this.buildChatSubgraphText(data));
+                this.flashCopyButtonFeedback();
+                return;
+            }
 
+            var outLines = [];
             if (mode === "family_ids") {
                 outLines = data.familyList;
             } else if (mode === "function_descs") {
@@ -2096,6 +3139,407 @@ var loadGexfDependencies = function(callback) {
 
             this.copyTextToClipboard(outLines.join("\n"));
             this.flashCopyButtonFeedback();
+        },
+
+        findCopilotChatButton: function() {
+            if (window.App && window.App.chatButton && window.App.chatButton.domNode) {
+                return window.App.chatButton;
+            }
+            var widgets = registry && typeof registry.toArray === "function" ? registry.toArray() : [];
+            for (var i = 0; i < widgets.length; i++) {
+                if (widgets[i] && widgets[i].baseClass === "ChatButton") {
+                    return widgets[i];
+                }
+            }
+            var domBtn = document.querySelector(".ChatButton");
+            return (domBtn && registry && registry.byNode) ? registry.byNode(domBtn) : null;
+        },
+
+        COPILOT_COMPACT_THRESHOLD: 300,
+        COPILOT_MAX_NODES: 1000,
+
+        getUtf8ByteLength: function(str) {
+            var s = String(str == null ? "" : str);
+            if (typeof window.Blob === "function") {
+                try { return new Blob([s]).size; } catch (e) {}
+            }
+            return s.length;
+        },
+
+        formatCopilotByteSize: function(bytes) {
+            var b = Number(bytes) || 0;
+            if (b < 1024) return b + " B";
+            if (b < 1024 * 1024) return (b / 1024).toFixed(1) + " KB";
+            return (b / (1024 * 1024)).toFixed(1) + " MB";
+        },
+
+        buildCopilotAttachmentFilename: function(cNodes, cEdges, ctxLabel, isCompact) {
+            var rawSlug = String(ctxLabel || "selection").toLowerCase()
+                .replace(/^current\s+selection$/i, "selection")
+                .replace(/[^a-z0-9]+/g, "_")
+                .replace(/^_+|_+$/g, "");
+            if (!rawSlug) rawSlug = "selection";
+            if (rawSlug.length > 26) {
+                rawSlug = rawSlug.slice(0, 26).replace(/_+$/g, "");
+            }
+            return "synteny_subgraph_" + rawSlug + "_" + cNodes + "n_" + cEdges + "e" + (isCompact ? "_compact" : "") + ".md";
+        },
+
+        closeAskCopilotPopup: function() {
+            if (this._copilotOutsideClickHandle) {
+                this._copilotOutsideClickHandle.remove();
+                this._copilotOutsideClickHandle = null;
+            }
+            if (this.copilotMenu) {
+                try { popup.close(this.copilotMenu); } catch (e) {}
+            }
+            this._copilotPopupOpen = false;
+        },
+
+        openAskCopilotPopup: function(button) {
+            if (!this.copilotMenu || !this.copilotMenuDiv) return;
+
+            var isLoggedIn = Boolean(window.App && window.App.authorizationToken && window.App.user && window.App.user.l_id);
+            var chatBtn = this.findCopilotChatButton();
+            if (!isLoggedIn) {
+                if (chatBtn && typeof chatBtn._showLoginPrompt === "function") {
+                    chatBtn._showLoginPrompt();
+                } else {
+                    Topic.publish("/login");
+                }
+                return;
+            }
+
+            if (this._copilotPopupOpen) {
+                this.closeAskCopilotPopup();
+                return;
+            }
+
+            var copyData = this.getCopySelectionData();
+            var cNodes = copyData.chatNodeRows ? copyData.chatNodeRows.length : copyData.nodeRows.length;
+            var cEdges = copyData.chatInducedEdges ? copyData.chatInducedEdges.length : (copyData.inducedEdges ? copyData.inducedEdges.length : 0);
+            var visitInfo = this.getActiveVisitCardInfo ? this.getActiveVisitCardInfo() : null;
+            var ctxLabel = (visitInfo && visitInfo.label) ||
+                (window.GexfJS && GexfJS.params && GexfJS.params.currentHighlightName) ||
+                "Current Selection";
+
+            var maxNodes = this.COPILOT_MAX_NODES || 1000;
+            var compactThreshold = this.COPILOT_COMPACT_THRESHOLD || 300;
+            var isOverCap = (cNodes === 0 || cNodes > maxNodes);
+            var isCompact = (!isOverCap && cNodes > compactThreshold);
+            this._copilotOverCap = isOverCap;
+
+            var subgraphCtx = "";
+            var attachFileName = "";
+            var sizeLabel = "";
+            if (!isOverCap) {
+                subgraphCtx = this.buildChatSubgraphText(copyData, { compact: isCompact });
+                attachFileName = this.buildCopilotAttachmentFilename(cNodes, cEdges, ctxLabel, isCompact);
+                sizeLabel = this.formatCopilotByteSize(this.getUtf8ByteLength(subgraphCtx));
+            }
+            this._pendingCopilotSubgraphCtx = subgraphCtx;
+            this._pendingCopilotFileName = attachFileName;
+
+            var escHtml = function(s) {
+                return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            };
+
+            var badgeEl = this.copilotMenuDiv.querySelector("#gexfCopilotCtxBadge");
+            var sendBtn = this.copilotMenuDiv.querySelector("#gexfCopilotSendBtn");
+            var qInput = this.copilotMenuDiv.querySelector("#gexfCopilotQuestionInput");
+            var chipsRow = this.copilotMenuDiv.querySelector("#gexfCopilotChipsRow");
+            var previewDetails = this.copilotMenuDiv.querySelector("#gexfCopilotPreviewDetails");
+            var previewSummary = this.copilotMenuDiv.querySelector("#gexfCopilotPreviewSummary");
+            var previewPre = this.copilotMenuDiv.querySelector("#gexfCopilotPreviewPre");
+
+            if (badgeEl) {
+                if (cNodes === 0) {
+                    badgeEl.style.background = "#fef2f2";
+                    badgeEl.style.color = "#991b1b";
+                    badgeEl.style.borderColor = "#fecaca";
+                    badgeEl.innerHTML = '<i class="fa icon-exclamation-circle" style="margin-right:4px; color:inherit;"></i><b>No graph nodes selected.</b> Select nodes or visit an annotation card first.';
+                } else if (cNodes > maxNodes) {
+                    badgeEl.style.background = "#fef2f2";
+                    badgeEl.style.color = "#991b1b";
+                    badgeEl.style.borderColor = "#fecaca";
+                    badgeEl.innerHTML =
+                        '<i class="fa icon-exclamation-triangle" style="margin-right:4px; color:inherit;"></i><b>Selection too large for Copilot:</b> <b>' +
+                        cNodes.toLocaleString() + '</b> nodes (max <b>' + maxNodes.toLocaleString() + '</b>)' +
+                        '<div style="margin-top:3px; font-size:10.5px; color:#7f1d1d;">Step into a specific locus card or use <b>Select</b> (box / brush / strand) to focus on &le;' +
+                        maxNodes.toLocaleString() + ' nodes.</div>';
+                } else if (isCompact) {
+                    badgeEl.style.background = "#fffbeb";
+                    badgeEl.style.color = "#92400e";
+                    badgeEl.style.borderColor = "#fde68a";
+                    badgeEl.innerHTML =
+                        '<i class="fa icon-paperclip" style="margin-right:4px; color:inherit;"></i><b>Attaching (auto-compact):</b> ' +
+                        '<code style="font-size:10.5px; background:rgba(255,255,255,0.75); padding:0 4px; border-radius:3px;">' + escHtml(attachFileName) + '</code> ' +
+                        '(' + sizeLabel + ') &middot; <b>' + cNodes + '</b> nodes, <b>' + cEdges + '</b> edges' +
+                        '<div style="margin-top:2px; font-size:10.5px; color:#78350f;">&gt;' + compactThreshold +
+                        ' nodes: feature IDs &amp; unbranched hypothetical runs auto-compacted for LLM accuracy.</div>';
+                } else {
+                    badgeEl.style.background = "#e0f2fe";
+                    badgeEl.style.color = "#0c4a6e";
+                    badgeEl.style.borderColor = "#bae6fd";
+                    badgeEl.innerHTML =
+                        '<i class="fa icon-paperclip" style="margin-right:4px; color:inherit;"></i><b>Attaching file:</b> ' +
+                        '<code style="font-size:10.5px; background:rgba(255,255,255,0.75); padding:0 4px; border-radius:3px;">' + escHtml(attachFileName) + '</code> ' +
+                        '(' + sizeLabel + ') &middot; <b>' + cNodes + '</b> node' + (cNodes === 1 ? "" : "s") +
+                        ', <b>' + cEdges + '</b> edge' + (cEdges === 1 ? "" : "s");
+                }
+            }
+
+            if (sendBtn) {
+                sendBtn.disabled = isOverCap;
+                sendBtn.style.opacity = isOverCap ? "0.48" : "1";
+                sendBtn.style.cursor = isOverCap ? "not-allowed" : "pointer";
+            }
+            if (qInput) {
+                qInput.disabled = isOverCap;
+                qInput.style.background = isOverCap ? "#f8fafc" : "#fff";
+            }
+            if (chipsRow) {
+                chipsRow.style.opacity = isOverCap ? "0.45" : "1";
+                chipsRow.style.pointerEvents = isOverCap ? "none" : "auto";
+            }
+            if (previewDetails) {
+                previewDetails.open = false;
+                previewDetails.style.display = isOverCap ? "none" : "block";
+            }
+            if (previewSummary && !isOverCap) {
+                previewSummary.textContent = "Preview attached graph context (" + (isCompact ? "Auto-compact" : "Full detail") + " \u00b7 " + sizeLabel + ")";
+            }
+            if (previewPre) {
+                previewPre.textContent = subgraphCtx;
+            }
+
+            var targetBtn = button || (this.selectionActionBar && this.selectionActionBar._actions && this.selectionActionBar._actions.AskCopilot && this.selectionActionBar._actions.AskCopilot.button);
+            popup.open({
+                popup: this.copilotMenu,
+                around: targetBtn,
+                orient: ["before-centered", "above", "below"],
+                onCancel: lang.hitch(this, function() {
+                    this.closeAskCopilotPopup();
+                })
+            });
+            this._copilotPopupOpen = true;
+
+            if (this._copilotOutsideClickHandle) {
+                this._copilotOutsideClickHandle.remove();
+            }
+            this._copilotOutsideClickHandle = on(document, "mousedown", lang.hitch(this, function(evt) {
+                var t = evt && evt.target;
+                if (!t) return;
+                if (this.copilotMenu && this.copilotMenu.domNode && this.copilotMenu.domNode.contains(t)) return;
+                if (targetBtn && targetBtn.contains && targetBtn.contains(t)) return;
+                this.closeAskCopilotPopup();
+            }));
+
+            if (qInput && !isOverCap) {
+                setTimeout(function() {
+                    qInput.focus();
+                    if (qInput.value) {
+                        qInput.select();
+                    }
+                }, 30);
+            }
+        },
+
+        submitAskCopilotFromPopup: function() {
+            if (!this.copilotMenuDiv || this._copilotOverCap) return;
+            var qInput = this.copilotMenuDiv.querySelector("#gexfCopilotQuestionInput");
+            var newSessBox = this.copilotMenuDiv.querySelector("#gexfCopilotNewSession");
+            var question = qInput ? String(qInput.value || "").trim() : "";
+            if (!question) {
+                if (qInput) {
+                    qInput.style.borderColor = "#dc2626";
+                    qInput.focus();
+                    setTimeout(function() { qInput.style.borderColor = "#94a3b8"; }, 1200);
+                }
+                return;
+            }
+
+            var startNewSession = Boolean(newSessBox && newSessBox.checked);
+            // Recompute fresh context at submit time in case background feature enrichment finished while typing
+            var freshData = this.getCopySelectionData();
+            var freshNodes = freshData.chatNodeRows ? freshData.chatNodeRows.length : freshData.nodeRows.length;
+            var freshEdges = freshData.chatInducedEdges ? freshData.chatInducedEdges.length : (freshData.inducedEdges ? freshData.inducedEdges.length : 0);
+            var maxNodes = this.COPILOT_MAX_NODES || 1000;
+            if (freshNodes === 0 || freshNodes > maxNodes) {
+                Topic.publish("/Notification", {
+                    message: freshNodes === 0
+                        ? "No graph nodes selected for Copilot."
+                        : ("Selection has " + freshNodes + " nodes (max " + maxNodes + " for Copilot). Please select a smaller region.")
+                });
+                return;
+            }
+            var useCompact = freshNodes > (this.COPILOT_COMPACT_THRESHOLD || 300);
+            var visitInfo = this.getActiveVisitCardInfo ? this.getActiveVisitCardInfo() : null;
+            var ctxLabel = (visitInfo && visitInfo.label) ||
+                (window.GexfJS && GexfJS.params && GexfJS.params.currentHighlightName) ||
+                "Current Selection";
+            var subgraphCtx = this.buildChatSubgraphText(freshData, { compact: useCompact }) || this._pendingCopilotSubgraphCtx || "";
+            var attachFileName = this.buildCopilotAttachmentFilename(freshNodes, freshEdges, ctxLabel, useCompact) || this._pendingCopilotFileName || "synteny_subgraph.md";
+
+            if (qInput) qInput.value = "";
+            this.closeAskCopilotPopup();
+            this.sendQuestionToCopilot(question, subgraphCtx, startNewSession, attachFileName);
+        },
+
+        sendQuestionToCopilot: function(questionText, subgraphContext, startNewSession, attachmentFileName) {
+            var isLoggedIn = Boolean(window.App && window.App.authorizationToken && window.App.user && window.App.user.l_id);
+            var chatBtn = this.findCopilotChatButton();
+            if (!isLoggedIn) {
+                if (chatBtn && typeof chatBtn._showLoginPrompt === "function") {
+                    chatBtn._showLoginPrompt();
+                } else {
+                    Topic.publish("/login");
+                }
+                return;
+            }
+            if (!chatBtn) {
+                Topic.publish("/Notification", { message: "BV-BRC Copilot is still initializing. Please try again in a moment." });
+                return;
+            }
+
+            var qTrim = String(questionText || "").trim();
+            var ctxTrim = String(subgraphContext || "").trim();
+            var fileName = String(attachmentFileName || "synteny_subgraph.md").trim() || "synteny_subgraph.md";
+            var byteLen = this.getUtf8ByteLength(ctxTrim);
+            var fallbackInlinePrompt = (qTrim && ctxTrim)
+                ? (qTrim + "\n\n---\n" + ctxTrim)
+                : (qTrim || ctxTrim);
+
+            var wasControllerReady = Boolean(chatBtn.controllerPanel && chatBtn.controllerPanel.domNode);
+            var hadSavedSession = false;
+            try {
+                hadSavedSession = Boolean(window.localStorage && localStorage.getItem("copilot-current-session-id"));
+            } catch (e) {}
+
+            // Open / unhide the full floating Copilot chat window
+            if (!wasControllerReady) {
+                chatBtn._openSmallChat();
+                chatBtn.chatOpen = true;
+                if (typeof chatBtn.updateState === "function") chatBtn.updateState(true);
+            } else {
+                chatBtn._showControllerPanel();
+                chatBtn.chatOpen = true;
+                if (typeof chatBtn.updateState === "function") chatBtn.updateState(true);
+            }
+
+            var deliverToPanel = function(panel) {
+                if (!panel || !panel.inputWidget) return;
+                if (typeof panel.setActive === "function") panel.setActive(true);
+                if (typeof chatBtn._showControllerPanel === "function") chatBtn._showControllerPanel();
+
+                var deliverPrompt = function() {
+                    var inputW = panel.inputWidget;
+                    if (!inputW) return;
+
+                    var canAttachTextFile = Boolean(ctxTrim && typeof inputW._getUploadedFilesPayload === "function");
+                    var promptToSet = fallbackInlinePrompt;
+
+                    if (canAttachTextFile) {
+                        var existingFiles = Array.isArray(inputW.attachedFiles)
+                            ? inputW.attachedFiles.filter(function(f) {
+                                return f && !(f.sourceTag === "gexf_subgraph" || /^synteny_subgraph_/i.test(f.name || ""));
+                            })
+                            : [];
+                        var otherCount = (Array.isArray(inputW.attachedImages) ? inputW.attachedImages.length : 0) +
+                            (Array.isArray(inputW.attachedPdfs) ? inputW.attachedPdfs.length : 0);
+                        if (otherCount + existingFiles.length >= 3 && existingFiles.length > 0) {
+                            existingFiles = existingFiles.slice(0, Math.max(0, 2 - otherCount));
+                        }
+                        if (otherCount + existingFiles.length < 3) {
+                            existingFiles.push({
+                                fileType: "text",
+                                sourceTag: "gexf_subgraph",
+                                id: "file-" + Date.now() + "-" + Math.floor(Math.random() * 1000000),
+                                name: fileName,
+                                content: ctxTrim,
+                                size: byteLen,
+                                mimeType: "text/markdown",
+                                attachment: {
+                                    type: "file",
+                                    source: "upload",
+                                    name: fileName,
+                                    size: byteLen
+                                }
+                            });
+                            inputW.attachedFiles = existingFiles;
+                            promptToSet = qTrim || "Analyze the attached synteny subgraph.";
+                        }
+                    }
+
+                    if (inputW.isSubmitting) {
+                        inputW._setInputTextValue(promptToSet);
+                        if (inputW.textArea && typeof inputW.textArea.focus === "function") {
+                            inputW.textArea.focus();
+                        }
+                        return;
+                    }
+                    inputW._setInputTextValue(promptToSet);
+                    if (inputW.submitButton && typeof inputW.submitButton.onClick === "function") {
+                        inputW.submitButton.onClick();
+                    } else if (typeof inputW._handleSubmitStream === "function") {
+                        inputW._handleSubmitStream();
+                    }
+                };
+
+                if (startNewSession && panel.copilotApi && typeof panel.copilotApi.createAndRegisterSession === "function") {
+                    panel.copilotApi.createAndRegisterSession("New Chat").then(function(result) {
+                        var newSid = (result && result.session_id) ? result.session_id : null;
+                        if (newSid) {
+                            if (panel.inputWidget && panel.inputWidget.startNewChat) panel.inputWidget.startNewChat();
+                            if (panel.displayWidget && panel.displayWidget.startNewChat) panel.displayWidget.startNewChat();
+                            if (panel.titleWidget && panel.titleWidget.startNewChat) panel.titleWidget.startNewChat(newSid);
+                            if (panel.changeSessionId) panel.changeSessionId(newSid);
+                            if (panel.inputWidget) {
+                                panel.inputWidget.new_chat = true;
+                                panel.inputWidget.session_registered = true;
+                            }
+                            if (window.App && window.App.chatSessionsStore) {
+                                window.App.chatSessionsStore.addSession({
+                                    session_id: newSid,
+                                    title: "New Chat",
+                                    created_at: Date.now()
+                                });
+                            }
+                            Topic.publish("reloadUserSessions", { highlightSessionId: newSid });
+                        }
+                        deliverPrompt();
+                    }, function() {
+                        deliverPrompt();
+                    });
+                } else {
+                    deliverPrompt();
+                }
+            };
+
+            // Wait for ChatSessionContainer creation & _initialized Deferred (and first-open 500ms history restore if applicable)
+            var attempts = 0;
+            var maxAttempts = 150;
+            var waitForController = function() {
+                attempts++;
+                var panel = chatBtn.controllerPanel;
+                if (panel && panel._initialized) {
+                    when(panel._initialized, function() {
+                        var settleDelay = (!wasControllerReady && hadSavedSession) ? 560 : 0;
+                        if (settleDelay > 0) {
+                            setTimeout(function() { deliverToPanel(panel); }, settleDelay);
+                        } else {
+                            deliverToPanel(panel);
+                        }
+                    });
+                    return;
+                }
+                if (attempts < maxAttempts) {
+                    setTimeout(waitForController, 60);
+                } else {
+                    Topic.publish("/Notification", { message: "Unable to open BV-BRC Copilot chat window. Please try clicking the chat icon directly." });
+                }
+            };
+            waitForController();
         },
 
         syncSelectToolbarUI: function(button) {
@@ -2281,9 +3725,10 @@ var loadGexfDependencies = function(callback) {
 
             if (this._copyMenuAutoCloseTimer) { clearTimeout(this._copyMenuAutoCloseTimer); this._copyMenuAutoCloseTimer = null; }
             if (this._copyFeedbackTimer) { clearTimeout(this._copyFeedbackTimer); this._copyFeedbackTimer = null; }
+            if (this._copilotOutsideClickHandle) { this._copilotOutsideClickHandle.remove(); this._copilotOutsideClickHandle = null; }
 
             // Cleanly close and destroy TooltipDialog popups so no duplicate DOM IDs remain in document.body
-            ["colorMenu", "visualsMenu", "labelMenu", "copyMenu"].forEach(lang.hitch(this, function(menuKey) {
+            ["colorMenu", "visualsMenu", "labelMenu", "copyMenu", "copilotMenu"].forEach(lang.hitch(this, function(menuKey) {
                 if (this[menuKey]) {
                     try { popup.close(this[menuKey]); } catch (e) {}
                     try { this[menuKey].destroyRecursive(); } catch (e) {}
@@ -5866,14 +7311,11 @@ var loadGexfDependencies = function(callback) {
                 html += '<button type="button" onclick="window.toggleSpecialtyCardCollapse(event); return false;" style="padding:1px 8px; background:#fff; border:1px solid #e09ca3; border-radius:10px; color:#8e1d24; font-weight:bold; font-size:0.88em; cursor:pointer; flex-shrink:0;" title="' + (isCardCollapsed ? 'Expand Specialty Locus Explorer card' : 'Collapse browsing card while keeping Specialty Gene markers active on the graph') + '">' + (isCardCollapsed ? 'Expand &#9662;' : 'Collapse &#9652;') + '</button>';
                 html += '</div>';
 
-                // Compact quick controls strip (Mask background + Select All)
+                // Compact quick controls strip (Mask background)
                 html += '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding-top:' + (isCardCollapsed ? '4px' : '0px') + ';' + (isCardCollapsed ? '' : ' margin-bottom:6px;') + '">';
                 html += '<label style="cursor:pointer; font-size:0.92em; color:#334155; font-weight:600; display:inline-flex; align-items:center; gap:4px; margin:0;" title="Fade/mask unmarked background nodes and edges so highlighted Specialty Genes stand out (works in both Global and Locus Explorer views)">';
                 html += '<input type="checkbox" ' + (specFadeOn ? 'checked ' : '') + 'onchange="window.toggleSpecialtyFade(this.checked);" style="margin:0; cursor:pointer;"> Mask background';
                 html += '</label>';
-                if (markedNodeIds.length > 0) {
-                    html += '<a href="javascript:void(0)" onclick="window.selectSpecialtyNodesInActionBar(); return false;" style="color:#1565c0; font-weight:bold; text-decoration:underline; font-size:0.92em;" title="Load all ' + markedNodeIds.length + ' marked Specialty Gene nodes into the Multi-Node Selection &amp; Action Bar (for PIN, Feature Group, or Feature List)">Select All (' + markedNodeIds.length + ' nodes)</a>';
-                }
                 html += '</div>';
 
                 if (!isCardCollapsed) {
@@ -6873,31 +8315,8 @@ var loadGexfDependencies = function(callback) {
                 anc = anc.parentNode;
             }
 
-            // Clear current selection state to reset action bar (unless a tree clade/selection highlight is active)
-            var hasTreeHighlight = Boolean(
-                window.GexfJS && GexfJS.params && (
-                    GexfJS.params.path_active ||
-                    (GexfJS.params.activeNodes && Object.keys(GexfJS.params.activeNodes).length > 0)
-                )
-            );
-            if (hasTreeHighlight && Array.isArray(this._activeTreeCladeGenomes) && this._activeTreeCladeGenomes.length > 0) {
-                this.containerType = "genome_data";
-                this.selection = this._activeTreeCladeGenomes.map(lang.hitch(this, function(gid) {
-                    return {
-                        genome_id: gid,
-                        genome_name: (this.genomeNameMap && this.genomeNameMap[gid]) ? this.genomeNameMap[gid] : gid
-                    };
-                }));
-                if (this.selectionActionBar) {
-                    this.selectionActionBar.set("currentContainerType", this.containerType);
-                    this.selectionActionBar.set("selection", this.selection);
-                }
-            } else {
-                this.selection = [];
-                if (this.selectionActionBar) {
-                    this.selectionActionBar.set('selection', []);
-                }
-            }
+            // Sync Action Bar (COPY, FEATURES, GENOMES, GROUP, PIN) to active Tree highlight or active Graph Annotation / Specialty Genes visit card
+            this.syncVisitCardActionBarSelection();
             this.itemDetailPanel.set('selection',[]);
             this.itemDetailPanel.customDisplayNode.innerHTML = html;
 
@@ -6948,6 +8367,9 @@ var loadGexfDependencies = function(callback) {
                 GexfJS.params.allPhenomDashedEdges = {};
                 GexfJS.params.locusSpotlightContigs = {};
                 this.savedPhenomenonContext = null;
+                this._lastActiveVisitCard = (GexfJS.params.specialtyNodeMarkers && Object.keys(GexfJS.params.specialtyNodeMarkers).length > 0)
+                    ? 'specialty'
+                    : null;
                 this.applyPhenomenonLocusState(false);
                 this.showDefaultSummary();
             });
@@ -6977,6 +8399,7 @@ var loadGexfDependencies = function(callback) {
                 if (targetValue) hlName = "Block: " + targetValue;
                 GexfJS.params.currentHighlightName = hlName;
                 GexfJS.params.activePhenomenon = targetValue ? null : type;
+                this._lastActiveVisitCard = targetValue ? 'summary_highlight' : 'phenomenon';
                 GexfJS.params.activeLocusIndex = -1;
                 GexfJS.params.phenomenonLoci = [];
                 GexfJS.params.allPhenomDashedEdges = {};
@@ -7108,6 +8531,7 @@ var loadGexfDependencies = function(callback) {
                 }
                 GexfJS.params.activeLocusIndex = idx;
                 GexfJS.params.activeRemoteSiteIndex = -1;
+                this._lastActiveVisitCard = 'phenomenon';
 
                 var labelMap = {
                     'superbubbles': 'Bounded Variable Loci',
@@ -7341,6 +8765,9 @@ var loadGexfDependencies = function(callback) {
                         GexfJS.params.activeLocusIndex = -1;
                         GexfJS.params.phenomenonLoci = [];
                         GexfJS.params.activeSpecialtyLocusIndex = -1;
+                        this._lastActiveVisitCard = (GexfJS.params.specialtyNodeMarkers && Object.keys(GexfJS.params.specialtyNodeMarkers).length > 0)
+                            ? 'specialty'
+                            : null;
                         if (!this._applyingTreeAction && this._treeClickMode !== 'filter') {
                             this.resetTreeSelectionVisualsOnly();
                         }
@@ -7714,6 +9141,10 @@ var loadGexfDependencies = function(callback) {
                     GexfJS.params.activeSpecialtyCategories[propName] = true;
                 }
                 this.rebuildSpecialtyNodeMarkers();
+                var hasAnySpecAfterToggle = Boolean(GexfJS.params.specialtyNodeMarkers && Object.keys(GexfJS.params.specialtyNodeMarkers).length > 0);
+                this._lastActiveVisitCard = hasAnySpecAfterToggle
+                    ? 'specialty'
+                    : (GexfJS.params.activePhenomenon ? 'phenomenon' : null);
                 var isSummaryView = Boolean(
                     GexfJS.params.currentNode === -1 &&
                     (!Array.isArray(this.multiSelectedNodeIndices) || this.multiSelectedNodeIndices.length === 0)
@@ -7741,6 +9172,7 @@ var loadGexfDependencies = function(callback) {
                     }
                 });
                 this.rebuildSpecialtyNodeMarkers();
+                this._lastActiveVisitCard = 'specialty';
                 this.applyPhenomenonLocusState(false);
                 this.showDefaultSummary();
             });
@@ -7768,6 +9200,7 @@ var loadGexfDependencies = function(callback) {
                     GexfJS.params.specialtySpotlightContigs = {};
                 }
                 GexfJS.params.activeSpecialtyLocusIndex = idx;
+                this._lastActiveVisitCard = 'specialty';
                 if (idx >= 0 && sLoci[idx]) {
                     GexfJS.params.currentHighlightName = 'Specialty Locus #' + (idx + 1) + (sLoci[idx].catBadge ? ' [' + sLoci[idx].catBadge + ']' : '');
                 } else if (!GexfJS.params.activePhenomenon) {
@@ -7856,6 +9289,7 @@ var loadGexfDependencies = function(callback) {
                 if (!window.GexfJS || !GexfJS.params) return;
                 GexfJS.params.activeSpecialtyCategories = {};
                 this.rebuildSpecialtyNodeMarkers();
+                this._lastActiveVisitCard = GexfJS.params.activePhenomenon ? 'phenomenon' : null;
                 this.applyPhenomenonLocusState(false);
                 this.showDefaultSummary();
             });
@@ -8182,6 +9616,11 @@ var loadGexfDependencies = function(callback) {
             startGraphViewer(gexf_dom);
             if (window.updateButtonStates) window.updateButtonStates();
             this._phenomenonDataCache = {};
+            this._nodeIdxByIdMap = null;
+            this._nodeIdxByIdMapLen = 0;
+            this._featureRecordCache = {};
+            this._visitSelectionReqSeq = 0;
+            this._lastActiveVisitCard = null;
             this.initEdgeFlowDirections();
             this._activeTreeCladeGenomes = null;
             this._activeTreeBranchNodeId = null;
@@ -8308,29 +9747,49 @@ var loadGexfDependencies = function(callback) {
             if (!window.GexfJS || !GexfJS.params) return;
             if (!GexfJS.params.userPins) GexfJS.params.userPins = {};
             
-            var name = customName || GexfJS.params.currentHighlightName || "Custom Selection";
+            var visitInfo = this.getActiveVisitCardInfo ? this.getActiveVisitCardInfo() : null;
+            var name = customName || (visitInfo && visitInfo.label) || GexfJS.params.currentHighlightName || "Custom Selection";
             var elementsToPin = {};
             var applied = false;
 
-            // 1. Check for Active Edges (from displayPath links or induced multi-node selection)
-            if (GexfJS.params.path_active && GexfJS.params.activeEdges) {
-                Object.keys(GexfJS.params.activeEdges).forEach(function(edgeId) {
-                    elementsToPin['e_' + edgeId] = true;
+            if (visitInfo && visitInfo.kind === "specialty_global" && Array.isArray(visitInfo.nodeIds) && visitInfo.nodeIds.length > 0) {
+                var specNodeSet = {};
+                visitInfo.nodeIds.forEach(function(nid) {
+                    specNodeSet[String(nid)] = true;
+                    elementsToPin['n_' + nid] = true;
                     applied = true;
                 });
-            } 
-            // 2. Check for Active Nodes (from Box/Multi-Node Selection or Special Highlights)
-            if (GexfJS.params.activeNodes && Object.keys(GexfJS.params.activeNodes).length > 0) {
-                Object.keys(GexfJS.params.activeNodes).forEach(function(nodeId) {
-                     elementsToPin['n_' + nodeId] = true;
-                     applied = true;
-                });
-            }
-            if (!applied && GexfJS.params.currentNode !== -1) {
-                var n = GexfJS.graph.nodeList[GexfJS.params.currentNode];
-                if (n) {
-                    elementsToPin['n_' + n.id] = true;
-                    applied = true;
+                if (GexfJS.graph && Array.isArray(GexfJS.graph.edgeList)) {
+                    GexfJS.graph.edgeList.forEach(function(e) {
+                        if (!e) return;
+                        var sn = GexfJS.graph.nodeList[e.source];
+                        var tn = GexfJS.graph.nodeList[e.target];
+                        if (sn && tn && specNodeSet[String(sn.id)] && specNodeSet[String(tn.id)]) {
+                            elementsToPin['e_' + e.id] = true;
+                        }
+                    });
+                }
+            } else {
+                // 1. Check for Active Edges (from displayPath links or induced multi-node selection)
+                if (GexfJS.params.path_active && GexfJS.params.activeEdges) {
+                    Object.keys(GexfJS.params.activeEdges).forEach(function(edgeId) {
+                        elementsToPin['e_' + edgeId] = true;
+                        applied = true;
+                    });
+                } 
+                // 2. Check for Active Nodes (from Box/Multi-Node Selection or Special Highlights)
+                if (GexfJS.params.activeNodes && Object.keys(GexfJS.params.activeNodes).length > 0) {
+                    Object.keys(GexfJS.params.activeNodes).forEach(function(nodeId) {
+                         elementsToPin['n_' + nodeId] = true;
+                         applied = true;
+                    });
+                }
+                if (!applied && GexfJS.params.currentNode !== -1) {
+                    var n = GexfJS.graph.nodeList[GexfJS.params.currentNode];
+                    if (n) {
+                        elementsToPin['n_' + n.id] = true;
+                        applied = true;
+                    }
                 }
             }
 
@@ -8482,11 +9941,13 @@ var loadGexfDependencies = function(callback) {
                     data: queryStr
                 }).then(lang.hitch(this, function(records) {
                     var byPatricId = {};
-                    (records || []).forEach(function(rec) {
+                    if (!this._featureRecordCache) this._featureRecordCache = {};
+                    (records || []).forEach(lang.hitch(this, function(rec) {
                         if (rec && rec.patric_id) {
                             byPatricId[rec.patric_id] = rec;
+                            this._featureRecordCache[String(rec.patric_id).trim()] = rec;
                         }
-                    });
+                    }));
                     var merged = fallbackRecords.map(function(fb) {
                         var apiRec = byPatricId[fb.patric_id];
                         if (apiRec) {
