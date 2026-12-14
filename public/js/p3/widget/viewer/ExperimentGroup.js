@@ -2,13 +2,13 @@ define([
   'dojo/_base/declare', 'dijit/layout/BorderContainer', 'dojo/on',
   'dojo/dom-class', 'dijit/layout/ContentPane', 'dojo/dom-construct',
   '../Grid', '../formatter', '../../WorkspaceManager', 'dojo/_base/lang',
-  'dojo/_base/Deferred', 'dojo/store/JsonRest', 'dojo/promise/all', '../../util/PathJoin'
+  'dojo/_base/Deferred', 'dojo/store/JsonRest', 'dojo/promise/all', '../../util/PathJoin',
+  '../../util/rqlValue'
 ], function (
   declare, BorderContainer, on,
   domClass, ContentPane, domConstruct,
   Grid, formatter, WorkspaceManager, lang,
-  Deferred, Store, All, PathJoin
-) {
+  Deferred, Store, All, PathJoin, rqlValue) {
 
   return declare([BorderContainer], {
     baseClass: 'ExperimentViewer',
@@ -68,7 +68,7 @@ define([
         }
 
         if (obj && obj.data && obj.data.id_list && obj.data.id_list.eid) {
-          var list = obj.data.id_list.eid.join(',');
+          var list = obj.data.id_list.eid.map(rqlValue.encode).join(',');
           var query = '?or(in(expid,(' + list + ')),in(eid,(' + list + ')))';
           console.log('Query: ', query);
           eidDefer = this.store.query(query);

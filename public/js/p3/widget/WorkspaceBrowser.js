@@ -1423,14 +1423,14 @@ define([
 
         let path;
         selection[0].autoMeta.output_files.forEach(lang.hitch(this, function (meta_file_data) {
-          if (meta_file_data[0].includes('index.html')) {
+          if (meta_file_data[0].includes('analysisResults.html')) {
             path = meta_file_data[0];
           }
         }));
         if (path) {
           Topic.publish('/navigate', { href: '/workspace' + encodePath(path) });
         } else {
-          console.log('Error: could not find index.html output file');
+          console.log('Error: could not find the analysisResults.html output file');
         }
       }, false);
 
@@ -1795,7 +1795,7 @@ define([
         });
         var url = '/view/TranscriptomicsExperiment/?';
         if (eids && eids.length > 0) {
-          url = url + 'in(eid,(' + eids.join(',') + '))';
+          url = url + 'in(eid,(' + eids.map(rqlValue.encode).join(',') + '))';
         }
         if (wsExps && wsExps.length > 0) {
           url = url + '&wsExpId=' + wsExps.join(',');

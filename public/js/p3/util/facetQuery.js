@@ -13,9 +13,13 @@ define(['./rqlValue'], function (rqlValue) {
    * every category without a selection and adds one per selected category.
    */
 
-  /** keyword(...) with the term strictly encoded: ( ) ' ! * are RQL syntax and must not go out bare. */
+  /**
+   * keyword(...) for what was typed in the filter row's keyword box: Lucene syntax that the API rejects with a 400
+   * ([ ] { } : ~ ^, an unbalanced quote or parenthesis, a trailing AND/OR/NOT, a bare OR) is cleaned out, `*` and `?`
+   * stay wildcards, and the result is strictly encoded. '' when nothing is left, so the caller leaves the clause out.
+   */
   function keywordClause(value) {
-    return 'keyword(' + rqlValue.encode(value) + ')';
+    return rqlValue.keyword(value, { wildcards: true }) ? 'keyword(' + rqlValue.keyword(value, { wildcards: true }) + ')' : '';
   }
 
   function and(parts) {

@@ -142,6 +142,25 @@ describe('rqlValue.keyword: a keyword box as Lucene-safe text, strictly encoded'
   });
 });
 
+describe('rqlValue.keyword with { wildcards: true }: boxes where * and ? have always been wildcards', () => {
+  const k = (s) => decodeURIComponent(rqlValue.keyword(s, { wildcards: true }));
+
+  test('* and ? are kept, and go out as %2A and %3F', () => {
+    expect(k('kinas* c?li')).toBe('kinas* c?li');
+    expect(rqlValue.keyword('kinas*', { wildcards: true })).toBe('kinas%2A');
+  });
+
+  test('a lone * is kept; without the option it is dropped', () => {
+    expect(rqlValue.keyword('*', { wildcards: true })).toBe('%2A');
+    expect(rqlValue.keyword('*')).toBe('');
+  });
+
+  test('the rest of the clean-up is unchanged', () => {
+    expect(k('[x] a:b c~ *z')).toBe('x a b c *z');
+    expect(k('kinase (EC')).toBe('kinase EC');
+  });
+});
+
 describe('rqlValue.pattern: a wildcard pattern the user asked for (RQL_VALUES.md A5)', () => {
   test('wildcards become %2A and %3F, unquoted; the rest is strictly encoded', () => {
     expect(rqlValue.pattern('*RNA')).toBe('%2ARNA');

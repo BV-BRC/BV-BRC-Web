@@ -3,14 +3,15 @@ define([
   'dojo/dom-construct', 'dojo/request', 'dojo/when',
   'dijit/layout/ContentPane',
   './Base', '../../util/PathJoin', '../PhylogenyGene', '../../WorkspaceManager',
-  'dojo/request', '../../auth/authHeaders'
+  'dojo/request', '../../auth/authHeaders',
+  '../../util/rqlValue'
 ], function (
   declare, lang,
   domConstruct, request, when,
   ContentPane,
   ViewerBase, PathJoin, Phylogeny, WorkspaceManager,
   xhr,
-  authHeader) {
+  authHeader, rqlValue) {
   return declare([ViewerBase], {
     disabled: false,
     query: null,
@@ -160,7 +161,7 @@ define([
         }
       });
 
-      var query = 'in(' + idType + ',(' + toQuery.join(',') + '))';
+      var query = 'in(' + idType + ',(' + toQuery.map(rqlValue.encode).join(',') + '))';
 
       var url = PathJoin(this.apiServiceUrl, 'genome_feature', '?' + (query) + '&select(' + idType + ',feature_id)&limit(' + this.maxFeaturesPerList + 1 + ')');
       // console.log('in findLabels URL: ', url);

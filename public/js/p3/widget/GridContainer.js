@@ -15,7 +15,8 @@ define([
   './download/SaveSearchDialog',
   '../util/joinTooBroad', './JoinTooBroadMessage',
   './ColumnsGenome', './AdvancedSearchFields', '../util/constructMetadataName', '../store/GenomeMetadataStore',
-  './GridColumnPreferences'
+  './GridColumnPreferences',
+  '../util/rqlValue'
 ], function (
   declare, BorderContainer, on, domConstruct,
   request, when, domClass,
@@ -30,8 +31,7 @@ define([
   UnifiedDownloadWizard, SaveSearchDialog,
   joinTooBroad, JoinTooBroadMessage,
   ColumnsGenome, AdvancedSearchFields, constructMetadataName, GenomeMetadataStore,
-  GridColumnPreferences
-) {
+  GridColumnPreferences, rqlValue) {
 
   var searchColumnDefinitions = {};
   Object.keys(ColumnsGenome).forEach(function (name) {
@@ -74,7 +74,7 @@ define([
       return d[idType];
     });
 
-    Topic.publish('/navigate', { href: '/view/FASTA/' + rel + '/?in(' + idType + ',(' + ids.map(encodeURIComponent).join(',') + '))', target: 'blank' });
+    Topic.publish('/navigate', { href: '/view/FASTA/' + rel + '/?in(' + idType + ',(' + ids.map(rqlValue.encode).join(',') + '))', target: 'blank' });
   });
 
   var downloadSelectionTT = new DownloadTooltipDialog({});
@@ -1426,7 +1426,7 @@ define([
                   'X-Requested-With': null,
                   Authorization: authHeader()
                 },
-                data: 'and(in(' + familyIdName + ',(' + familyIds.join(',') + ')),in(genome_id,(' + genomeIds.join(',') + ')))&select(feature_id)&limit(25000)'
+                data: 'and(in(' + familyIdName + ',(' + familyIds.map(rqlValue.encode).join(',') + ')),in(genome_id,(' + genomeIds.map(rqlValue.encode).join(',') + ')))&select(feature_id)&limit(25000)'
               }), function (response) {
                 ids = response.map(function (d) {
                   return d.feature_id;
@@ -1623,7 +1623,7 @@ define([
                   'X-Requested-With': null,
                   Authorization: authHeader()
                 },
-                data: 'and(in(' + familyIdName + ',(' + familyIds.join(',') + ')),in(genome_id,(' + genomeIds.join(',') + ')))&select(feature_id)&limit(25000)'
+                data: 'and(in(' + familyIdName + ',(' + familyIds.map(rqlValue.encode).join(',') + ')),in(genome_id,(' + genomeIds.map(rqlValue.encode).join(',') + ')))&select(feature_id)&limit(25000)'
               }), function (response) {
                 ids = response.map(function (d) {
                   return d.feature_id;
