@@ -618,6 +618,12 @@ div.appsublabel {
 .App .fieldWithAction > .standardField.WorkspaceObjectSelector {
     width: auto;
 }
+/* Its search box is capped at the picker's width less 40px, but here the
+   picker takes its width from the search box, which left the box 2px short
+   of the standard edge (Genome Alignment, Docking). */
+.App .fieldWithAction > .standardField.WorkspaceObjectSelector .search-box {
+    max-width: none;
+}
 .App .fieldWithAction > .standardField:not(.WorkspaceObjectSelector) {
     margin-right: 19px; /* where a picker row ends (sort-icon indent plus folder icon), less the field width */
 }
@@ -780,6 +786,20 @@ div.appsublabel {
    the arrow box, which hid its rounded corners. */
 .serviceForm .appBox .dijitComboBox .dijitArrowButtonInner {
     border-color: transparent;
+}
+/* The white (or, on an error, tinted) panel inside every text box is
+   square, and its corners showed past the rounded border once the box was
+   focused and its border turned blue. Round it to sit inside the border;
+   on boxes with an arrow or spinner column only the left side. */
+.serviceForm .appBox .dijitTextBox .dijitInputContainer {
+    border-radius: 3px;
+}
+.serviceForm .appBox .dijitComboBox .dijitInputContainer,
+.serviceForm .appBox .dijitSpinner .dijitInputContainer {
+    border-radius: 3px 0 0 3px;
+}
+.serviceForm .appBox .dijitTextBox .dijitValidationContainer {
+    border-radius: 0 3px 3px 0;
 }
 /* Number spinners: clip the up/down arrow column to the rounded edge. */
 .serviceForm .appBox .dijitSpinner .dijitSpinnerButtonContainer {
@@ -1054,4 +1074,319 @@ div.appsublabel {
 .serviceForm .appBox .infobox i.icon-info-circle {
   font-size: 16px;
   vertical-align: -1px;
+}
+
+/* Re-run SRA row that NCBI no longer has (AppBase.loadSraDetails): the
+   name turns amber and the ⓘ becomes an amber ! badge, drawn in CSS. The
+   row's ⓘ says what's wrong. */
+.serviceForm .librarytable tr.sraMissing .libraryrow {
+    color: #8a4b00;
+}
+.serviceForm .librarytable tr.sraMissing i.icon-info {
+    position: relative;
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #b86e00;
+    vertical-align: -2px;
+}
+.serviceForm .librarytable tr.sraMissing i.icon-info::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 3px;
+    width: 2px;
+    height: 5px;
+    border-radius: 1px;
+    background: #fff;
+}
+.serviceForm .librarytable tr.sraMissing i.icon-info::after {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 9px;
+    width: 2px;
+    height: 2px;
+    border-radius: 50%;
+    background: #fff;
+}
+
+/* Narrow windows and phones.
+   Fields may shrink to fit their box at any width (on a full-size window
+   they are already narrower than their box, so nothing changes there):
+   the Input File read pickers are 300px in their templates and the other
+   Input File fields 246px, so a narrow box pushed them, and their folder
+   icons, past its edge. */
+.serviceForm .appBox .WorkspaceObjectSelector,
+.serviceForm .appBox .dijitTextBox,
+.serviceForm .appBox .dijitSelect {
+    max-width: 100%;
+}
+.serviceForm .appBox .WorkspaceObjectSelector {
+    box-sizing: border-box;
+}
+.serviceForm .equalHeightBoxes .readField {
+    max-width: calc(100% - 17px);
+}
+/* A field with a button after it (Genome Alignment's Add) shrinks so the
+   button stays inside the box. */
+.serviceForm .fieldWithAction > .standardField {
+    flex-shrink: 1;
+    min-width: 0;
+}
+.serviceForm .fieldWithAction > .fieldAction {
+    flex: 0 0 auto;
+}
+/* Below 700px the side-by-side boxes (Input File / Selected Libraries,
+   Input Genomes / Selected Genomes) stack in one column, each the full
+   width, 10px apart. */
+@media (max-width: 700px) {
+    /* As a table it grew to fit its widest field (Mobile Element
+       Detection's 510px input file box) instead of letting it shrink. */
+    .serviceForm table.equalHeightBoxes,
+    .serviceForm table.equalHeightBoxes > tbody {
+        display: block;
+        width: 100% !important;
+    }
+    .serviceForm table.equalHeightBoxes > tbody > tr,
+    .serviceForm tr.equalHeightBoxes {
+        flex-direction: column;
+    }
+    .serviceForm table.equalHeightBoxes > tbody > tr > td,
+    .serviceForm tr.equalHeightBoxes > td {
+        width: 100% !important;
+        padding-left: 0;
+        padding-right: 0;
+        box-sizing: border-box;
+    }
+    .serviceForm table.equalHeightBoxes > tbody > tr > td + td,
+    .serviceForm tr.equalHeightBoxes > td + td {
+        margin-top: 10px;
+    }
+    .serviceForm .libraryBox {
+        width: auto;
+    }
+    /* Boxes given a width in their template (BLAST's 97%) keep inside the
+       window with their padding. */
+    .serviceForm .appBox {
+        box-sizing: border-box;
+        max-width: 100%;
+        padding-right: 10px;
+    }
+    /* A dropdown is a table, which grows to fit its longest choice
+       (Subspecies Classification's species); keep it inside the box and
+       cut the shown choice short with an ellipsis. Short dropdowns (BLAST's
+       E-value) keep their own width. */
+    .serviceForm .appBox .dijitSelect {
+        table-layout: fixed;
+        max-width: 100% !important;
+    }
+    /* Standard-width fields fill their row instead of keeping their fixed
+       width; inside a layout table (MSA, Meta-CATS, Primer Design, Gene
+       Tree, TreeSort) a fixed width made the table wider than the window. */
+    .serviceForm .appBox .standardField {
+        width: 100% !important;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+    .serviceForm .appBox textarea {
+        max-width: 100% !important;
+        box-sizing: border-box;
+    }
+    /* Older forms lay out columns with plain tables (Gene Tree's two input
+       columns, ID Mapper's From / To, Meta-CATS); their cells stack too.
+       Not the library and group lists (.librarytable), which are real
+       tables, nor any table inside a dijit control. */
+    .serviceForm table:not(.librarytable):not([class*="dijit"]):not(.equalHeightBoxes),
+    .serviceForm table:not(.librarytable):not([class*="dijit"]):not(.equalHeightBoxes) > tbody,
+    .serviceForm table:not(.librarytable):not([class*="dijit"]):not(.equalHeightBoxes) > tbody > tr,
+    .serviceForm table:not(.librarytable):not([class*="dijit"]):not(.equalHeightBoxes) > tbody > tr > td {
+        display: block;
+        width: auto !important;
+        max-width: 100%;
+    }
+    /* Shown by script with an inline display:table (Meta-CATS, MSA); a
+       table hidden the same way (display:none) stays hidden. */
+    .serviceForm table:not(.librarytable):not([class*="dijit"])[style*="display: table"],
+    .serviceForm table:not(.librarytable):not([class*="dijit"])[style*="display:table"] {
+        display: block !important;
+    }
+    .serviceForm [class*="dijit"] table,
+    .serviceForm [class*="dijit"] table > tbody {
+        display: table;
+    }
+    .serviceForm [class*="dijit"] table > tbody > tr {
+        display: table-row;
+    }
+    .serviceForm [class*="dijit"] table > tbody > tr > td {
+        display: table-cell;
+    }
+    .serviceForm .appBox .WorkspaceObjectSelector .search-box,
+    .serviceForm .appBox .bracketField > .bracketBox,
+    .PredictStructure .entityRow .entitySlot .WorkspaceObjectSelector .search-box {
+        flex: 1 1 0;
+        width: auto !important;
+        min-width: 0;
+    }
+    .PredictStructure .entityRow .entitySlot {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    .serviceForm .appBox table,
+    .serviceForm .appBox .headerrow > div,
+    .serviceForm .appBox .dgrid,
+    .serviceForm pre {
+        max-width: 100% !important;
+    }
+    .serviceForm pre {
+        white-space: pre-wrap;
+        word-break: break-all;
+    }
+    /* Paired fields (BLAST's Database Source / Type, Output Folder /
+       Name) stack instead of sharing a phone-width row. */
+    .serviceForm .fieldPair {
+        flex-direction: column;
+        gap: 10px;
+    }
+    .serviceForm .fieldPair > * {
+        flex: 0 0 auto;
+    }
+    /* TreeSort's rows of two or three small fields wrap. */
+    .serviceForm .appRow.treesort--row-with-columns {
+        flex-wrap: wrap;
+        row-gap: 10px;
+    }
+    .serviceForm .appRow.treesort--row-with-columns > .appRowSegment {
+        margin-left: 0 !important;
+        margin-right: 1.5rem;
+    }
+    /* HA Subtype's numbering schemes: two columns instead of four. */
+    :is(.App, .PanelForm) .checkboxGrid [data-dojo-attach-point="wrapperDiv"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .serviceForm .appBox .dijitSelect .dijitButtonText {
+        display: block;
+        width: auto !important;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+/* The ⓘ help window (AppBase.gethelp): wide enough to read the docs
+   comfortably, opening just under the site header (placed by script), with
+   the same rounded corners and soft shadow as the form boxes. Its text
+   scrolls inside it when it is taller than the window. On a phone it fills
+   the width less a margin. */
+.helpModal.dijitDialog {
+    width: 720px;
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+    border: 1px solid #c9d3dd;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(16, 24, 40, .18);
+}
+.helpModal .dijitDialogTitleBar {
+    border-radius: 8px 8px 0 0;
+}
+.helpModal .dijitDialogPaneContent {
+    width: auto !important;
+    height: auto !important;
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 12px 20px 16px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #2f3a45;
+}
+/* Docs lists wrap each item's text in a paragraph. The site draws bullets
+   inside the text box (list-style-position: inside), which put each bullet
+   on a line of its own above its paragraph; draw them outside, beside the
+   first line, as usual. */
+.helpModal li {
+    list-style-position: outside;
+}
+.helpModal li > p {
+    margin: 0;
+}
+.helpModal ul,
+.helpModal ol {
+    padding-left: 22px;
+    margin: 6px 0 10px;
+}
+.helpModal li {
+    margin: 2px 0;
+}
+.helpModal img {
+    max-width: 100%;
+    height: auto;
+}
+@media (max-width: 700px) {
+    .helpModal.dijitDialog {
+        max-width: calc(100vw - 16px);
+    }
+}
+
+/* Docking: the SMILES text box at the standard width (borders and padding
+   counted inside, so 529px ends on the standard edge), a few lines tall. */
+.Docking textarea.smilesText {
+    width: 529px;
+    max-width: 100%;
+    height: 110px;
+    box-sizing: border-box;
+    resize: vertical;
+    font-family: monospace;
+    font-size: 12px;
+}
+
+/* A number box whose text starts at the left like the other fields
+   (Genome Alignment's Weight, whose placeholder sat at the right). */
+.App .leftNumber .dijitInputInner,
+.App .leftNumber .dijitPlaceHolder {
+    text-align: left;
+}
+
+/* Live job (BLAST's View Results, AppBase.lookaheadJob): the job is
+   submitted but the page waits for its results, so the submitted message
+   shows the working spinner instead of a tick, and both messages carry a
+   note saying the results will open. */
+.serviceForm.liveJob .submittedMessage::before {
+    background: none;
+    border: 2px solid #b9dcc2;
+    border-top-color: #2e7d32;
+    animation: serviceFormSpin 1.6s linear infinite;
+}
+.serviceForm.liveJob .submittedMessage::after {
+    display: none;
+}
+.serviceForm .liveJobNote {
+    margin-top: 4px;
+    font-size: 12px;
+}
+
+/* A genome picker with a search out (GenomeNameSelector): its dropdown
+   arrow becomes the same spinner as the job messages. */
+.dijitComboBox.selectorSearching .dijitArrowButton {
+    position: relative;
+}
+.dijitComboBox.selectorSearching .dijitArrowButtonInner {
+    visibility: hidden;
+}
+.dijitComboBox.selectorSearching .dijitArrowButton::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    margin: -7px 0 0 -7px;
+    border: 2px solid #c9dbea;
+    border-top-color: #34698e;
+    border-radius: 50%;
+    animation: serviceFormSpin 1.6s linear infinite;
 }

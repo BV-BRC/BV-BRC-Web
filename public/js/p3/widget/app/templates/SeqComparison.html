@@ -22,6 +22,31 @@
         <input data-dojo-type="dijit/form/NumberTextBox" value="0" required="false" data-dojo-attach-point="numgenomes" data-dojo-props="constraints:{min:1,max:10}," />
         <input data-dojo-type="dijit/form/NumberTextBox" value="0" required="false" data-dojo-attach-point="numref" data-dojo-props="constraints:{min:0}," />
       </div>
+      <div class="appBox appShadow">
+        <div class="headerrow">
+          <div style="width:85%;display:inline-block;">
+            <label class="appBoxLabel">Reference Genome</label>
+            <div name="reference-genome-selection" class="infobox iconbox infobutton dialoginfo">
+              <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
+            </div>
+            <br>
+            <div class="appsublabel">Select 1 reference genome from the following options.</div>
+          </div>
+        </div>
+        <div class="appRow">
+          <label class="paramlabel">Select a Genome</label><br>
+          <div class="standardField" data-dojo-attach-event="onChange:onSuggestNameChange" data-dojo-type="p3/widget/GenomeNameSelector" name="ref_genome_id" maxHeight="200" required="false" data-dojo-attach-point="ref_genome_id"></div>
+        </div>
+        <div class="appRow">
+          <label class="paramlabel">Or a FASTA File</label><br>
+          <div class="standardField" data-dojo-attach-event="onChange:onSuggestNameChange" data-dojo-type="p3/widget/WorkspaceObjectSelector" name="ref_user_genomes_fasta" required="false" data-dojo-attach-point="ref_user_genomes_fasta" data-dojo-props="type:['feature_protein_fasta'],multi:false,promptMessage:'Select or Upload protein fasta file to your workspace for Comparison',missingMessage:'User genome file is optional.', placeHolder:'Optional'"></div>
+        </div>
+        <div class="appRow">
+          <label class="paramlabel">Or a Feature Group</label><br>
+          <div class="standardField" data-dojo-attach-event="onChange:onSuggestNameChange" data-dojo-type="p3/widget/WorkspaceObjectSelector" name="ref_user_genomes_featuregroup" required="false" data-dojo-attach-point="ref_user_genomes_featuregroup" data-dojo-props="type:['feature_group'],multi:false,promptMessage:'Select a feature group',missingMessage:'Feature group is optional.', placeHolder:'Optional'"></div>
+        </div>
+      </div>
+
       <table class="equalHeightBoxes" style="width:100%">
         <tr>
           <td style="width:50%; vertical-align:top">
@@ -81,31 +106,6 @@
           </td>
         </tr>
       </table>
-
-      <div class="appBox appShadow">
-        <div class="headerrow">
-          <div style="width:85%;display:inline-block;">
-            <label class="appBoxLabel">Reference Genome</label>
-            <div name="reference-genome-selection" class="infobox iconbox infobutton dialoginfo">
-              <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
-            </div>
-            <br>
-            <div class="appsublabel">Select 1 reference genome from the following options.</div>
-          </div>
-        </div>
-        <div class="appRow">
-          <label class="paramlabel">Select a Genome</label><br>
-          <div class="standardField" data-dojo-attach-event="onChange:onSuggestNameChange" data-dojo-type="p3/widget/GenomeNameSelector" name="ref_genome_id" maxHeight="200" required="false" data-dojo-attach-point="ref_genome_id"></div>
-        </div>
-        <div class="appRow">
-          <label class="paramlabel">Or a FASTA File</label><br>
-          <div class="standardField" data-dojo-attach-event="onChange:onSuggestNameChange" data-dojo-type="p3/widget/WorkspaceObjectSelector" name="ref_user_genomes_fasta" required="false" data-dojo-attach-point="ref_user_genomes_fasta" data-dojo-props="type:['feature_protein_fasta'],multi:false,promptMessage:'Select or Upload protein fasta file to your workspace for Comparison',missingMessage:'User genome file is optional.', placeHolder:'Optional'"></div>
-        </div>
-        <div class="appRow">
-          <label class="paramlabel">Or a Feature Group</label><br>
-          <div class="standardField" data-dojo-attach-event="onChange:onSuggestNameChange" data-dojo-type="p3/widget/WorkspaceObjectSelector" name="ref_user_genomes_featuregroup" required="false" data-dojo-attach-point="ref_user_genomes_featuregroup" data-dojo-props="type:['feature_group'],multi:false,promptMessage:'Select a feature group',missingMessage:'Feature group is optional.', placeHolder:'Optional'"></div>
-        </div>
-      </div>
 
       <div class="appBox appShadow">
         <div class="headerrow">

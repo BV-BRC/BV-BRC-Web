@@ -54,12 +54,55 @@
          width: 30%;
       }
 
+      /* The FASTA file and genome group pickers span the same width as the
+         Inference method and Reference tree inference method pair: the
+         search box ends on that edge with the folder icon past it. */
+      .App .treesort--span-field.WorkspaceObjectSelector {
+         align-items: center;
+         display: flex;
+         max-width: 100%;
+         width: auto;
+      }
+      .App .treesort--span-field.WorkspaceObjectSelector > .icon-sort-alpha-asc {
+         flex: 0 0 17px;
+      }
+      .App .treesort--span-field.WorkspaceObjectSelector .search-box {
+         flex: 0 0 auto;
+         max-width: calc(100% - 40px);
+         width: 416px;
+      }
+
+      /* Output Folder shares its row with Output Name: keep the folder icon
+         on the same line by letting the search box take what is left. */
+      .App .treesort--column-picker.WorkspaceObjectSelector {
+         align-items: center;
+         display: flex;
+      }
+      .App .treesort--column-picker.WorkspaceObjectSelector .search-box {
+         flex: 1 1 auto;
+         max-width: none;
+         min-width: 0;
+         width: auto;
+      }
+
+      /* The input pickers sit in layout tables; without cell spacing they
+         start on the same edge as the other fields. */
+      .TreeSort .appBox table {
+         border-spacing: 0;
+      }
+      .TreeSort .appBox table td {
+         padding: 0;
+      }
+
       .appRow.checkbox-row {
          margin-bottom: 1.0rem;
       }
+      /* Same font as the other checkbox labels, but in regular case at the
+         12px of the forms' helper text so the longer labels stay readable. */
       .appRow.checkbox-row label {
-         font-size: 1.0rem;
+         font-size: 12px;
          margin-left: 0.25rem;
+         text-transform: none;
       }
 
       /* Some whitespace between rows */
@@ -255,7 +298,7 @@
       <div class="formFieldsContainer">
          <div class="appBox appShadow" style="margin-top:10px">
             <div class="headerrow">
-               <label class="appBoxLabel">Input sequence</label>
+               <label class="appBoxLabel">Input Sequence</label>
                <div name="input-file" class="infobox iconbox infobutton dialoginfo">
                   <i class="fa icon-info-circle fa"></i>
                </div>
@@ -265,22 +308,21 @@
                   <input id="${id}_input_fasta" type="radio" data-dojo-type="dijit/form/RadioButton"
                      data-dojo-attach-point="input_fasta" name="input" value="input_fasta"
                      data-dojo-attach-event="onChange:onInputChange" checked/>
-                  <label for="${id}_input_fasta">Select FASTA file</label>
+                  <label for="${id}_input_fasta">Select FASTA File</label>
                   <input id="${id}_input_genome_group" type="radio" data-dojo-type="dijit/form/RadioButton"
                      data-dojo-attach-point="input_genome_group" name="input" value="input_group"
                      data-dojo-attach-event="onChange:onInputChange"/>
-                  <label for="${id}_input_genome_group">Genome group</label>
+                  <label for="${id}_input_genome_group">Genome Group</label>
                </div>
                <table data-dojo-attach-point="fasta_table">
                   <tr>
                      <td>
-                        <div name="fasta_file_id"
+                        <div class="treesort--span-field" name="fasta_file_id"
                            data-dojo-attach-event="onChange:handleFastaFileIdChange"
                            data-dojo-attach-point="fastaFileIdEl"
                            data-dojo-type="p3/widget/WorkspaceObjectSelector"
                            data-dojo-props="type:['feature_protein_fasta', 'feature_dna_fasta', 'genome_protein_fasta', 'genome_dna_fasta', 'contigs'],multi:false,promptMessage:'Select or upload a FASTA file from your workspace.',missingMessage:'FASTA file is required.',placeHolder:'FASTA file'"
                            required="true"
-                           style="padding: 0; width: 85%; display: inline-block;"
                         ></div>
                         <div class="warning treesort--error-message" data-dojo-attach-point="fastaFileIdMessageEl"></div>
                      </td>
@@ -289,11 +331,11 @@
                <table data-dojo-attach-point="genome_group_table" style="display:none">
                   <tr>
                      <td>
-                        <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="genomeGroup"
+                        <div class="treesort--span-field" data-dojo-type="p3/widget/WorkspaceObjectSelector" name="genomeGroup"
                            data-dojo-attach-event="onChange:handleGenomeGroupChange"
                            required="false" data-dojo-attach-point="genomeGroup"
                            data-dojo-props="type:['genome_group'],multi:false,promptMessage:'Select a genome group from your workspace.',missingMessage:'Genome group is required.',placeHolder:'Genome group'"
-                           style="padding: 0; width: 85%; display: inline-block;">
+>
                         </div>
                      </td>
                   </tr>
@@ -324,7 +366,6 @@
             <!-- The summary of FASTA validation will be displayed here. -->
             <div class="treesort--fasta-validation-panel" data-dojo-attach-point="fastaValidationPanelEl"></div>
          </div>
-      </div>
 
       <div class="appBox appShadow" style="margin-top:10px">
 
@@ -339,49 +380,8 @@
          <div class="appRow treesort--row-with-columns">
             <div class="appRowSegment treesort--left-column">
 
-               <!-- Output folder (path) -->
-               <label class="paramlabel">Output folder</label>
-               <div name="output-folder" class="infobox iconbox infobutton tooltipinfo">
-                  <i class="fa icon-question-circle fa"></i>
-               </div>
-               <br/>
-               <div name="output_path"
-                  data-dojo-attach-event="onChange:handleOutputPathChange"
-                  data-dojo-attach-point="outputPathEl"
-                  data-dojo-props="title:'Select an Output Folder', autoSelectCurrent:true, selectionText:'Destination',
-                     type:['folder'], multi:false, placeHolder:'Output Folder'"
-                  data-dojo-type="p3/widget/WorkspaceObjectSelector"
-                  required="true"
-                  style="width: 200px"
-               ></div>
-               <div class="warning treesort--error-message" data-dojo-attach-point="outputPathMessageEl"></div>
-
-            </div>
-            <div class="appRowSegment" style="text-align:left;">
-
-               <!-- Output filename -->
-               <label class="paramlabel">Output name</label>
-               <div name="output-name" class="infobox iconbox infobutton tooltipinfo">
-                  <i class="fa icon-question-circle fa"></i>
-               </div>
-               <br/>
-               <input name="output_file"
-                  data-dojo-attach-event="onChange:handleOutputFileChange"
-                  data-dojo-attach-point="outputFileEl"
-                  data-dojo-props="intermediateChanges: false, missingMessage:'Enter a valid output name', trim:true, placeholder:'Output name'"
-                  data-dojo-type="dijit/form/ValidationTextBox"
-                  required="true"
-                  style="font-family: monospace; font-size: 1.0rem; height: 20px; width: 200px;" />
-               <div class="warning treesort--error-message" data-dojo-attach-point="outputFileMessageEl"></div>
-
-            </div>
-         </div>
-
-         <div class="appRow treesort--row-with-columns">
-            <div class="appRowSegment treesort--left-column">
-
                <!-- Reference segment -->
-               <label class="paramlabel">Reference segment</label>
+               <label class="paramlabel">Reference Segment</label>
                <div name="reference-segment" class="infobox iconbox infobutton tooltipinfo">
                   <i class="fa icon-question-circle fa"></i>
                </div>
@@ -411,6 +411,47 @@
             </div>
          </div>
 
+         <div class="appRow treesort--row-with-columns">
+            <div class="appRowSegment treesort--left-column">
+
+               <!-- Output folder (path) -->
+               <label class="paramlabel">Output Folder</label>
+               <div name="output-folder" class="infobox iconbox infobutton tooltipinfo">
+                  <i class="fa icon-question-circle fa"></i>
+               </div>
+               <br/>
+               <div name="output_path" class="treesort--column-picker"
+                  data-dojo-attach-event="onChange:handleOutputPathChange"
+                  data-dojo-attach-point="outputPathEl"
+                  data-dojo-props="title:'Select an Output Folder', autoSelectCurrent:true, selectionText:'Destination',
+                     type:['folder'], multi:false, placeHolder:'Output Folder'"
+                  data-dojo-type="p3/widget/WorkspaceObjectSelector"
+                  required="true"
+                  style="width: 200px"
+               ></div>
+               <div class="warning treesort--error-message" data-dojo-attach-point="outputPathMessageEl"></div>
+
+            </div>
+            <div class="appRowSegment" style="text-align:left;">
+
+               <!-- Output filename -->
+               <label class="paramlabel">Output Name</label>
+               <div name="output-name" class="infobox iconbox infobutton tooltipinfo">
+                  <i class="fa icon-question-circle fa"></i>
+               </div>
+               <br/>
+               <input name="output_file"
+                  data-dojo-attach-event="onChange:handleOutputFileChange"
+                  data-dojo-attach-point="outputFileEl"
+                  data-dojo-props="intermediateChanges: false, missingMessage:'Enter a valid output name', trim:true, placeHolder:'Output Name'"
+                  data-dojo-type="dijit/form/ValidationTextBox"
+                  required="true"
+                  style="width: 200px;" />
+               <div class="warning treesort--error-message" data-dojo-attach-point="outputFileMessageEl"></div>
+
+            </div>
+         </div>
+
          <div class="treesort--advanced-options-container" data-dojo-attach-point="advancedOptionsContainerEl">
 
             <!-- The advanced options control / label -->
@@ -418,7 +459,7 @@
                <div class="treesort--icon-container">
                   <i class="fa icon-caret-right"></i>
                </div>
-               <label class="largelabel">Advanced options</label>
+               <label class="largelabel">Advanced Options</label>
             </div>
 
             <!-- The advanced options control toggles the visibility of this section. -->
@@ -427,7 +468,7 @@
                   <div class="appRowSegment treesort--left-column">
 
                      <!-- Inference method -->
-                     <label class="paramlabel">Inference method</label>
+                     <label class="paramlabel">Inference Method</label>
                      <div name="inference-method" class="infobox iconbox infobutton dialoginfo">
                         <i class="fa icon-info-circle fa"></i>
                      </div>
@@ -446,7 +487,7 @@
                   <div class="appRowSegment" style="text-align:left;">
 
                      <!-- Reference tree inference method -->
-                     <label class="paramlabel">Reference tree inference method</label>
+                     <label class="paramlabel">Reference Tree Inference Method</label>
                      <div name="reference-tree-inference-method" class="treesort--help infobox iconbox infobutton dialoginfo">
                         <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
                      </div>
@@ -468,7 +509,7 @@
                   <div class="appRowSegment" style="margin-left: 0; text-align:left;">
 
                      <!-- Deviation -->
-                     <label class="paramlabel">Allowed deviation</label>
+                     <label class="paramlabel">Allowed Deviation</label>
                      <div name="allowed-deviation" class="infobox iconbox infobutton tooltipinfo">
                         <i class="fa icon-question-circle fa"></i>
                      </div>
@@ -479,7 +520,7 @@
                         data-dojo-props="constraints:{min:1, places:3 }, invalidMessage:'Enter a number greater than or equal to 1'"
                         data-dojo-type="dijit/form/NumberTextBox"
                         required="true"
-                        style="font-family: monospace; font-size: 1.0rem; height: 20px; width: 100px;"
+                        style="width: 100px;"
                      />
                      <div class="warning treesort--error-message" data-dojo-attach-point="deviationMessageEl"></div>
 
@@ -487,7 +528,7 @@
                   <div class="appRowSegment" style="margin-left: 1.5rem; text-align:left;">
 
                      <!-- P-value -->
-                     <label class="paramlabel">P-value threshold</label>
+                     <label class="paramlabel">P-value Threshold</label>
                      <div name="p-value-threshold" class="infobox iconbox infobutton tooltipinfo">
                         <i class="fa icon-question-circle fa"></i>
                      </div>
@@ -499,7 +540,7 @@
                            invalidMessage:'Enter a number between 0-1.0'"
                         data-dojo-type="dijit/form/NumberTextBox"
                         required="true"
-                        style="font-family: monospace; font-size: 1.0rem; height: 20px; width: 100px;"
+                        style="width: 100px;"
                      />
                      <div class="warning treesort--error-message" data-dojo-attach-point="pValueMessageEl"></div>
 
@@ -507,7 +548,7 @@
                   <div class="appRowSegment" style="margin-left: 1.5rem; text-align:left;">
 
                      <!-- Clades path (filename) -->
-                     <label class="paramlabel">Clades filename</label>
+                     <label class="paramlabel">Clades Filename</label>
                      <div name="clades-filename" class="infobox iconbox infobutton tooltipinfo">
                         <i class="fa icon-question-circle fa"></i>
                      </div>
@@ -517,7 +558,7 @@
                         data-dojo-props="intermediateChanges: false, trim:true, placeholder:'Optional'"
                         data-dojo-type="dijit/form/ValidationTextBox"
                         required="false"
-                        style="font-family: monospace; font-size: 1.0rem; height: 20px;" />
+                        style="width: 152px;" /><!-- ends on the same edge as Reference tree inference method -->
 
                   </div>
                </div>
@@ -553,6 +594,7 @@
             </div>
          </div>
       </div>
+      </div><!-- /formFieldsContainer: holds both boxes so they get its font size -->
    </div>
 
    <div class="appSubmissionArea">

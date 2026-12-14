@@ -43,13 +43,16 @@
       </div>
 
       <!--  Protein Databank Selection Block  -->
+      <!-- Both protein inputs are the standard width with their Preview
+           button after them, lined up (.fieldWithAction). -->
       <div data-dojo-attach-point="block_pdb_list" style="display: block;">
-        <div data-dojo-type="p3/widget/StructureIdSelector" data-dojo-attach-point="pdb_list" name="pdb_id"
-        style="width:50%" data-dojo-attach-event="onChange:onPdbIdChange" required="false" data-dojo-props="">
-      </div>
-
-      <input id="${id}_pdb_preview" data-dojo-type="dijit/form/Button" data-dojo-attach-point="pdb_preview"
-        name="pdb_preview" disabled label="Preview PDB" data-dojo-attach-event="onClick:onPdbPreview">
+        <div class="appRow fieldWithAction">
+          <div data-dojo-type="p3/widget/StructureIdSelector" data-dojo-attach-point="pdb_list" name="pdb_id"
+            class="standardField" data-dojo-attach-event="onChange:onPdbIdChange" required="false" data-dojo-props="">
+          </div>
+          <input id="${id}_pdb_preview" data-dojo-type="dijit/form/Button" data-dojo-attach-point="pdb_preview" class="fieldAction"
+            name="pdb_preview" disabled label="Preview PDB" data-dojo-attach-event="onClick:onPdbPreview">
+        </div>
       </div>
       <!-- PDB File Upload Block -->
        <!-- <div data-dojo-attach-point="block_pdb_upload" style="display: block;"> -->
@@ -66,18 +69,18 @@
       </div> -->
 <!-- PDB File Upload Block -->
       <div data-dojo-attach-point="block_pdb_upload" style="display: block;">
-        <div style="display: flex; align-items: center;">
+        <div class="appRow fieldWithAction">
           <!-- WorkspaceObjectSelector -->
           <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="user_pdb"
               data-dojo-attach-event="onChange:onPbdFileUpload"
-              class="standardField" data-dojo-attach-point="user_pdb" value="user_pdb"
+              class="standardField" data-dojo-attach-point="user_pdb"
               data-dojo-props="type:['txt','unspecified', 'pdb'],multi:false,promptMessage:'Select a PDB file for the protein of interest',missingMessage:'Protein input is required',placeHolder:'PDB data file'">
           </div>
 
           <!-- Preview Button Next to the Selector -->
           <input id="${id}_user_pdb_preview" data-dojo-type="dijit/form/Button" data-dojo-attach-point="user_pdb_preview"
                 name="user_pdb_preview" disabled label="Preview Structure" data-dojo-attach-event="onClick:onPdbPreviewFileUpload"
-                style="margin-left: 10px;">
+                class="fieldAction">
         </div>
       </div>
     </div>
@@ -104,7 +107,10 @@
               data-dojo-attach-event="onChange:onInputChange" />
             <label for="${id}_smiles_text">Enter SMILES Strings</label>
           </div>
-          <div data-dojo-attach-point="block_smiles_dropdown" style="height:100px">
+          <!-- One of the three below shows, at its own height (they were
+               each a fixed 100px, which left a gap under the dropdown), each
+               at the standard width. -->
+          <div data-dojo-attach-point="block_smiles_dropdown" class="appRow">
             <select data-dojo-type="dijit/form/Select"
             class="standardField" data-dojo-attach-point="smiles_dropdown_attach_point"
             name="smiles_dropdown"
@@ -116,16 +122,14 @@
             <option value="experimental_drugs">Experimental Drug Compounds</option>
           </select>
         </div>
-          <div data-dojo-attach-point="block_smiles_text" style="height:100px;">
-            <textarea id="${id}_smiles_textarea" data-dojo-attach-point="smiles_text" name="smiles_text"
-              style="resize: none; height:90%;width:96%; margin-left:10px; font-family: monospace; font-size:12px;"
+          <div data-dojo-attach-point="block_smiles_text" class="appRow">
+            <textarea id="${id}_smiles_textarea" data-dojo-attach-point="smiles_text" name="smiles_text" class="standardField smilesText"
               data-dojo-attach-point="sequence" data-dojo-type="dijit/form/SimpleTextarea"
               data-dojo-props="rows:13, placeholder:'Enter one or more SMILES strings, one per line.', intermediateChanges:true,  trim:true"></textarea>
           </div>
-          <div data-dojo-attach-point="block_smiles_ws" style="height:100px;">
-            <!-- WorkspaceObjectSelector -->
-            <div display:inline-block; margin:auto; data-dojo-type="p3/widget/WorkspaceObjectSelector";
-              class="standardField" data-dojo-attach-point="ligand_ws_file" value="user_file_string" name="ligand_ws_file"
+          <div data-dojo-attach-point="block_smiles_ws" class="appRow">
+            <div data-dojo-type="p3/widget/WorkspaceObjectSelector"
+              class="standardField" data-dojo-attach-point="ligand_ws_file" name="ligand_ws_file"
               data-dojo-props="type:['txt','unspecified'],multi:false,promptMessage:'Select or upload file of SMILES strings to your workspace.',missingMessage:'SMILES strings file is required.',placeHolder:'SMILES data file'">
             </div>
           </div>

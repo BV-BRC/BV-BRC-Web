@@ -319,6 +319,7 @@ define([
           platform: { label: 'Platform', value: 1 },
           read: { label: 'Read File', value: 1 }
         };
+        lang.mixin(infoLabels, this.libraryInfoLabels);
         lrec.sample_id = this.single_sample_id.get('displayedValue');
         this.addLibraryRow(lrec, infoLabels, 'singledata');
       }
@@ -364,6 +365,7 @@ define([
           read1: { label: 'Read1', value: 1 },
           read2: { label: 'Read2', value: 1 }
         };
+        lang.mixin(infoLabels, this.libraryInfoLabels);
         lrec.sample_id = this.paired_sample_id.get('displayedValue');
         this.addLibraryRow(lrec, infoLabels, 'pairdata');
       }

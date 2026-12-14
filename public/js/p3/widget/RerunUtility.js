@@ -17,6 +17,7 @@ define([], function () {
         'ComparativeSystems': 'ComparativeSystems',
         'ComprehensiveGenomeAnalysis': 'ComprehensiveGenomeAnalysis',
         'ComprehensiveSARS2Analysis': 'ComprehensiveSARS2Analysis',
+        'SARS2Wastewater': 'SARS2Wastewater',
         'DifferentialExpression': 'Expression',
         'Docking': 'Docking',
         'FastqUtils': 'FastqUtil',
