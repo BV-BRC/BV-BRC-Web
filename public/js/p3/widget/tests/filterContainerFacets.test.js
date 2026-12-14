@@ -163,3 +163,44 @@ describe('a tab shown with a stale state, then given its real one', () => {
     expect(pending).toEqual([]);
   });
 });
+
+/**
+ * The facet request reads only the facet counts, but limit(1) still returns one whole record. On genome_sequence that
+ * record carries its `sequence`, so the request names one field to keep it small.
+ */
+describe('getFacets asks for one field, not a whole record', () => {
+  function realGetFacets() {
+    global.window = global.window || {};
+    window.App = window.App || {};
+    const urls = [];
+    const xhrStub = (url) => { urls.push(url); return { then: () => ({}) }; };
+    let p;
+    // eslint-disable-next-line no-new-func
+    new Function('define', SRC)(function (deps, factory) {
+      p = factory.apply(null, deps.map((d) => {
+        if (d === 'dojo/_base/declare') return (bases, props) => props;
+        if (d === 'dojo/_base/lang') return { hitch: (o, f) => f.bind(o) };
+        if (d === 'dojo/request') return xhrStub;
+        if (d === '../util/PathJoin') return (...a) => a.join('/');
+        if (d === '../util/dateRangeWithinQuery') return (q) => q;
+        if (d === '../auth/authHeaders') return () => 'T';
+        if (d === '../util/facetQuery') return facetQuery;
+        if (d === '../util/rqlValue') return rqlValue;
+        return {};
+      }));
+    });
+    return { panel: Object.assign(Object.create(p), { apiServer: 'http://api', dataModel: 'genome_sequence' }), urls };
+  }
+
+  test('THE POINT: a select of the first facet field sits before limit(1)', () => {
+    const { panel, urls } = realGetFacets();
+    panel.getFacets('?eq(genome_id,*)', ['sequence_type', 'sequence_status']);
+    expect(urls[0]).toContain('&select(sequence_type)&limit(1)&facet(');
+  });
+
+  test('a facet field given as an object is named by its field', () => {
+    const { panel, urls } = realGetFacets();
+    panel.getFacets('?eq(genome_id,*)', [{ field: 'plasmid' }, 'chromosome']);
+    expect(urls[0]).toContain('&select(plasmid)&limit(1)&facet(');
+  });
+});
