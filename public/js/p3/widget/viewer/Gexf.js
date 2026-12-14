@@ -27,7 +27,7 @@ define([
 var loadGexfDependencies = function(callback) {
         var stylesToLoad =[
             '/vendor/gexf-js/styles/jquery-ui-1.10.3.custom.min.css',
-            '/vendor/gexf-js/styles/gexfjs.css?v=20261213b',
+            '/vendor/gexf-js/styles/gexfjs.css?v=20261213c',
             '/js/p3/resources/phylotree.css'
         ];
 
@@ -59,7 +59,7 @@ var loadGexfDependencies = function(callback) {
             '/vendor/gexf-js/js/jquery-2.0.2.min.js',
             '/vendor/gexf-js/js/jquery-ui-1.10.4.custom.min.js',
             '/vendor/gexf-js/js/jquery.mousewheel.min.js',
-            '/vendor/gexf-js/js/gexfjs.js?v=20261213b'
+            '/vendor/gexf-js/js/gexfjs.js?v=20261213c'
         ];
         
         var loadScript = function(index) {
