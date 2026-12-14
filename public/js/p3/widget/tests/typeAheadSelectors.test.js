@@ -35,6 +35,9 @@ function widget(name, overrides) {
     if (d === '../util/PathJoin') return (...a) => a.join('/');
     if (d === '../auth/authHeaders') return () => 'TOKEN';
     if (d === '../util/selectorQuery') return selectorQuery;
+    // GenomeNameSelector marks the box while a search is out.
+    if (d === 'dojo/dom-class') return { add: () => {}, remove: () => {} };
+    if (d === 'dojo/when') return (v, done) => (done ? done(v) : v);
     return {};
   });
   const self = Object.create(proto);
