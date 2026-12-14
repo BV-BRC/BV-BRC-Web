@@ -48,14 +48,18 @@
                 </div>
               </div>
 
-              <!-- Sample details for the reads being sent, above the reads
-                   themselves. Sample Identifier and Sample Date clear after
-                   each send; the primers stay as chosen. -->
+              <!-- Sample details for the reads being sent, above the reads as
+                   on Taxonomic Classification and RNA-Seq. Sample Identifier
+                   and Sample Date clear after each send; the primers stay as
+                   chosen. -->
               <div class="appRow" data-dojo-attach-point="primersStrategy">
-                <div class="readField" style="display:flex; gap:8px;">
+                <!-- Labels start at the box edge like the other labels here;
+                     the dropdowns are indented like the other fields, with
+                     Version ending on the same right edge. -->
+                <div class="primerFields" style="display:flex; gap:8px;">
                   <div>
                     <label class="paramlabel" style="font-weight: bold;">Primers</label><br>
-                    <select data-dojo-type="dijit/form/Select" name="primers" data-dojo-attach-point="primers" style="width:156px" required="true" data-dojo-attach-event="onChange:onPrimersChange">
+                    <select data-dojo-type="dijit/form/Select" name="primers" data-dojo-attach-point="primers" style="width:160px; margin-left:17px" required="true" data-dojo-attach-event="onChange:onPrimersChange">
                       <option value="ARTIC" selected="selected">ARTIC</option>
                       <option value="midnight">midnight</option>
                       <option value="qiagen">qiagen</option>
@@ -135,6 +139,7 @@
                   data-dojo-props="intermediateChanges:true,missingMessage:'You must provide an accession',trim:true,placeHolder:'SRR'"
                   data-dojo-attach-event="change:setSrrId"></div>
               </div>
+
             </div>
           </td>
           <td style="width:50%; vertical-align:top">

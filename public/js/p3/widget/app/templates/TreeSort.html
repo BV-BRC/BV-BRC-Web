@@ -377,40 +377,6 @@
          <!-- The summary of FASTA validation will be displayed here. -->
          <div class="treesort--fasta-validation-panel" data-dojo-attach-point="fastaValidationPanelEl"></div>
 
-         <!-- Output folder (path) -->
-         <div class="appRow">
-            <label class="paramlabel">Output Folder</label>
-            <div name="output-folder" class="infobox iconbox infobutton tooltipinfo">
-               <i class="fa icon-question-circle fa"></i>
-            </div>
-            <br/>
-            <div name="output_path" class="treesort--span-field"
-               data-dojo-attach-event="onChange:handleOutputPathChange"
-               data-dojo-attach-point="outputPathEl"
-               data-dojo-props="title:'Select an Output Folder', autoSelectCurrent:true, selectionText:'Destination',
-                  title:'Select an Output Folder', type:['folder'], multi:false, placeHolder:'Output Folder'"
-               data-dojo-type="p3/widget/WorkspaceObjectSelector"
-               required="true"
-            ></div>
-            <div class="warning treesort--error-message" data-dojo-attach-point="outputPathMessageEl"></div>
-         </div>
-
-         <!-- Output filename -->
-         <div class="appRow">
-            <label class="paramlabel">Output Name</label>
-            <div name="output-name" class="infobox iconbox infobutton tooltipinfo">
-               <i class="fa icon-question-circle fa"></i>
-            </div>
-            <br/>
-            <input name="output_file" class="treesort--span-field"
-               data-dojo-attach-event="onChange:handleOutputFileChange"
-               data-dojo-attach-point="outputFileEl"
-               data-dojo-props="intermediateChanges: false, invalidMessage:'A name must be provided for the job result', trim:true, placeHolder:'Output Name'"
-               data-dojo-type="dijit/form/ValidationTextBox"
-               required="false" />
-            <div class="warning treesort--error-message" data-dojo-attach-point="outputFileMessageEl"></div>
-         </div>
-
          <div class="appRow treesort--row-with-columns">
             <div class="appRowSegment treesort--left-column">
 
@@ -443,6 +409,40 @@
                <div name="segments" class="treesort--segment-container" data-dojo-attach-point="segmentsContainerEl"></div>
                <div class="warning treesort--error-message" data-dojo-attach-point="segmentsMessageEl"></div>
             </div>
+         </div>
+
+         <!-- Output folder (path) -->
+         <div class="appRow">
+            <label class="paramlabel">Output Folder</label>
+            <div name="output-folder" class="infobox iconbox infobutton tooltipinfo">
+               <i class="fa icon-question-circle fa"></i>
+            </div>
+            <br/>
+            <div name="output_path" class="treesort--span-field"
+               data-dojo-attach-event="onChange:handleOutputPathChange"
+               data-dojo-attach-point="outputPathEl"
+               data-dojo-props="title:'Select an Output Folder', autoSelectCurrent:true, selectionText:'Destination',
+                  title:'Select an Output Folder', type:['folder'], multi:false, placeHolder:'Output Folder'"
+               data-dojo-type="p3/widget/WorkspaceObjectSelector"
+               required="true"
+            ></div>
+            <div class="warning treesort--error-message" data-dojo-attach-point="outputPathMessageEl"></div>
+         </div>
+
+         <!-- Output filename -->
+         <div class="appRow">
+            <label class="paramlabel">Output Name</label>
+            <div name="output-name" class="infobox iconbox infobutton tooltipinfo">
+               <i class="fa icon-question-circle fa"></i>
+            </div>
+            <br/>
+            <input name="output_file" class="treesort--span-field"
+               data-dojo-attach-event="onChange:handleOutputFileChange"
+               data-dojo-attach-point="outputFileEl"
+               data-dojo-props="intermediateChanges: false, invalidMessage:'A name must be provided for the job result', trim:true, placeHolder:'Output Name'"
+               data-dojo-type="dijit/form/ValidationTextBox"
+               required="false" />
+            <div class="warning treesort--error-message" data-dojo-attach-point="outputFileMessageEl"></div>
          </div>
 
          <div class="treesort--advanced-options-container" data-dojo-attach-point="advancedOptionsContainerEl">

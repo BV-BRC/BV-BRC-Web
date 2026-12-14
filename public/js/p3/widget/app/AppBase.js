@@ -152,6 +152,13 @@ define([
     },
 
     gethelp: function () {
+      // Until the docs page arrives an ⓘ has no click handler, so a click
+      // would still reach a header that opens and closes its section.
+      query('.infobutton', this.domNode).forEach(function (item) {
+        on(item, 'click', function (evt) {
+          evt.stopPropagation();
+        });
+      });
 
       if (this.applicationHelp) {
         var helprequest = xhr.get(PathJoin(this.docsServiceURL, this.applicationHelp), {
@@ -174,21 +181,37 @@ define([
             help_text.style.overflowY = 'auto';
             help_text.style.maxHeight = '400px';
             if (domClass.contains(item, 'dialoginfo')) {
+              // The help window's size, scrolling and corners are in
+              // assembly.css (.helpModal); it opens just under the site
+              // header instead of in the middle of the window.
+              help_text.style.overflowY = '';
+              help_text.style.maxHeight = '';
               item.info_dialog = new Dialog({
                 content: help_text,
                 'class': 'helpModal',
-                draggable: true,
-                style: 'max-width: 350px;'
+                draggable: true
               });
-              item.open = false;
-              on(item, 'click', function () {
-                if (!item.open) {
-                  item.open = true;
-                  item.info_dialog.show();
+              item.info_dialog._position = function () {
+                if (this._relativePosition) {
+                  // Dragged: dijit keeps it where the user put it.
+                  return Dialog.prototype._position.apply(this, arguments);
+                }
+                var header = document.getElementById('bv-brc-header');
+                var top = header ? Math.max(0, Math.round(header.getBoundingClientRect().bottom)) : 0;
+                this.domNode.style.left = Math.max(8, Math.floor((window.innerWidth - this.domNode.offsetWidth) / 2)) + 'px';
+                this.domNode.style.top = (window.pageYOffset + top + 12) + 'px';
+              };
+              on(item, 'click', function (evt) {
+                // Some ⓘ sit inside a header that opens and closes its
+                // section (Sequence Submission); don't toggle it too.
+                evt.stopPropagation();
+                // Ask the dialog, not a flag of our own: closing it with its
+                // x left the flag set, so the next click did nothing.
+                if (item.info_dialog.get('open')) {
+                  item.info_dialog.hide();
                 }
                 else {
-                  item.open = false;
-                  item.info_dialog.hide();
+                  item.info_dialog.show();
                 }
               });
             }
@@ -304,6 +327,7 @@ define([
       domClass.remove(this.domNode, 'Working');
       domClass.remove(this.domNode, 'Error');
       domClass.remove(this.domNode, 'Submitted');
+      domClass.remove(this.domNode, 'liveJob');
     },
 
     onUploadMessage: function (msg) {
@@ -366,15 +390,17 @@ define([
       }
       if (this.lookaheadJob) {
         // var jobPath = `${this.output_path.value || ''}/${this.output_file.value || ''}`;
-        var liveMsg = '<br>Live job!<br>Stick around to see results.';
+        // A live job (BLAST's View Results) stays on the page until the
+        // results open. The messages say so; the submitted message's tick
+        // becomes the same CSS spinner as the working message (liveJob in
+        // assembly.css). This used to add an animated GIF to each message,
+        // so the working message showed two spinners.
         if (this.submittedMessage && this.lookaheadGif == null) {
-          var gif_container = domConstruct.toDom('<div style="margin: 0 auto;"></div>');
-          domConstruct.place(gif_container, this.submittedMessage);
-          this.lookaheadGif = Loading(gif_container, liveMsg);
-          var gif_container2 = domConstruct.toDom('<div style="margin: 0 auto;"></div>');
-          domConstruct.place(gif_container2, this.workingMessage);
-          this.lookaheadGif2 = Loading(gif_container2, liveMsg);
+          var liveMsg = 'Live job: stay on this page and the results will open when they are ready.';
+          this.lookaheadGif = domConstruct.create('div', { 'class': 'liveJobNote', innerHTML: liveMsg }, this.submittedMessage);
+          this.lookaheadGif2 = domConstruct.create('div', { 'class': 'liveJobNote', innerHTML: liveMsg }, this.workingMessage);
         }
+        domClass.add(this.domNode, 'liveJob');
       }
 
       if (window.App.noJobSubmission) {

@@ -3,14 +3,16 @@ define([
   'dojo/store/JsonRest', 'dojo/dom-construct', 'dijit/TooltipDialog',
   'dojo/on', 'dijit/popup', 'dojo/_base/lang', 'dojo/dom-construct',
   'dijit/form/CheckBox', 'dojo/string', 'dojo/when', 'dijit/form/_AutoCompleterMixin',
-  '../util/PathJoin', 'dojo/request', 'dojo/store/Memory', '../auth/authHeaders', '../util/selectorQuery'
+  '../util/PathJoin', 'dojo/request', 'dojo/store/Memory', '../auth/authHeaders', '../util/selectorQuery',
+  'dojo/dom-class'
 ], function (
   FilteringSelect, declare,
   Store, domConstr, TooltipDialog,
   on, popup, lang, domConstr, Checkbox,
   string, when, AutoCompleterMixin,
   PathJoin, request, Memory,
-  authHeader, selectorQuery) {
+  authHeader, selectorQuery,
+  domClass) {
 
   return declare([FilteringSelect, AutoCompleterMixin], {
     apiServiceUrl: window.App.dataServiceURL,
@@ -88,7 +90,20 @@ define([
           // q += '&gt(genome_length,-' + _self.lengthLimit + ')';
         }
         console.log('Q: ', q);
-        return api_query.apply(_self.store, [q, options]);
+        var results = api_query.apply(_self.store, [q, options]);
+        // While a search is out, the dropdown arrow shows a spinner
+        // (selectorSearching in assembly.css) so a slow search doesn't look
+        // like nothing is happening.
+        _self._searches = (_self._searches || 0) + 1;
+        domClass.add(_self.domNode, 'selectorSearching');
+        var searchDone = function () {
+          _self._searches = Math.max(0, _self._searches - 1);
+          if (!_self._searches) {
+            domClass.remove(_self.domNode, 'selectorSearching');
+          }
+        };
+        when(results, searchDone, searchDone);
+        return results;
       });
 
       if (_self.ncbiHost) {
