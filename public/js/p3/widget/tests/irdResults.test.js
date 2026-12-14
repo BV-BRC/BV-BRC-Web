@@ -166,7 +166,7 @@ describe('IrdResults page', () => {
     v._setStateAttr(stateFor('segment', Q.buildQuery(FORM).query, FORM));
     await v.switchTo('strain');
     const strainState = Object.assign({}, FORM, { grain: 'strain' });
-    expect(calls[0]).toEqual({ collection: 'genome', body: Q.buildQuery(strainState).query + '&limit(1)' });
+    expect(calls[0]).toEqual({ collection: 'genome', body: Q.buildQuery(strainState).query + '&select(genome_id)&limit(1)' });
     expect(published[0].href).toBe(runner.resultsHref('strain', Q.buildQuery(strainState).query, strainState));
   });
 

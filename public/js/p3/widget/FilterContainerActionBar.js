@@ -1196,7 +1196,13 @@ define([
         return ( typeof (field) === 'string' ) ? `(field,${field})` : `(field,${field.field})`;
       }).join(',') + ',(mincount,1),(limit,100))';
 
-      const url = PathJoin(this.apiServer, this.dataModel, `?${dateRangeWithinQuery(queryStr)}&limit(1)&${facets}`)
+      // Only the facet counts are used, but limit(1) still returns one whole record, and on genome_sequence that record
+      // carries its `sequence` (anything from a contig to a whole chromosome). A field list of one facet field keeps it small.
+      const first = fieldsToUse[0];
+      const keepField = typeof first === 'string' ? first : (first && first.field);
+      const fieldList = keepField ? `&select(${keepField})` : '';
+
+      const url = PathJoin(this.apiServer, this.dataModel, `?${dateRangeWithinQuery(queryStr)}${fieldList}&limit(1)&${facets}`)
       const fr = xhr(url, {
         method: 'GET',
         handleAs: 'json',
