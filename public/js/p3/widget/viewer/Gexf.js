@@ -27,7 +27,7 @@ define([
 var loadGexfDependencies = function(callback) {
         var stylesToLoad =[
             '/vendor/gexf-js/styles/jquery-ui-1.10.3.custom.min.css',
-            '/vendor/gexf-js/styles/gexfjs.css?v=20261213c',
+            '/vendor/gexf-js/styles/gexfjs.css?v=20261214a',
             '/js/p3/resources/phylotree.css'
         ];
 
@@ -59,7 +59,7 @@ var loadGexfDependencies = function(callback) {
             '/vendor/gexf-js/js/jquery-2.0.2.min.js',
             '/vendor/gexf-js/js/jquery-ui-1.10.4.custom.min.js',
             '/vendor/gexf-js/js/jquery.mousewheel.min.js',
-            '/vendor/gexf-js/js/gexfjs.js?v=20261213c'
+            '/vendor/gexf-js/js/gexfjs.js?v=20261214a'
         ];
         
         var loadScript = function(index) {
@@ -6262,8 +6262,8 @@ var loadGexfDependencies = function(callback) {
                 }
             }
             var consStops = [
-                { pct: 0, label: 'All', bg: '#999ea6', border: '#737982', tip: 'Show all nodes (>0% conservation, including single-genome accessory)' },
-                { pct: 25, label: '&ge;25%', bg: '#e5d600', border: '#b5a800', tip: 'Filter graph to nodes conserved in at least 25% of genomes (click again to clear)' },
+                { pct: 0, label: 'All', bg: '#7c838e', border: '#5c636e', tip: 'Show all nodes (>0% conservation, including single-genome accessory)' },
+                { pct: 25, label: '&ge;25%', bg: '#e6c000', border: '#b39500', tip: 'Filter graph to nodes conserved in at least 25% of genomes (click again to clear)' },
                 { pct: 50, label: '&ge;50%', bg: '#ff9e00', border: '#cc7e00', tip: 'Filter graph to nodes conserved in at least 50% of genomes (click again to clear)' },
                 { pct: 75, label: '&ge;75%', bg: '#ff5912', border: '#c93f05', tip: 'Filter graph to nodes conserved in at least 75% of genomes (soft core; click again to clear)' },
                 { pct: 100, label: '100%', bg: '#ee0e26', border: '#b3001c', tip: 'Filter graph to strict core nodes present in 100% of genomes (click again to clear)' }
