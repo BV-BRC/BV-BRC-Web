@@ -620,9 +620,10 @@ define([
     },
     getSummaryData: function () {
 
-      // uniprot mapping
+      // uniprot mapping. The rows are read, so ask for some: limit(0) means "no rows" on the API now (it used to return the
+      // default 25 by mistake)
       if (this.feature.gene_id) {
-        var url = PathJoin(this.apiServiceUrl, 'id_ref/?and(eq(id_type,GeneID)&eq(id_value,' + rqlValue.encode(this.feature.gene_id) + '))&select(uniprotkb_accession)&limit(0)');
+        var url = PathJoin(this.apiServiceUrl, 'id_ref/?and(eq(id_type,GeneID)&eq(id_value,' + rqlValue.encode(this.feature.gene_id) + '))&select(uniprotkb_accession)&limit(25)');
         xhr.get(url, xhrOption).then(lang.hitch(this, function (data) {
           if (data.length === 0) return;
 
