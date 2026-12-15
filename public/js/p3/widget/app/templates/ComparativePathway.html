@@ -32,12 +32,10 @@
                                       <i class="fa icon-info-circle fa"></i>
                                     </div>
                                 </div>
-                                <div class="appRow">
-                                    <div style="width:100%;display:inline-block;">
-                                        <div class="appsublabel" style="display:inline-block;">Send to Selected Genomes</div>  <i data-dojo-attach-point="submit_selected_libs_validation_message"></i>
-                                        <div style="width:40%; display:inline-block;"></div>
-                                        <i data-dojo-attach-event="click:onAddGenomes" class="fa icon-arrow-circle-o-right fa-lg"></i>
-                                    </div>
+                                <div class="appRow addLibraryRow">
+                                  <span class="appsublabel addLibraryLabel">Send to Selected Genomes</span>
+                                  <span class="addLibraryMessage" data-dojo-attach-point="submit_selected_libs_validation_message"></span>
+                                  <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddGenomes" class="app-btn primaryButton" title="Add to Selected Genomes">Add</button>
                                 </div>
                             </div>
                             <div class="appRow">
@@ -61,7 +59,7 @@
                                   <i class="fa icon-question-circle fa"></i>
                                 </div>
                                 <br>
-                                <div class="appsublabel">Place genomes here using the arrow button.</div>
+                                <div class="appsublabel">Place genomes here using the Add button.</div>
                             </div>
                             <div class="appRow libraryTableRow" style="width:100%; margin-top:10px; text-align: center;">
                                 <table class="librarytable" frame="box" data-dojo-attach-point="libsTable"

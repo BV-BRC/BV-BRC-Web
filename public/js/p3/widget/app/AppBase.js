@@ -277,6 +277,9 @@ define([
       }
 
       this.gethelp();
+      if (this.libsTable) {
+        this.setupReadInputLock();
+      }
       this.tagSubmitButtons();
       this.setupHelpText();
       Topic.subscribe('/upload', lang.hitch(this, 'onUploadMessage'));
@@ -822,8 +825,81 @@ define([
       box.set('value', id);
     },
 
-    // The single "Send to Selected Libraries" arrow: adds each read input that
-    // is filled in (read pair, single read, SRA run) and not already in Selected
+    // Selected Libraries take one kind of read at a time: once a paired read,
+    // single read or SRA run is filled in, the other two are disabled until it
+    // is added (which clears it) or emptied. Sample fields are not affected.
+    // Called from startup on every form with a Selected Libraries table.
+    setupReadInputLock: function () {
+      var single = [this.single_end_libsWidget, this.single_end_libs, this.read].filter(function (w) {
+        return w && w.searchBox;
+      })[0];
+      var groups = [[this.read1, this.read2], [single], [this.srr_accession]].map(function (g) {
+        return g.filter(function (w) {
+          return w && w.watch;
+        });
+      }).filter(function (g) {
+        return g.length;
+      });
+      if (groups.length < 2) {
+        return;
+      }
+      this._readInputGroups = groups;
+      var update = lang.hitch(this, 'updateReadInputLock');
+      groups.forEach(function (g) {
+        g.forEach(function (w) {
+          // A read file picker keeps its value on its search box, and only
+          // that box reports changes.
+          (w.searchBox || w).watch('value', update);
+          // A typed SRA accession counts before the box loses focus.
+          if (!w.searchBox && w.textbox) {
+            on(w.textbox, 'input', update);
+          }
+        });
+      });
+      update();
+    },
+
+    updateReadInputLock: function () {
+      var groups = this._readInputGroups;
+      if (!groups) {
+        return;
+      }
+      var filled = function (w) {
+        if (w.searchBox) {
+          return !!w.searchBox.get('value');
+        }
+        return !!((w.textbox && w.textbox.value) || w.get('value'));
+      };
+      var active = groups.map(function (g) {
+        return g.some(filled);
+      });
+      var anyActive = active.indexOf(true) !== -1;
+      groups.forEach(function (g, i) {
+        var lock = anyActive && !active[i];
+        g.forEach(function (w) {
+          // Only undo our own lock: a form may disable a field itself
+          // (Read file 2 while File 1 Interleaved is on, an SRA run being
+          // checked).
+          if (lock && !w._readLocked && !w.get('disabled')) {
+            w._readLocked = true;
+            w.set('disabled', true);
+          } else if (!lock && w._readLocked) {
+            w._readLocked = false;
+            w.set('disabled', false);
+          }
+        });
+      });
+    },
+
+    // Forms whose one Sample Identifier box also serves SRA runs (alias
+    // srr_sample_id to it) fill it from the accession being typed. Hook it to
+    // the SRA box with change:setSrrId.
+    setSrrId: function () {
+      this.fillSampleId(this.srr_sample_id, this.srr_accession.get('displayedValue'));
+    },
+
+    // The Input File box's "Add" button: adds each read input that is filled
+    // in (read pair, single read, SRA run) and not already in Selected
     // Libraries, through the form's own add handlers.
     onAddReads: function () {
       var value = function (w) {
