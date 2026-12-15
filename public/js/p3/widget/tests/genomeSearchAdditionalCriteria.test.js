@@ -123,7 +123,8 @@ test('passes the submitted Host name OR through the viewer route into both data 
   const dateQuery = load('util/dateRangeWithinQuery.js');
   const datePattern = load('util/fullCollectionDatePattern.js');
   const dateUrl = load('util/fullCollectionDateUrl.js', {
-    './fullCollectionDatePattern': datePattern
+    './fullCollectionDatePattern': datePattern,
+    './rqlValue': load('util/rqlValue.js')
   });
   const client = load('DataAPI.js', { './util/dateRangeWithinQuery': dateQuery }, {
     Client: clientModule.exports
