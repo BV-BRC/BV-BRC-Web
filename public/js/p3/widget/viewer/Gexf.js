@@ -59,7 +59,7 @@ var loadGexfDependencies = function(callback) {
             '/vendor/gexf-js/js/jquery-2.0.2.min.js',
             '/vendor/gexf-js/js/jquery-ui-1.10.4.custom.min.js',
             '/vendor/gexf-js/js/jquery.mousewheel.min.js',
-            '/vendor/gexf-js/js/gexfjs.js?v=20261214b'
+            '/vendor/gexf-js/js/gexfjs.js?v=20261215b'
         ];
         
         var loadScript = function(index) {
@@ -1159,8 +1159,8 @@ var loadGexfDependencies = function(callback) {
                     multiple: true,
                     validTypes: ["*"],
                     max: 0,
-                    tooltip: "Copy Selection to Clipboard (Family IDs, Function Descriptions, Feature IDs, TSV Table, or Subgraph in chat format)",
-                    validContainerTypes: ["feature_data", "genome_data"]
+                    tooltip: "Copy Selection to Clipboard (Node IDs, Family IDs, Function Descriptions, Feature IDs, TSV/CSV Table, or Subgraph in chat format)",
+                    validContainerTypes: ["*"]
                 },
                 function(selection, container, button) {
                     if (!this.copyMenu || !this.copyMenuDiv) return;
@@ -1178,6 +1178,7 @@ var loadGexfDependencies = function(callback) {
                     setBadge("#gexfCopyCountFam", copyData.familyList.length);
                     setBadge("#gexfCopyCountFunc", copyData.functionList.length);
                     setBadge("#gexfCopyCountFeat", copyData.featureIdList.length);
+                    setBadge("#gexfCopyCountNodeIds", copyData.nodeIdList.length);
                     setBadge("#gexfCopyCountRows", copyData.featureRows.length);
                     setBadge("#gexfCopyCountNodes", copyData.nodeRows.length);
                     var subBadgeEl = this.copyMenuDiv.querySelector("#gexfCopyCountSubgraph");
@@ -1768,17 +1769,22 @@ var loadGexfDependencies = function(callback) {
             var copyBadgeStyle = 'color: #64748b; font-size: 0.88em; font-weight: normal;';
             var copyMenuDiv = domConstruct.create("div", {
                 innerHTML: '<div style="min-width: 270px; white-space: nowrap; font-family: inherit;">' +
-                           '<div id="gexfCopyHeader" style="background: #09456f; color: #fff; margin: 0 0 4px 0; padding: 5px 10px; text-align: center; font-weight: bold; font-size: 0.92em;">Copy Selection as...</div>' +
-                           '<div class="wsActionTooltip" data-copy-mode="family_ids" style="' + copyRowStyle + '" title="Copy unique Family IDs (e.g. PGF / PLF), one per line"><span>Family ID List</span><span id="gexfCopyCountFam" style="' + copyBadgeStyle + '">(0)</span></div>' +
-                           '<div class="wsActionTooltip" data-copy-mode="function_descs" style="' + copyRowStyle + '" title="Copy unique Function Descriptions, one per line"><span>Function Description List</span><span id="gexfCopyCountFunc" style="' + copyBadgeStyle + '">(0)</span></div>' +
-                           '<div class="wsActionTooltip" data-copy-mode="feature_ids" style="' + copyRowStyle + '" title="Copy all Feature IDs (BV-BRC / PATRIC IDs), one per line"><span>Feature ID List</span><span id="gexfCopyCountFeat" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div id="gexfCopyHeader" style="background: #09456f; color: #fff; margin: 0; padding: 5px 10px; text-align: center; font-weight: bold; font-size: 0.92em;">Copy Selection as...</div>' +
+                           '<label id="gexfCopyCsvRow" style="display: flex; align-items: center; gap: 6px; padding: 5px 10px; background: #f8fafc; border-bottom: 1px solid #cbd5e1; margin-bottom: 3px; font-size: 0.86em; color: #334155; cursor: pointer; user-select: none;" title="When checked, copies Lists as comma-separated values (single line) and Tables as RFC 4180 CSV instead of newline / tab-separated">' +
+                               '<input type="checkbox" id="gexfCopyAsCsv" style="margin: 0; cursor: pointer;">' +
+                               '<span>Copy lists &amp; tables as <b>CSV</b></span>' +
+                           '</label>' +
+                           '<div class="wsActionTooltip" data-copy-mode="family_ids" style="' + copyRowStyle + '" title="Copy unique Family IDs (e.g. PGF / PLF)"><span>Family ID List</span><span id="gexfCopyCountFam" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="function_descs" style="' + copyRowStyle + '" title="Copy unique Function Descriptions"><span>Function Description List</span><span id="gexfCopyCountFunc" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="feature_ids" style="' + copyRowStyle + '" title="Copy all Feature IDs (BV-BRC / PATRIC IDs)"><span>Feature ID List</span><span id="gexfCopyCountFeat" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="node_ids" style="' + copyRowStyle + '" title="Copy selected Graph Node IDs"><span>Node ID List</span><span id="gexfCopyCountNodeIds" style="' + copyBadgeStyle + '">(0)</span></div>' +
                            '<div style="border-top: 1px solid #cbd5e1; margin: 4px 4px;"></div>' +
-                           '<div class="wsActionTooltip" data-copy-mode="table_core_w_header" style="' + copyRowStyle + '" title="Copy 3-column TSV table: Feature ID, Family ID, Function Description (with header row)"><span>Table: Feature, Family &amp; Function (with headers)</span><span id="gexfCopyCountRows" style="' + copyBadgeStyle + '">(0)</span></div>' +
-                           '<div class="wsActionTooltip" data-copy-mode="table_core_wo_header" style="' + copyRowStyle + '" title="Copy 3-column TSV table: Feature ID, Family ID, Function Description (without header row)"><span>Table: Feature, Family &amp; Function (without headers)</span></div>' +
-                           '<div class="wsActionTooltip" data-copy-mode="table_full_w_header" style="' + copyRowStyle + '" title="Copy full feature TSV table including Gene, Genome ID, Genome Name, Contig ID, and Node ID"><span>Table: All Feature Columns (with headers)</span></div>' +
-                           '<div class="wsActionTooltip" data-copy-mode="table_nodes_w_header" style="' + copyRowStyle + '" title="Copy 1-row-per-node TSV summary: Node ID, Family ID, Function Description, Genomes, Features, Feature IDs"><span>Table: Node Summary (with headers)</span><span id="gexfCopyCountNodes" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="table_core_w_header" style="' + copyRowStyle + '" title="Copy 3-column table: Feature ID, Family ID, Function Description (with header row)"><span>Table: Feature, Family &amp; Function (with headers)</span><span id="gexfCopyCountRows" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="table_core_wo_header" style="' + copyRowStyle + '" title="Copy 3-column table: Feature ID, Family ID, Function Description (without header row)"><span>Table: Feature, Family &amp; Function (without headers)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="table_full_w_header" style="' + copyRowStyle + '" title="Copy full feature table including Gene, Genome ID, Genome Name, Contig ID, and Node ID"><span>Table: All Feature Columns (with headers)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="table_nodes_w_header" style="' + copyRowStyle + '" title="Copy 1-row-per-node summary table: Node ID, Family ID, Function Description, Genomes, Features, Feature IDs"><span>Table: Node Summary (with headers)</span><span id="gexfCopyCountNodes" style="' + copyBadgeStyle + '">(0)</span></div>' +
                            '<div style="border-top: 1px solid #cbd5e1; margin: 4px 4px;"></div>' +
-                           '<div class="wsActionTooltip" data-copy-mode="subgraph_chat" style="' + copyRowStyle + '" title="Copy compact LLM-ready synteny subgraph with node annotations and collapsed directed/bidirectional path topology"><span>Subgraph (chat fmt)</span><span id="gexfCopyCountSubgraph" style="' + copyBadgeStyle + '">(0n, 0e)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="subgraph_chat" style="' + copyRowStyle + '" title="Copy compact LLM-ready Markdown synteny subgraph with node annotations and collapsed directed/bidirectional path topology"><span>Subgraph (chat fmt)</span><span id="gexfCopyCountSubgraph" style="' + copyBadgeStyle + '">(0n, 0e)</span></div>' +
                            '</div>'
             });
             this.copyMenuDiv = copyMenuDiv;
@@ -1796,6 +1802,10 @@ var loadGexfDependencies = function(callback) {
             });
 
             on(copyMenuDiv, "click", lang.hitch(this, function(evt) {
+                if (this._copyMenuAutoCloseTimer) {
+                    clearTimeout(this._copyMenuAutoCloseTimer);
+                    this._copyMenuAutoCloseTimer = null;
+                }
                 var el = evt && evt.target;
                 while (el && el !== copyMenuDiv && (!el.getAttribute || !el.getAttribute("data-copy-mode"))) {
                     el = el.parentNode;
@@ -2259,6 +2269,7 @@ var loadGexfDependencies = function(callback) {
                 familyList: [],
                 functionList: [],
                 featureIdList: [],
+                nodeIdList: [],
                 featureRows: [],
                 nodeRows: [],
                 inducedEdges: [],
@@ -2360,15 +2371,23 @@ var loadGexfDependencies = function(callback) {
             var seenFam = {};
             var seenFunc = {};
             var seenFid = {};
+            var seenNid = {};
             var familyList = [];
             var functionList = [];
             var featureIdList = [];
+            var nodeIdList = [];
             var featureRows = [];
             var nodeRows = [];
 
             indices.forEach(lang.hitch(this, function(idx) {
                 var node = GexfJS.graph.nodeList[idx];
                 if (!node) return;
+
+                var cleanNodeId = cleanCell(node.id);
+                if (cleanNodeId && !seenNid[cleanNodeId]) {
+                    seenNid[cleanNodeId] = true;
+                    nodeIdList.push(cleanNodeId);
+                }
 
                 var famId = "";
                 if (node.searchMeta && node.searchMeta.family) {
@@ -2665,6 +2684,7 @@ var loadGexfDependencies = function(callback) {
                 familyList: familyList,
                 functionList: functionList,
                 featureIdList: featureIdList,
+                nodeIdList: nodeIdList,
                 featureRows: featureRows,
                 nodeRows: nodeRows,
                 inducedEdges: inducedEdges,
@@ -3111,29 +3131,52 @@ var loadGexfDependencies = function(callback) {
                 return;
             }
 
-            var outLines = [];
+            var csvBox = this.copyMenuDiv ? this.copyMenuDiv.querySelector("#gexfCopyAsCsv") : null;
+            var asCsv = Boolean(csvBox && csvBox.checked);
+            var csvEscape = function(val) {
+                var s = String(val == null ? "" : val);
+                if (/[",\r\n]/.test(s)) {
+                    return '"' + s.replace(/"/g, '""') + '"';
+                }
+                return s;
+            };
+            var formatRow = function(cells) {
+                return asCsv ? cells.map(csvEscape).join(",") : cells.join("\t");
+            };
+
+            var listItems = null;
             if (mode === "family_ids") {
-                outLines = data.familyList;
+                listItems = data.familyList;
             } else if (mode === "function_descs") {
-                outLines = data.functionList;
+                listItems = data.functionList;
             } else if (mode === "feature_ids") {
-                outLines = data.featureIdList;
-            } else if (mode === "table_core_w_header" || mode === "table_core_wo_header") {
+                listItems = data.featureIdList;
+            } else if (mode === "node_ids") {
+                listItems = data.nodeIdList;
+            }
+            if (listItems !== null) {
+                this.copyTextToClipboard(asCsv ? listItems.map(csvEscape).join(",") : listItems.join("\n"));
+                this.flashCopyButtonFeedback();
+                return;
+            }
+
+            var outLines = [];
+            if (mode === "table_core_w_header" || mode === "table_core_wo_header") {
                 if (mode === "table_core_w_header") {
-                    outLines.push(["Feature ID", "Family ID", "Function Description"].join("\t"));
+                    outLines.push(formatRow(["Feature ID", "Family ID", "Function Description"]));
                 }
                 data.featureRows.forEach(function(r) {
-                    outLines.push([r.feature_id, r.family_id, r.function_desc].join("\t"));
+                    outLines.push(formatRow([r.feature_id, r.family_id, r.function_desc]));
                 });
             } else if (mode === "table_full_w_header") {
-                outLines.push(["Feature ID", "Family ID", "Function Description", "Gene", "Genome ID", "Genome Name", "Contig ID", "Node ID"].join("\t"));
+                outLines.push(formatRow(["Feature ID", "Family ID", "Function Description", "Gene", "Genome ID", "Genome Name", "Contig ID", "Node ID"]));
                 data.featureRows.forEach(function(r) {
-                    outLines.push([r.feature_id, r.family_id, r.function_desc, r.gene, r.genome_id, r.genome_name, r.contig_id, r.node_id].join("\t"));
+                    outLines.push(formatRow([r.feature_id, r.family_id, r.function_desc, r.gene, r.genome_id, r.genome_name, r.contig_id, r.node_id]));
                 });
             } else if (mode === "table_nodes_w_header") {
-                outLines.push(["Node ID", "Family ID", "Function Description", "Genomes", "Features", "Feature IDs"].join("\t"));
+                outLines.push(formatRow(["Node ID", "Family ID", "Function Description", "Genomes", "Features", "Feature IDs"]));
                 data.nodeRows.forEach(function(r) {
-                    outLines.push([r.node_id, r.family_id, r.function_desc, r.genome_count, r.feature_count, r.feature_ids].join("\t"));
+                    outLines.push(formatRow([r.node_id, r.family_id, r.function_desc, r.genome_count, r.feature_count, r.feature_ids]));
                 });
             }
 
@@ -3173,7 +3216,7 @@ var loadGexfDependencies = function(callback) {
             return (b / (1024 * 1024)).toFixed(1) + " MB";
         },
 
-        buildCopilotAttachmentFilename: function(cNodes, cEdges, ctxLabel, isCompact) {
+        buildCopilotAttachmentFilename: function(cNodes, cEdges, ctxLabel, isCompact, seqNum) {
             var rawSlug = String(ctxLabel || "selection").toLowerCase()
                 .replace(/^current\s+selection$/i, "selection")
                 .replace(/[^a-z0-9]+/g, "_")
@@ -3182,7 +3225,8 @@ var loadGexfDependencies = function(callback) {
             if (rawSlug.length > 26) {
                 rawSlug = rawSlug.slice(0, 26).replace(/_+$/g, "");
             }
-            return "synteny_subgraph_" + rawSlug + "_" + cNodes + "n_" + cEdges + "e" + (isCompact ? "_compact" : "") + ".md";
+            var seqSuffix = (typeof seqNum === "number" && seqNum > 0) ? ("_q" + seqNum) : "";
+            return "synteny_subgraph_" + rawSlug + "_" + cNodes + "n_" + cEdges + "e" + (isCompact ? "_compact" : "") + seqSuffix + ".txt";
         },
 
         closeAskCopilotPopup: function() {
@@ -3232,9 +3276,10 @@ var loadGexfDependencies = function(callback) {
             var subgraphCtx = "";
             var attachFileName = "";
             var sizeLabel = "";
+            var nextSeq = (this._copilotAttachSeq || 0) + 1;
             if (!isOverCap) {
                 subgraphCtx = this.buildChatSubgraphText(copyData, { compact: isCompact });
-                attachFileName = this.buildCopilotAttachmentFilename(cNodes, cEdges, ctxLabel, isCompact);
+                attachFileName = this.buildCopilotAttachmentFilename(cNodes, cEdges, ctxLabel, isCompact, nextSeq);
                 sizeLabel = this.formatCopilotByteSize(this.getUtf8ByteLength(subgraphCtx));
             }
             this._pendingCopilotSubgraphCtx = subgraphCtx;
@@ -3272,9 +3317,9 @@ var loadGexfDependencies = function(callback) {
                     badgeEl.style.color = "#92400e";
                     badgeEl.style.borderColor = "#fde68a";
                     badgeEl.innerHTML =
-                        '<i class="fa icon-paperclip" style="margin-right:4px; color:inherit;"></i><b>Attaching (auto-compact):</b> ' +
-                        '<code style="font-size:10.5px; background:rgba(255,255,255,0.75); padding:0 4px; border-radius:3px;">' + escHtml(attachFileName) + '</code> ' +
-                        '(' + sizeLabel + ') &middot; <b>' + cNodes + '</b> nodes, <b>' + cEdges + '</b> edges' +
+                        '<i class="fa icon-sitemap" style="margin-right:4px; color:inherit;"></i><b>Graph context (auto-compact):</b> ' +
+                        '<span style="font-weight:600;">' + escHtml(ctxLabel) + '</span> &middot; <b>' +
+                        cNodes + '</b> nodes, <b>' + cEdges + '</b> edges (' + sizeLabel + ')' +
                         '<div style="margin-top:2px; font-size:10.5px; color:#78350f;">&gt;' + compactThreshold +
                         ' nodes: feature IDs &amp; unbranched hypothetical runs auto-compacted for LLM accuracy.</div>';
                 } else {
@@ -3282,10 +3327,10 @@ var loadGexfDependencies = function(callback) {
                     badgeEl.style.color = "#0c4a6e";
                     badgeEl.style.borderColor = "#bae6fd";
                     badgeEl.innerHTML =
-                        '<i class="fa icon-paperclip" style="margin-right:4px; color:inherit;"></i><b>Attaching file:</b> ' +
-                        '<code style="font-size:10.5px; background:rgba(255,255,255,0.75); padding:0 4px; border-radius:3px;">' + escHtml(attachFileName) + '</code> ' +
-                        '(' + sizeLabel + ') &middot; <b>' + cNodes + '</b> node' + (cNodes === 1 ? "" : "s") +
-                        ', <b>' + cEdges + '</b> edge' + (cEdges === 1 ? "" : "s");
+                        '<i class="fa icon-sitemap" style="margin-right:4px; color:inherit;"></i><b>Graph context:</b> ' +
+                        '<span style="font-weight:600;">' + escHtml(ctxLabel) + '</span> &middot; <b>' +
+                        cNodes + '</b> node' + (cNodes === 1 ? "" : "s") +
+                        ', <b>' + cEdges + '</b> edge' + (cEdges === 1 ? "" : "s") + ' (' + sizeLabel + ')';
                 }
             }
 
@@ -3307,7 +3352,7 @@ var loadGexfDependencies = function(callback) {
                 previewDetails.style.display = isOverCap ? "none" : "block";
             }
             if (previewSummary && !isOverCap) {
-                previewSummary.textContent = "Preview attached graph context (" + (isCompact ? "Auto-compact" : "Full detail") + " \u00b7 " + sizeLabel + ")";
+                previewSummary.textContent = "Preview hidden graph context (" + (isCompact ? "Auto-compact" : "Full detail") + " \u00b7 " + sizeLabel + ")";
             }
             if (previewPre) {
                 previewPre.textContent = subgraphCtx;
@@ -3360,6 +3405,14 @@ var loadGexfDependencies = function(callback) {
             }
 
             var startNewSession = Boolean(newSessBox && newSessBox.checked);
+            var existingChatBtn = this.findCopilotChatButton();
+            if (!startNewSession && existingChatBtn && existingChatBtn.controllerPanel &&
+                existingChatBtn.controllerPanel.inputWidget && existingChatBtn.controllerPanel.inputWidget.isSubmitting) {
+                Topic.publish("/Notification", {
+                    message: "Copilot is still finishing the previous response. Wait for it to complete (or click Stop in Copilot), or check 'Start in new chat'."
+                });
+                return;
+            }
             // Recompute fresh context at submit time in case background feature enrichment finished while typing
             var freshData = this.getCopySelectionData();
             var freshNodes = freshData.chatNodeRows ? freshData.chatNodeRows.length : freshData.nodeRows.length;
@@ -3378,15 +3431,93 @@ var loadGexfDependencies = function(callback) {
             var ctxLabel = (visitInfo && visitInfo.label) ||
                 (window.GexfJS && GexfJS.params && GexfJS.params.currentHighlightName) ||
                 "Current Selection";
+            this._copilotAttachSeq = (this._copilotAttachSeq || 0) + 1;
             var subgraphCtx = this.buildChatSubgraphText(freshData, { compact: useCompact }) || this._pendingCopilotSubgraphCtx || "";
-            var attachFileName = this.buildCopilotAttachmentFilename(freshNodes, freshEdges, ctxLabel, useCompact) || this._pendingCopilotFileName || "synteny_subgraph.md";
+            var attachFileName = this.buildCopilotAttachmentFilename(freshNodes, freshEdges, ctxLabel, useCompact, this._copilotAttachSeq) || this._pendingCopilotFileName || "synteny_subgraph.txt";
 
             if (qInput) qInput.value = "";
             this.closeAskCopilotPopup();
-            this.sendQuestionToCopilot(question, subgraphCtx, startNewSession, attachFileName);
+            this.sendQuestionToCopilot(question, subgraphCtx, startNewSession, {
+                seq: this._copilotAttachSeq,
+                label: ctxLabel,
+                nodes: freshNodes,
+                edges: freshEdges,
+                isCompact: useCompact,
+                fileName: attachFileName
+            });
         },
 
-        sendQuestionToCopilot: function(questionText, subgraphContext, startNewSession, attachmentFileName) {
+        clampCopilotSubgraphForPageContext: function(ctxText, maxBytes) {
+            var str = String(ctxText || "");
+            var limit = maxBytes || (120 * 1024);
+            if (!str || this.getUtf8ByteLength(str) <= limit) {
+                return str;
+            }
+            var lines = str.split("\n");
+            var kept = [];
+            var used = 0;
+            for (var i = 0; i < lines.length; i++) {
+                var lineBytes = this.getUtf8ByteLength(lines[i]) + 1;
+                if (used + lineBytes > limit) break;
+                kept.push(lines[i]);
+                used += lineBytes;
+            }
+            kept.push("");
+            kept.push("[Truncated at " + Math.round(limit / 1024) + " KB to fit LLM context budget; select a smaller subgraph region for complete detail.]");
+            return kept.join("\n");
+        },
+
+        sanitizeCopilotPanelForGexf: function(panel) {
+            if (!panel) return;
+            var safeGexfStatePrompt = "Currently viewing an interactive Panaconda Synteny Graph in the BV-BRC Synteny Graph viewer. " +
+                "Do not attempt to fetch or parse a raw .gexf workspace file; answer questions using the active synteny selection in page context or conversation history.";
+            var locUrl = (window.location.pathname || "") + (window.location.search || "") + (window.location.hash || "");
+            var onGexfPage = /\.gexf(?:[?#&]|$)/i.test(locUrl);
+
+            if (onGexfPage) {
+                var desiredPrompt = panel._activeGexfSubgraphStatePrompt ||
+                    ((typeof panel.statePrompt === "string" && /\.gexf/i.test(panel.statePrompt)) ? safeGexfStatePrompt : null);
+                if (desiredPrompt) {
+                    panel.statePrompt = desiredPrompt;
+                    if (panel.inputWidget) {
+                        if (typeof panel.inputWidget.setStatePrompt === "function") {
+                            panel.inputWidget.setStatePrompt(desiredPrompt);
+                        } else {
+                            panel.inputWidget.statePrompt = desiredPrompt;
+                        }
+                    }
+                } else if (panel.inputWidget && typeof panel.inputWidget.statePrompt === "string" && /\.gexf/i.test(panel.inputWidget.statePrompt)) {
+                    if (typeof panel.inputWidget.setStatePrompt === "function") {
+                        panel.inputWidget.setStatePrompt(safeGexfStatePrompt);
+                    } else {
+                        panel.inputWidget.statePrompt = safeGexfStatePrompt;
+                    }
+                }
+            }
+
+            // Guard against async /get-path-state or 3s path polling overwriting statePrompt with /workspace/.../*.gexf
+            // While on a .gexf URL, preserve _activeGexfSubgraphStatePrompt (or safeGexfStatePrompt); clear automatically once user leaves .gexf.
+            if (!panel._gexfStatePromptGuardInstalled && typeof panel._handleSetStatePrompt === "function") {
+                var origHandleSetStatePrompt = panel._handleSetStatePrompt;
+                panel._handleSetStatePrompt = function() {
+                    var curUrl = (window.location.pathname || "") + (window.location.search || "") + (window.location.hash || "");
+                    if (/\.gexf(?:[?#&]|$)/i.test(curUrl)) {
+                        if (this._activeGexfSubgraphStatePrompt) {
+                            this.statePrompt = this._activeGexfSubgraphStatePrompt;
+                        } else if (typeof this.statePrompt === "string" && /\.gexf/i.test(this.statePrompt)) {
+                            this.statePrompt = safeGexfStatePrompt;
+                        }
+                    } else if (this._activeGexfSubgraphStatePrompt) {
+                        this._activeGexfSubgraphStatePrompt = null;
+                    }
+                    return origHandleSetStatePrompt.apply(this, arguments);
+                };
+                panel._gexfStatePromptGuardInstalled = true;
+            }
+        },
+
+        sendQuestionToCopilot: function(questionText, subgraphContext, startNewSession, selectionMeta) {
+            var _self = this;
             var isLoggedIn = Boolean(window.App && window.App.authorizationToken && window.App.user && window.App.user.l_id);
             var chatBtn = this.findCopilotChatButton();
             if (!isLoggedIn) {
@@ -3402,10 +3533,29 @@ var loadGexfDependencies = function(callback) {
                 return;
             }
 
+            var meta = (selectionMeta && typeof selectionMeta === "object")
+                ? selectionMeta
+                : { fileName: String(selectionMeta || "synteny_subgraph.txt") };
             var qTrim = String(questionText || "").trim();
             var ctxTrim = String(subgraphContext || "").trim();
-            var fileName = String(attachmentFileName || "synteny_subgraph.md").trim() || "synteny_subgraph.md";
-            var byteLen = this.getUtf8ByteLength(ctxTrim);
+            var seq = meta.seq || (this._copilotAttachSeq || 1);
+            var selLabel = String(meta.label || "").trim();
+            var nodeCount = (typeof meta.nodes === "number") ? meta.nodes : null;
+            var edgeCount = (typeof meta.edges === "number") ? meta.edges : null;
+            var isCompact = Boolean(meta.isCompact);
+
+            var countDesc = (nodeCount !== null && edgeCount !== null)
+                ? (nodeCount + " node" + (nodeCount === 1 ? "" : "s") + ", " + edgeCount + " edge" + (edgeCount === 1 ? "" : "s"))
+                : "";
+            var tagParts = ["Synteny selection #" + seq];
+            if (selLabel && selLabel !== "Current Selection") {
+                tagParts.push(": " + selLabel);
+            }
+            if (countDesc) {
+                tagParts.push(" \u2014 " + countDesc);
+            }
+            var selectionTag = "[" + tagParts.join("") + "]";
+
             var fallbackInlinePrompt = (qTrim && ctxTrim)
                 ? (qTrim + "\n\n---\n" + ctxTrim)
                 : (qTrim || ctxTrim);
@@ -3431,58 +3581,63 @@ var loadGexfDependencies = function(callback) {
                 if (!panel || !panel.inputWidget) return;
                 if (typeof panel.setActive === "function") panel.setActive(true);
                 if (typeof chatBtn._showControllerPanel === "function") chatBtn._showControllerPanel();
+                _self.sanitizeCopilotPanelForGexf(panel);
 
                 var deliverPrompt = function() {
                     var inputW = panel.inputWidget;
                     if (!inputW) return;
 
-                    var canAttachTextFile = Boolean(ctxTrim && typeof inputW._getUploadedFilesPayload === "function");
-                    var promptToSet = fallbackInlinePrompt;
-
-                    if (canAttachTextFile) {
-                        var existingFiles = Array.isArray(inputW.attachedFiles)
-                            ? inputW.attachedFiles.filter(function(f) {
-                                return f && !(f.sourceTag === "gexf_subgraph" || /^synteny_subgraph_/i.test(f.name || ""));
-                            })
-                            : [];
-                        var otherCount = (Array.isArray(inputW.attachedImages) ? inputW.attachedImages.length : 0) +
-                            (Array.isArray(inputW.attachedPdfs) ? inputW.attachedPdfs.length : 0);
-                        if (otherCount + existingFiles.length >= 3 && existingFiles.length > 0) {
-                            existingFiles = existingFiles.slice(0, Math.max(0, 2 - otherCount));
-                        }
-                        if (otherCount + existingFiles.length < 3) {
-                            existingFiles.push({
-                                fileType: "text",
-                                sourceTag: "gexf_subgraph",
-                                id: "file-" + Date.now() + "-" + Math.floor(Math.random() * 1000000),
-                                name: fileName,
-                                content: ctxTrim,
-                                size: byteLen,
-                                mimeType: "text/markdown",
-                                attachment: {
-                                    type: "file",
-                                    source: "upload",
-                                    name: fileName,
-                                    size: byteLen
-                                }
-                            });
-                            inputW.attachedFiles = existingFiles;
-                            promptToSet = qTrim || "Analyze the attached synteny subgraph.";
-                        }
-                    }
+                    inputW._pendingPlanStepInput = null;
 
                     if (inputW.isSubmitting) {
-                        inputW._setInputTextValue(promptToSet);
-                        if (inputW.textArea && typeof inputW.textArea.focus === "function") {
-                            inputW.textArea.focus();
-                        }
+                        Topic.publish("/Notification", {
+                            message: "Copilot is currently answering another query. Please wait for it to finish or click Stop."
+                        });
                         return;
                     }
+
+                    // Remove any stale gexf_subgraph attachment chips without touching user-uploaded files
+                    if (Array.isArray(inputW.attachedFiles) && inputW.attachedFiles.length > 0) {
+                        inputW.attachedFiles = inputW.attachedFiles.filter(function(f) {
+                            return f && !(f.sourceTag === "gexf_subgraph" || /^synteny_subgraph_/i.test(f.name || ""));
+                        });
+                        if (typeof inputW._renderAttachmentChips === "function") {
+                            inputW._renderAttachmentChips();
+                        }
+                    }
+
+                    var promptToSet = fallbackInlinePrompt;
+                    if (ctxTrim) {
+                        var clampedCtx = _self.clampCopilotSubgraphForPageContext(ctxTrim, 120 * 1024);
+                        var subgraphStatePrompt =
+                            "Interactive Panaconda Synteny Graph in the BV-BRC Synteny Graph viewer.\n" +
+                            "Active Synteny Selection (#" + seq + "): " + (selLabel || "Current Selection") +
+                            (countDesc ? (" (" + countDesc + (isCompact ? ", auto-compact format" : "") + ")") : "") + "\n\n" +
+                            "Instructions for answering questions about this Synteny Selection:\n" +
+                            "- The full selected synteny subgraph (## Nodes table, topology/path connectivity, protein families, functional annotations, feature IDs, genomes/contigs, and structural variation tags) is provided directly below in this page context.\n" +
+                            "- Answer directly from this subgraph context whenever the annotations and topology below already answer the question; do NOT attempt to fetch or parse a raw .gexf workspace file.\n" +
+                            "- Prioritize THIS active selection (#" + seq + ") over any subgraphs discussed in earlier turns unless the user asks to compare them.\n" +
+                            "- You MAY call BV-BRC data or literature tools (e.g. search_data on genome_feature, sp_gene, pathway, subsystem, genome_amr, search_literature, or create_group) when the user asks for additional biological metadata, literature, or workspace groups beyond what is listed below.\n\n" +
+                            clampedCtx;
+
+                        panel._activeGexfSubgraphStatePrompt = subgraphStatePrompt;
+                        panel.statePrompt = subgraphStatePrompt;
+                        if (typeof inputW.setStatePrompt === "function") {
+                            inputW.setStatePrompt(subgraphStatePrompt);
+                        } else {
+                            inputW.statePrompt = subgraphStatePrompt;
+                        }
+                        _self.sanitizeCopilotPanelForGexf(panel);
+                        promptToSet = selectionTag + "\n" + (qTrim || "Analyze this synteny subgraph selection.");
+                    } else {
+                        _self.sanitizeCopilotPanelForGexf(panel);
+                    }
+
                     inputW._setInputTextValue(promptToSet);
-                    if (inputW.submitButton && typeof inputW.submitButton.onClick === "function") {
+                    if (typeof inputW._handleSubmitStream === "function" && inputW.copilotApi) {
+                        inputW._handleSubmitStream({ target_agent: "data" });
+                    } else if (inputW.submitButton && typeof inputW.submitButton.onClick === "function") {
                         inputW.submitButton.onClick();
-                    } else if (typeof inputW._handleSubmitStream === "function") {
-                        inputW._handleSubmitStream();
                     }
                 };
 
@@ -3516,7 +3671,9 @@ var loadGexfDependencies = function(callback) {
                 }
             };
 
-            // Wait for ChatSessionContainer creation & _initialized Deferred (and first-open 500ms history restore if applicable)
+            // Wait for ChatSessionContainer creation & _initialized Deferred
+            // (plus 140ms on first open for ChatSessionOptionsBar's 100ms default-model publish,
+            //  or 560ms when restoring saved session messages)
             var attempts = 0;
             var maxAttempts = 150;
             var waitForController = function() {
@@ -3524,7 +3681,7 @@ var loadGexfDependencies = function(callback) {
                 var panel = chatBtn.controllerPanel;
                 if (panel && panel._initialized) {
                     when(panel._initialized, function() {
-                        var settleDelay = (!wasControllerReady && hadSavedSession) ? 560 : 0;
+                        var settleDelay = !wasControllerReady ? (hadSavedSession ? 560 : 140) : 0;
                         if (settleDelay > 0) {
                             setTimeout(function() { deliverToPanel(panel); }, settleDelay);
                         } else {
@@ -4085,6 +4242,7 @@ var loadGexfDependencies = function(callback) {
             var pairVotes = {};
             var contigWeight = {};
             var edgeFwdVotes = {};
+            var ftAttrId = GexfJS._edge_attr_value && GexfJS._edge_attr_value['flow_targets'];
 
             GexfJS.graph.edgeList.forEach(function(e) {
                 var uNode = GexfJS.graph.nodeList[e.source];
@@ -4099,6 +4257,21 @@ var loadGexfDependencies = function(callback) {
                 }
                 var w = isInv ? 1 : 100;
 
+                // Lock consensus replicon polarity sign directly to Panaconda's directed PS-graph flow_targets when present
+                var ftSign = 0;
+                if (typeof ftAttrId !== 'undefined' && e.attributes && e.attributes[ftAttrId]) {
+                    var ftHasU = false, ftHasV = false;
+                    var uIdStr = String(uNode.id), vIdStr = String(vNode.id);
+                    String(e.attributes[ftAttrId]).split(',').forEach(function(tok) {
+                        var clean = tok.replace(/"/g, '').trim();
+                        if (clean === vIdStr) ftHasV = true;
+                        if (clean === uIdStr) ftHasU = true;
+                    });
+                    if (ftHasV !== ftHasU) {
+                        ftSign = ftHasV ? 1 : -1;
+                    }
+                }
+
                 var uMap = getNodeContigMap(uNode);
                 var vMap = getNodeContigMap(vNode);
                 var dirs = {};
@@ -4111,7 +4284,7 @@ var loadGexfDependencies = function(callback) {
                     var dVal = (vEntry.pos > uEntry.pos) ? 1 : -1;
                     dirs[sid] = dVal;
                     contigWeight[sid] = (contigWeight[sid] || 0) + (isInv ? 1 : 10);
-                    edgeFwdVotes[sid] = (edgeFwdVotes[sid] || 0) + dVal * w;
+                    edgeFwdVotes[sid] = (edgeFwdVotes[sid] || 0) + (ftSign !== 0 ? (dVal * ftSign * 1000) : (dVal * w));
                 }
 
                 var cList = Object.keys(dirs).sort();
@@ -4200,7 +4373,7 @@ var loadGexfDependencies = function(callback) {
                                 if (!isNaN(st)) pos = st;
                             }
                             if (pos !== null) {
-                                entries.push({ pos: pos, peg: peg });
+                                entries.push({ pos: pos, peg: peg, gid: gKey });
                             }
                         }
                         if (entries.length > 0) {
@@ -4217,6 +4390,7 @@ var loadGexfDependencies = function(callback) {
                 var vNode = GexfJS.graph.nodeList[e.target];
                 if (!uNode || !vNode) return;
 
+                var resolvedFromFt = false;
                 // 1. Exact lossless flow_targets attribute emitted by Panaconda's directed PS-graph
                 if (typeof ftAttrId !== 'undefined' && e.attributes && e.attributes[ftAttrId]) {
                     var ftSet = {};
@@ -4224,17 +4398,40 @@ var loadGexfDependencies = function(callback) {
                         var clean = tok.replace(/"/g, '').trim();
                         if (clean) ftSet[clean] = true;
                     });
-                    e.hasForwardDir = Boolean(ftSet[String(vNode.id)]);
-                    e.hasReverseDir = Boolean(ftSet[String(uNode.id)]);
-                    if (e.hasForwardDir || e.hasReverseDir) return;
+                    var ftFwd = Boolean(ftSet[String(vNode.id)]);
+                    var ftRev = Boolean(ftSet[String(uNode.id)]);
+                    if (ftFwd || ftRev) {
+                        e.hasForwardDir = ftFwd;
+                        e.hasReverseDir = ftRev;
+                        resolvedFromFt = true;
+                    }
                 }
 
-                // 2. Backward-compatible fallback for pre-existing GEXF files using consensus replicon polarities
                 var uMap = getNodeContigEntries(uNode);
                 var vMap = getNodeContigEntries(vNode);
                 var seqKeys = (e.sequences && Object.keys(e.sequences).length > 0)
                     ? Object.keys(e.sequences)
                     : Object.keys(uMap).filter(function(sid) { return Boolean(vMap[sid]); });
+
+                // 2. Per-contig & per-genome traversal direction bitmasks (1 = forward arrowAtT, 2 = reverse arrowAtS, 3 = both)
+                //    Also serves as fallback global hasForwardDir / hasReverseDir for older GEXF files without flow_targets.
+                e._seqFlowMask = {};
+                e._genomeFlowMask = {};
+
+                if (resolvedFromFt && (e.hasForwardDir !== e.hasReverseDir)) {
+                    var uniMask = e.hasForwardDir ? 1 : 2;
+                    seqKeys.forEach(function(sid) {
+                        e._seqFlowMask[sid] = uniMask;
+                        var gid = (uMap[sid] && uMap[sid][0] && uMap[sid][0].gid) || (vMap[sid] && vMap[sid][0] && vMap[sid][0].gid);
+                        if (gid) e._genomeFlowMask[gid] = uniMask;
+                    });
+                    if (e.genomes) {
+                        for (var gk in e.genomes) {
+                            e._genomeFlowMask[gk] = uniMask;
+                        }
+                    }
+                    return;
+                }
 
                 var hasFwd = false;
                 var hasRev = false;
@@ -4243,45 +4440,116 @@ var loadGexfDependencies = function(callback) {
                 seqKeys.forEach(function(sid) {
                     var uList = uMap[sid];
                     var vList = vMap[sid];
+                    var gid = (uList && uList[0] && uList[0].gid) || (vList && vList[0] && vList[0].gid) || null;
                     if (!uList || !vList) return;
                     var pol = (contigPol && contigPol[sid]) ? contigPol[sid] : 1;
 
-                    // Pick the closest-peg feature pair on this contig (handles multi-copy paralogs cleanly)
-                    var bestPair = null;
-                    var bestPegDist = Infinity;
-                    for (var ui = 0; ui < uList.length; ui++) {
-                        for (var vi = 0; vi < vList.length; vi++) {
-                            var ue = uList[ui], ve = vList[vi];
-                            if (ue.pos === ve.pos && ue.peg === ve.peg) continue;
-                            var pDist = (ue.peg !== null && ve.peg !== null) ? Math.abs(ve.peg - ue.peg) : 1;
-                            if (pDist < bestPegDist) {
-                                bestPegDist = pDist;
-                                bestPair = { u: ue, v: ve, pDist: pDist };
+                    var sMask = 0;
+                    var bestLocalPair = null;
+                    var bestLocalDist = Infinity;
+                    var bestWrapPair = null;
+                    var bestWrapDist = Infinity;
+                    var ui, vi, ue, ve, pDist;
+
+                    for (ui = 0; ui < uList.length; ui++) {
+                        ue = uList[ui];
+                        for (vi = 0; vi < vList.length; vi++) {
+                            ve = vList[vi];
+                            if (ue.pos === ve.pos) continue;
+                            pDist = (ue.peg !== null && ve.peg !== null) ? Math.abs(ve.peg - ue.peg) : 1;
+                            if (pDist <= 250) {
+                                if (pDist < bestLocalDist) {
+                                    bestLocalDist = pDist;
+                                    bestLocalPair = { u: ue, v: ve };
+                                }
+                            } else if (pDist < bestWrapDist) {
+                                bestWrapDist = pDist;
+                                bestWrapPair = { u: ue, v: ve, pol: pol, sid: sid, gid: gid };
                             }
                         }
                     }
-                    if (!bestPair || bestPair.u.pos === bestPair.v.pos) return;
-                    if (bestPair.pDist <= 250) {
-                        var d = ((bestPair.v.pos > bestPair.u.pos) ? 1 : -1) * pol;
-                        if (d === 1) hasFwd = true;
-                        else if (d === -1) hasRev = true;
-                    } else {
-                        // Circular origin wrap-around candidate (e.g. last peg -> peg.1 wraps high pos -> low pos)
-                        wrapCandidates.push({ u: bestPair.u, v: bestPair.v, pol: pol });
+
+                    if (bestLocalPair) {
+                        var d = ((bestLocalPair.v.pos > bestLocalPair.u.pos) ? 1 : -1) * pol;
+                        if (d === 1) { sMask = 1; hasFwd = true; }
+                        else if (d === -1) { sMask = 2; hasRev = true; }
+                    }
+
+                    if (sMask !== 0) {
+                        e._seqFlowMask[sid] = sMask;
+                        if (gid) e._genomeFlowMask[gid] = (e._genomeFlowMask[gid] || 0) | sMask;
+                    } else if (bestWrapPair) {
+                        wrapCandidates.push(bestWrapPair);
                     }
                 });
 
-                if (!hasFwd && !hasRev && wrapCandidates.length > 0) {
+                if (wrapCandidates.length > 0) {
                     wrapCandidates.forEach(function(wc) {
                         var wd = ((wc.v.pos < wc.u.pos) ? 1 : -1) * wc.pol;
-                        if (wd === 1) hasFwd = true;
-                        else if (wd === -1) hasRev = true;
+                        var wMask = (wd === 1) ? 1 : ((wd === -1) ? 2 : 0);
+                        if (wMask !== 0) {
+                            e._seqFlowMask[wc.sid] = wMask;
+                            if (wc.gid) e._genomeFlowMask[wc.gid] = (e._genomeFlowMask[wc.gid] || 0) | wMask;
+                            if (!hasFwd && !hasRev) {
+                                if (wd === 1) hasFwd = true;
+                                else if (wd === -1) hasRev = true;
+                            }
+                        }
                     });
                 }
 
-                e.hasForwardDir = hasFwd;
-                e.hasReverseDir = hasRev;
+                if (!resolvedFromFt) {
+                    e.hasForwardDir = hasFwd;
+                    e.hasReverseDir = hasRev;
+                }
+                var globalMask = (e.hasForwardDir ? 1 : 0) | (e.hasReverseDir ? 2 : 0);
+                if (globalMask > 0) {
+                    seqKeys.forEach(function(sid) {
+                        var clamped = (e._seqFlowMask[sid] || 0) & globalMask;
+                        e._seqFlowMask[sid] = clamped || ((globalMask === 3) ? 1 : globalMask);
+                        var gid = (uMap[sid] && uMap[sid][0] && uMap[sid][0].gid) || (vMap[sid] && vMap[sid][0] && vMap[sid][0].gid);
+                        if (gid) {
+                            e._genomeFlowMask[gid] = ((e._genomeFlowMask[gid] || 0) | e._seqFlowMask[sid]) & globalMask;
+                        }
+                    });
+                    if (e.genomes) {
+                        for (var gk2 in e.genomes) {
+                            if (!e._genomeFlowMask[gk2]) {
+                                e._genomeFlowMask[gk2] = globalMask;
+                            }
+                        }
+                    }
+                }
             });
+        },
+
+        computeEdgeDirMask: function(edgeObj, seqSet, genomeSet, fallbackSeqSet) {
+            if (!edgeObj) return 0;
+            var gMask = (edgeObj.hasForwardDir ? 1 : 0) | (edgeObj.hasReverseDir ? 2 : 0);
+            if (gMask !== 3) return gMask;
+            var mask = 0;
+            if (seqSet && edgeObj._seqFlowMask) {
+                for (var sid in seqSet) {
+                    if ((edgeObj.sequences && edgeObj.sequences[sid]) || edgeObj._seqFlowMask[sid]) {
+                        mask |= (edgeObj._seqFlowMask[sid] || gMask);
+                    }
+                }
+            }
+            if (mask === 0 && genomeSet && edgeObj._genomeFlowMask) {
+                for (var gid in genomeSet) {
+                    if ((edgeObj.genomes && edgeObj.genomes[gid]) || edgeObj._genomeFlowMask[gid]) {
+                        mask |= (edgeObj._genomeFlowMask[gid] || gMask);
+                    }
+                }
+            }
+            if (mask === 0 && fallbackSeqSet && edgeObj._seqFlowMask) {
+                for (var fsid in fallbackSeqSet) {
+                    if ((edgeObj.sequences && edgeObj.sequences[fsid]) || edgeObj._seqFlowMask[fsid]) {
+                        mask |= (edgeObj._seqFlowMask[fsid] || gMask);
+                    }
+                }
+            }
+            return mask || gMask;
         },
 
         getPhenomenonData: function(type) {
@@ -6136,7 +6404,21 @@ var loadGexfDependencies = function(callback) {
             var activePhenom = GexfJS.params.activePhenomenon;
             var isCnvPhenom = (activePhenom === 'tandem_repeats' || activePhenom === 'fragmented_paralogs' || activePhenom === 'remote_cnv');
 
+            var _self = this;
+            var toIdSet = function(listOrMap) {
+                if (!listOrMap) return null;
+                if (Array.isArray(listOrMap)) {
+                    if (listOrMap.length === 0) return null;
+                    var s = {};
+                    for (var i = 0; i < listOrMap.length; i++) s[listOrMap[i]] = true;
+                    return s;
+                }
+                return Object.keys(listOrMap).length > 0 ? listOrMap : null;
+            };
+
             GexfJS.params.activeEdges = {};
+            GexfJS.params.activeEdgeDirs = {};
+            GexfJS.params.referenceEdgeDirs = {};
             GexfJS.params.activeNodes = {};
             GexfJS.params.anchorNodes = {};
             GexfJS.params.cnvNodeBadges = {};
@@ -6160,6 +6442,16 @@ var loadGexfDependencies = function(callback) {
             if (activePhenom && phenomLoci.length > 0) {
                 var targetPhenomLoci = isSinglePhenom ? [phenomLoci[phenomIdx]] : phenomLoci;
                 targetPhenomLoci.forEach(function(loc) {
+                    var evContigSet = (!isSinglePhenom && activePhenom === 'inversions')
+                        ? toIdSet(loc.allLocusContigs)
+                        : toIdSet(loc.eventOnlyContigs || loc.eventContigs);
+                    var evGenomeSet = (!isSinglePhenom && activePhenom === 'inversions')
+                        ? null
+                        : toIdSet(loc.eventGenomes);
+                    var refContigSet = toIdSet(loc.refContigs);
+                    var refGenomeSet = toIdSet(loc.refGenomes);
+                    var allLocContigs = toIdSet(loc.allLocusContigs);
+
                     loc.focalNodeIds.forEach(function(nid) {
                         GexfJS.params.activeNodes[nid] = true;
                         GexfJS.params.pinnedElements['n_' + nid] = hlColor;
@@ -6178,11 +6470,21 @@ var loadGexfDependencies = function(callback) {
                         if (GexfJS.params.allPhenomDashedEdges && GexfJS.params.allPhenomDashedEdges[eid]) {
                             GexfJS.params.dashedEdges[eid] = true;
                         }
+                        var eObj = GexfJS.graph.edgeLookup && GexfJS.graph.edgeLookup[eid];
+                        if (eObj) {
+                            GexfJS.params.activeEdgeDirs[eid] = (GexfJS.params.activeEdgeDirs[eid] || 0) |
+                                _self.computeEdgeDirMask(eObj, evContigSet, evGenomeSet, allLocContigs);
+                        }
                     });
                     if (isSinglePhenom && loc.referenceEdgeIds) {
                         loc.referenceEdgeIds.forEach(function(reid) {
                             if (!GexfJS.params.activeEdges[reid]) {
                                 GexfJS.params.referenceEdges[reid] = true;
+                                var reObj = GexfJS.graph.edgeLookup && GexfJS.graph.edgeLookup[reid];
+                                if (reObj) {
+                                    GexfJS.params.referenceEdgeDirs[reid] = (GexfJS.params.referenceEdgeDirs[reid] || 0) |
+                                        _self.computeEdgeDirMask(reObj, refContigSet, refGenomeSet, allLocContigs);
+                                }
                             }
                         });
                     }
@@ -6192,6 +6494,11 @@ var loadGexfDependencies = function(callback) {
             // 2. Apply Focused Single Specialty Locus layer (preserving inner node fills so Graph Annotations / Heatmaps / Blocks stay visible inside the dotted rings)
             if (isSingleSpec && focusedLoc) {
                 var specEdgeCol = focusedLoc.primaryColor || '#d32f2f';
+                var sEvContigSet = toIdSet(focusedLoc.eventOnlyContigs || focusedLoc.eventContigs);
+                var sEvGenomeSet = toIdSet(focusedLoc.eventGenomes);
+                var sRefContigSet = toIdSet(focusedLoc.refContigs);
+                var sRefGenomeSet = toIdSet(focusedLoc.refGenomes);
+                var sAllContigs = toIdSet(focusedLoc.allLocusContigs);
                 focusedLoc.focalNodeIds.forEach(function(nid) {
                     GexfJS.params.activeNodes[nid] = true;
                 });
@@ -6203,11 +6510,21 @@ var loadGexfDependencies = function(callback) {
                 (focusedLoc.activeEdgeIds || []).forEach(function(eid) {
                     GexfJS.params.activeEdges[eid] = true;
                     GexfJS.params.pinnedElements['e_' + eid] = specEdgeCol;
+                    var seObj = GexfJS.graph.edgeLookup && GexfJS.graph.edgeLookup[eid];
+                    if (seObj) {
+                        GexfJS.params.activeEdgeDirs[eid] = (GexfJS.params.activeEdgeDirs[eid] || 0) |
+                            _self.computeEdgeDirMask(seObj, sEvContigSet, sEvGenomeSet, sAllContigs);
+                    }
                 });
                 if (focusedLoc.referenceEdgeIds) {
                     focusedLoc.referenceEdgeIds.forEach(function(reid) {
                         if (!GexfJS.params.activeEdges[reid]) {
                             GexfJS.params.referenceEdges[reid] = true;
+                            var sreObj = GexfJS.graph.edgeLookup && GexfJS.graph.edgeLookup[reid];
+                            if (sreObj) {
+                                GexfJS.params.referenceEdgeDirs[reid] = (GexfJS.params.referenceEdgeDirs[reid] || 0) |
+                                    _self.computeEdgeDirMask(sreObj, sRefContigSet, sRefGenomeSet, sAllContigs);
+                            }
                         }
                     });
                 }
@@ -6332,6 +6649,9 @@ var loadGexfDependencies = function(callback) {
                                     var cPol = (contigPol && contigPol[cid]) ? contigPol[cid] : 1;
                                     dir = rawDir * cPol;
                                 }
+                            }
+                            if (dir === 0 && e._seqFlowMask && e._seqFlowMask[cid]) {
+                                dir = (e._seqFlowMask[cid] === 1) ? 1 : ((e._seqFlowMask[cid] === 2) ? -1 : 0);
                             }
                             if (role === 'event') {
                                 hasEv = true;
@@ -8410,6 +8730,8 @@ var loadGexfDependencies = function(callback) {
                 
                 // Deep clear of ALL highlight states
                 GexfJS.params.activeEdges = {};
+                GexfJS.params.activeEdgeDirs = {};
+                GexfJS.params.referenceEdgeDirs = {};
                 GexfJS.params.referenceEdges = {};
                 GexfJS.params.locusContigFilter = {};
                 GexfJS.params.focusedLocusNodes = {};
@@ -8744,6 +9066,8 @@ var loadGexfDependencies = function(callback) {
                     if (window.GexfJS && GexfJS.params) {
                         // Ensure all temporary highlight arrays are wiped
                         GexfJS.params.activeEdges = {};
+                        GexfJS.params.activeEdgeDirs = {};
+                        GexfJS.params.referenceEdgeDirs = {};
                         GexfJS.params.referenceEdges = {};
                         GexfJS.params.locusContigFilter = {};
                         GexfJS.params.focusedLocusNodes = {};
@@ -8812,6 +9136,8 @@ var loadGexfDependencies = function(callback) {
                     this.resetTreeSelectionVisualsOnly();
                 }
                 GexfJS.params.activeEdges = {};
+                GexfJS.params.activeEdgeDirs = {};
+                GexfJS.params.referenceEdgeDirs = {};
                 GexfJS.params.activeNodes = {};
                 GexfJS.params.anchorNodes = {};
                 GexfJS.params.dashedEdges = {};
@@ -9532,6 +9858,8 @@ var loadGexfDependencies = function(callback) {
                         return;
                     }
                     GexfJS.params.activeEdges = {};
+                    GexfJS.params.activeEdgeDirs = {};
+                    GexfJS.params.referenceEdgeDirs = {};
                     GexfJS.params.activeNodes = {};
                     GexfJS.params.path_active = false;
                     GexfJS.params.forceFadeEmptyHighlight = false;
@@ -9602,6 +9930,8 @@ var loadGexfDependencies = function(callback) {
                     return;
                 }
                 GexfJS.params.activeEdges = {};
+                GexfJS.params.activeEdgeDirs = {};
+                GexfJS.params.referenceEdgeDirs = {};
                 GexfJS.params.activeNodes = {};
                 GexfJS.params.path_active = false;
                 GexfJS.params.forceFadeEmptyHighlight = false;
@@ -9850,17 +10180,27 @@ var loadGexfDependencies = function(callback) {
             });
 
             // Highlight induced edges connecting selected nodes
+            var _self = this;
+            var activeTreeGenSet = null;
+            if (Array.isArray(this._activeTreeCladeGenomes) && this._activeTreeCladeGenomes.length > 0) {
+                activeTreeGenSet = {};
+                this._activeTreeCladeGenomes.forEach(function(gid) { activeTreeGenSet[gid] = true; });
+            }
             var activeEdges = {};
+            var activeEdgeDirs = {};
             if (GexfJS.graph.edgeList) {
                 GexfJS.graph.edgeList.forEach(function(e) {
                     if (e && selectedIdxSet[e.source] && selectedIdxSet[e.target]) {
                         activeEdges[e.id] = true;
+                        activeEdgeDirs[e.id] = _self.computeEdgeDirMask(e, null, activeTreeGenSet, null);
                     }
                 });
             }
 
             GexfJS.params.activeNodes = activeNodes;
             GexfJS.params.activeEdges = activeEdges;
+            GexfJS.params.activeEdgeDirs = activeEdgeDirs;
+            GexfJS.params.referenceEdgeDirs = {};
             GexfJS.params.path_active = Object.keys(activeEdges).length > 0;
             GexfJS.params.currentHighlightName = selectedNodes.length === 1
                 ? ("Node: " + (selectedNodes[0].node.label || selectedNodes[0].node.id))
@@ -11095,13 +11435,28 @@ var loadGexfDependencies = function(callback) {
             // Tree -> Graph Event Listeners
             this.phyloTree.on('node-hover', lang.hitch(this, function(ev) {
                 if (!this.phyloTree) return;
-                if (ev && ev.node_id) {
+                if (ev && ev.on && ev.node_id) {
+                    this._hoveredTreeNodeId = ev.node_id;
                     var hoverTips = this.phyloTree.get_descendant_tip_ids(ev.node_id);
                     this.phyloTree.highlight_tips(hoverTips);
-                } else {
+                } else if (!ev || !ev.node_id || !this._hoveredTreeNodeId || this._hoveredTreeNodeId === ev.node_id) {
+                    this._hoveredTreeNodeId = null;
                     this.phyloTree.highlight_tips(null);
                 }
             }));
+
+            var clearTreeHover = lang.hitch(this, function() {
+                this._hoveredTreeNodeId = null;
+                if (this.phyloTree && typeof this.phyloTree.highlight_tips === "function") {
+                    this.phyloTree.highlight_tips(null);
+                }
+            });
+            if (mountEl && mountEl.addEventListener) {
+                mountEl.addEventListener('mouseleave', clearTreeHover);
+            }
+            if (this.phyloTree && this.phyloTree.svg && this.phyloTree.svg.addEventListener) {
+                this.phyloTree.svg.addEventListener('mouseleave', clearTreeHover);
+            }
 
             this.phyloTree.on('node-click', lang.hitch(this, function(ev) {
                 if (!ev || !ev.node_id || !this.phyloTree) return;
@@ -11161,7 +11516,11 @@ var loadGexfDependencies = function(callback) {
             this._treeStatusOverrideHtml = null;
             this._lastTreePathStats = null;
             this._lastTreeFilterNodeCount = null;
+            this._hoveredTreeNodeId = null;
             if (this.phyloTree) {
+                if (typeof this.phyloTree.highlight_tips === "function") {
+                    this.phyloTree.highlight_tips(null);
+                }
                 if (typeof this.phyloTree.highlight_branches === "function") {
                     this.phyloTree.highlight_branches([]);
                 } else {
@@ -11395,7 +11754,9 @@ var loadGexfDependencies = function(callback) {
                     GexfJS.params.locusNodeSpotlight = {};
                     GexfJS.params.locusEdgeSpotlight = {};
 
+                    var _selfTree = this;
                     var matchedEdges = {};
+                    var matchedEdgeDirs = {};
                     var matchedNodes = {};
                     var edgeList = (GexfJS.graph && Array.isArray(GexfJS.graph.edgeList)) ? GexfJS.graph.edgeList : [];
                     var nodeList = (GexfJS.graph && Array.isArray(GexfJS.graph.nodeList)) ? GexfJS.graph.nodeList : [];
@@ -11404,6 +11765,7 @@ var loadGexfDependencies = function(callback) {
                         if (!e) return;
                         if (matchesEffectiveGroups(getEdgeGenomeKeys(e))) {
                             matchedEdges[e.id] = true;
+                            matchedEdgeDirs[e.id] = _selfTree.computeEdgeDirMask(e, null, unionSet, null);
                             var sNode = nodeList[e.source];
                             var tNode = nodeList[e.target];
                             if (sNode) matchedNodes[sNode.id] = true;
@@ -11420,6 +11782,8 @@ var loadGexfDependencies = function(callback) {
                     var eCount = Object.keys(matchedEdges).length;
                     var nCount = Object.keys(matchedNodes).length;
                     GexfJS.params.activeEdges = matchedEdges;
+                    GexfJS.params.activeEdgeDirs = matchedEdgeDirs;
+                    GexfJS.params.referenceEdgeDirs = {};
                     GexfJS.params.activeNodes = matchedNodes;
                     GexfJS.params.path_active = (eCount > 0);
                     GexfJS.params.forceFadeEmptyHighlight = (eCount === 0 && nCount === 0);
@@ -11437,6 +11801,8 @@ var loadGexfDependencies = function(callback) {
                     this.multiSelectedNodeIndices = [];
                     GexfJS.params.currentNode = -1;
                     GexfJS.params.activeEdges = {};
+                    GexfJS.params.activeEdgeDirs = {};
+                    GexfJS.params.referenceEdgeDirs = {};
                     GexfJS.params.activeNodes = {};
                     GexfJS.params.path_active = false;
                     GexfJS.params.forceFadeEmptyHighlight = false;
