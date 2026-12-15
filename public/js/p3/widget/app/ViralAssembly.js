@@ -10,7 +10,7 @@ define([
 
   return declare([AppBase], {
     baseClass: 'ViralAssembly',
-    pageTitle: 'Viral Assembly Service - BETA',
+    pageTitle: 'Viral Assembly Service (BETA) | BV-BRC',
     templateString: Template,
     applicationName: 'ViralAssembly',
     requireAuth: true,
@@ -19,8 +19,9 @@ define([
     applicationHelp: '',
     tutorialLink: 'tutorial/viral_assembly/assembly.html',
     defaultPath: '',
-    srrValidationUrl: 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?retmax=1&db=sra&field=accn&term={0}&retmode=json',
-    isSRAValid: false,
+    // Selected Libraries holds the job's one read library.
+    startingRows: 9,
+    libCreated: 0,
     _autoReferenceGenomeId: null,
     _autoReferenceCache: null,  // { path, genomeId, name, distance, pvalue, taxon }
 
@@ -47,6 +48,10 @@ define([
 
     constructor: function () {
       this.paramToAttachPt = ['strategy', 'output_path', 'output_file', 'module'];
+      this.addedLibs = { counter: 0 };
+      this.pairToAttachPt = ['read1', 'read2'];
+      this.singleToAttachPt = ['single_end_libsWidget'];
+      this.libraryStore = new Memory({ data: [], idProperty: '_id' });
     },
 
     startup: function () {
@@ -62,6 +67,17 @@ define([
       if (_self.output_path) {
         _self.output_path.set('value', _self.defaultPath);
       }
+      for (let i = 0; i < this.startingRows; i++) {
+        this.addEmptyLibRow(0);
+      }
+      this.numlibs.startup();
+      this.pairToAttachPt.concat(this.singleToAttachPt).forEach(lang.hitch(this, function (attachname) {
+        this[attachname].searchBox.validator = lang.hitch(this[attachname].searchBox, function (value, constraints) {
+          return (new RegExp('^(?:' + this._computeRegexp(constraints) + ')' + (this.required ? '' : '?') + '$')).test(value)
+            && (!this._isEmpty(value))
+            && (this._isEmpty(value) || this.parse(value, constraints) !== undefined);
+        });
+      }));
       this.onStrategyChange();
       this.onModuleChange();
       this._started = true;
@@ -118,7 +134,8 @@ define([
       return /\.(fa|fna|fasta)$/i.test(String(pathValue).trim());
     },
 
-    onReadFileChange: function () {
+    // Called when the selected library is added or removed.
+    onLibraryChange: function () {
       this._autoReferenceCache = null;
       if (this.getReferenceMode() === 'auto') {
         this.runAutoReferenceSearch();
@@ -127,9 +144,9 @@ define([
     },
 
     getSimilarReferenceInputPath: function () {
-      if (this.read1 && this.read1.get('value')) return this.read1.get('value');
-      if (this.read && this.read.get('value')) return this.read.get('value');
-      return null;
+      const lib = this.libraryStore.data[0];
+      if (!lib) return null;
+      return lib.read1 || lib.read || null;
     },
 
     runAutoReferenceSearch: function () {
@@ -138,7 +155,7 @@ define([
 
       const path = this.getSimilarReferenceInputPath();
       if (!path) {
-        if (this.autoRefStatus) this.autoRefStatus.innerHTML = 'Select a read file above to auto-detect the reference genome.';
+        if (this.autoRefStatus) this.autoRefStatus.innerHTML = 'Add a read library to Selected Libraries to auto-detect the reference genome.';
         this.checkParameterRequiredFields();
         return;
       }
@@ -236,25 +253,6 @@ define([
       this.checkParameterRequiredFields();
     },
 
-    inputTypeChanged: function () {
-      const pairedBox = document.getElementById(this.id + '_pairedReadLibraryBox');
-      const singleBox = document.getElementById(this.id + '_singleReadLibraryBox');
-      const sraBox = document.getElementById(this.id + '_sraAccessionBox');
-      if (this.pairedReadCheck.checked === true) {
-        pairedBox.style.display = 'block';
-        singleBox.style.display = 'none';
-        sraBox.style.display = 'none';
-      } else if (this.singleReadCheck.checked === true) {
-        pairedBox.style.display = 'none';
-        singleBox.style.display = 'block';
-        sraBox.style.display = 'none';
-      } else {
-        pairedBox.style.display = 'none';
-        singleBox.style.display = 'none';
-        sraBox.style.display = 'block';
-      }
-    },
-
     openJobsList: function () {
       Topic.publish('/navigate', { href: '/job/' });
     },
@@ -285,23 +283,17 @@ define([
         }
       }
 
-      if (values.inputType === 'pairedRead') {
-        assemblyValues.paired_end_lib = {
-          read1: values.read1,
-          read2: values.read2
-        };
-      } else if (values.inputType === 'singleRead') {
-        assemblyValues.single_end_lib = {
-          read: values.read
-        };
+      // The job takes one library, as a single object (not a list).
+      const lib = this.libraryStore.data[0];
+      if (!lib) {
+        return false;
+      }
+      if (lib._type === 'paired') {
+        assemblyValues.paired_end_lib = { read1: lib.read1, read2: lib.read2 };
+      } else if (lib._type === 'single') {
+        assemblyValues.single_end_lib = { read: lib.read };
       } else {
-        if (this.isSRAValid) {
-          // Validate SRR accession id
-          //this.onAddSRR();
-          assemblyValues.sra_id = values.srr_accession;
-        } else {
-          return false;
-        }
+        assemblyValues.sra_id = lib.srr_accession;
       }
 
       return assemblyValues;
@@ -311,6 +303,194 @@ define([
       domClass.remove(this.domNode, 'Working');
       domClass.remove(this.domNode, 'Error');
       domClass.remove(this.domNode, 'Submitted');
+      this.libraryStore.data.map(function (lrec) { return lrec._id; }).forEach(lang.hitch(this, function (id) {
+        this.destroyLibRow(id, '_id');
+      }));
+    },
+
+    // ---- Selected Libraries (one library per job) ----
+
+    // Only one library: refuse a send when one is already selected, or when
+    // more than one kind of read input is filled in.
+    onAddReads: function () {
+      const value = function (w) {
+        return w ? (w.searchBox || w).get('value') : '';
+      };
+      const message = this.submit_selected_libs_validation_message;
+      if (this.libraryStore.data.length) {
+        message.innerHTML = ' <br> Viral Assembly takes one library.<br>Hint: Remove the selected library with the \'x\' to add a different one.';
+        return;
+      }
+      const filled = [
+        value(this.read1) || value(this.read2),
+        value(this.single_end_libsWidget),
+        value(this.srr_accession)
+      ].filter(Boolean).length;
+      if (filled > 1) {
+        message.innerHTML = ' <br> Viral Assembly takes one library.<br>Hint: Fill in only one of Paired Read Library, Single Read Library or SRA Run Accession.';
+        return;
+      }
+      this.inherited(arguments);
+    },
+
+    addEmptyLibRow: function (index) {
+      const tr = this.libsTable.insertRow(index);
+      for (let i = 0; i < 3; i++) {
+        domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, tr);
+      }
+    },
+
+    ingestAttachPoints: function (input_pts, target, req) {
+      req = typeof req !== 'undefined' ? req : true;
+      let success = 1;
+      let duplicate = false;
+      if (target._type) {
+        target._id = this.makeLibraryID(target._type);
+        duplicate = target._id in this.libraryStore.index;
+      }
+      input_pts.forEach(function (attachname) {
+        const isSelector = attachname === 'read1' || attachname === 'read2' || attachname === 'single_end_libsWidget';
+        const cur_value = isSelector ? this[attachname].searchBox.value : this[attachname].value;
+        const alias = attachname === 'single_end_libsWidget' ? 'read' : attachname;
+        target[alias] = typeof cur_value === 'string' ? cur_value.trim() : cur_value;
+        if (req && (duplicate || !target[alias])) {
+          if (isSelector) {
+            this[attachname].searchBox.validate();
+            this[attachname].searchBox._set('state', 'Error');
+          }
+          success = 0;
+        } else {
+          this[attachname]._set('state', '');
+        }
+        target[alias] = target[alias] || undefined;
+      }, this);
+      return success;
+    },
+
+    shortName: function (fn, maxName) {
+      if (fn.length > maxName) {
+        return fn.substr(0, (maxName / 2) - 2) + '...' + fn.substr((fn.length - (maxName / 2)) + 2);
+      }
+      return fn;
+    },
+
+    makeLibraryName: function (mode) {
+      switch (mode) {
+        case 'paired':
+          return 'P(' + this.shortName(this.read1.searchBox.get('displayedValue'), 14) + ', '
+            + this.shortName(this.read2.searchBox.get('displayedValue'), 14) + ')';
+        case 'single':
+          return 'S(' + this.shortName(this.single_end_libsWidget.searchBox.get('displayedValue'), 24) + ')';
+        case 'srr_accession':
+          return '' + this.srr_accession.get('value');
+        default:
+          return '';
+      }
+    },
+
+    makeLibraryID: function (mode) {
+      switch (mode) {
+        case 'paired':
+          return this.read1.searchBox.get('value') + this.read2.searchBox.get('value');
+        case 'single':
+          return this.single_end_libsWidget.searchBox.get('value');
+        case 'srr_accession':
+          return this.srr_accession.get('value');
+        default:
+          return false;
+      }
+    },
+
+    increaseRows: function (targetTable, counter, counterWidget) {
+      counter.counter += 1;
+      if (typeof counterWidget !== 'undefined') {
+        counterWidget.set('value', Number(counter.counter));
+      }
+    },
+
+    decreaseRows: function (targetTable, counter, counterWidget) {
+      counter.counter -= 1;
+      if (typeof counterWidget !== 'undefined') {
+        counterWidget.set('value', Number(counter.counter));
+      }
+    },
+
+    onAddPair: function () {
+      if (this.read1.searchBox.get('value') === this.read2.searchBox.get('value')) {
+        new Dialog({ title: 'Notice', content: 'Read file 1 and Read file 2 cannot be the same.' }).show();
+        return;
+      }
+      const lrec = { _type: 'paired' };
+      if (this.ingestAttachPoints(this.pairToAttachPt, lrec)) {
+        this.addLibraryRow(lrec, {
+          read1: { label: 'Read1', value: 1 },
+          read2: { label: 'Read2', value: 1 }
+        }, 'pairdata');
+      }
+    },
+
+    onAddSingle: function () {
+      const lrec = { _type: 'single' };
+      if (this.ingestAttachPoints(this.singleToAttachPt, lrec)) {
+        this.addLibraryRow(lrec, { read: { label: 'Read File', value: 1 } }, 'singledata');
+      }
+    },
+
+    destroyLibRow: function (query_id, id_type) {
+      const query_obj = {};
+      query_obj[id_type] = query_id;
+      this.libraryStore.query(query_obj).forEach(function (obj) {
+        domConstruct.destroy(obj._row);
+        this.decreaseRows(this.libsTable, this.addedLibs, this.numlibs);
+        if (this.addedLibs.counter < this.startingRows) {
+          this.addEmptyLibRow(-1);
+        }
+        obj._handle.remove();
+        this.libraryStore.remove(obj._id);
+      }, this);
+      this.onLibraryChange();
+    },
+
+    addLibraryRow: function (lrec, infoLabels, mode) {
+      // An SRA experiment can expand to several runs; keep only the first.
+      if (this.libraryStore.data.length) {
+        throw new Error('Viral Assembly takes one library.');
+      }
+      const tr = this.libsTable.insertRow(0);
+      lrec._row = tr;
+      const td = domConstruct.create('td', { 'class': 'textcol ' + mode, libID: this.libCreated, innerHTML: '' }, tr);
+      const advInfo = [];
+      const names = { pairdata: ['paired', 'Paired Library'], singledata: ['single', 'Single Library'], srrdata: ['srr_accession', 'SRA run accession'] };
+      td.innerHTML = "<div class='libraryrow'>" + this.makeLibraryName(names[mode][0]) + '</div>';
+      advInfo.push(names[mode][1]);
+      Object.keys(infoLabels).forEach(function (key) {
+        if (lrec[key] && lrec[key] !== 'false') {
+          advInfo.push(infoLabels[key].value ? infoLabels[key].label + ':' + lrec[key] : infoLabels[key].label);
+        }
+      });
+      const tdinfo = domConstruct.create('td', { innerHTML: "<i class='fa icon-info fa-1' />" }, tr);
+      const ihandle = new TooltipDialog({
+        content: advInfo.join('</br>'),
+        onMouseLeave: function () {
+          popup.close(ihandle);
+        }
+      });
+      on(tdinfo, 'mouseover', function () {
+        popup.open({ popup: ihandle, around: tdinfo });
+      });
+      on(tdinfo, 'mouseout', function () {
+        popup.close(ihandle);
+      });
+      const td2 = domConstruct.create('td', { innerHTML: "<i class='fa icon-x fa-1x' />" }, tr);
+      if (this.addedLibs.counter < this.startingRows) {
+        this.libsTable.deleteRow(-1);
+      }
+      lrec._handle = on(td2, 'click', lang.hitch(this, function () {
+        this.destroyLibRow(lrec._id, '_id');
+      }));
+      this.libraryStore.put(lrec);
+      this.increaseRows(this.libsTable, this.addedLibs, this.numlibs);
+      this.onLibraryChange();
     },
 
     checkParameterRequiredFields: function () {
@@ -318,15 +498,8 @@ define([
       const hasOutputName = this.output_file.get('displayedValue');
       const strategy = this.strategy && this.strategy.get('value');
 
-      // Require at least one valid read source
-      let hasReads = false;
-      if (this.sraAccessionCheck && this.sraAccessionCheck.get('checked')) {
-        hasReads = this.isSRAValid;
-      } else if (this.singleReadCheck && this.singleReadCheck.get('checked')) {
-        hasReads = !!(this.read && this.read.get('value'));
-      } else {
-        hasReads = !!(this.read1 && this.read1.get('value')) && !!(this.read2 && this.read2.get('value'));
-      }
+      // Exactly one library in Selected Libraries
+      const hasReads = this.libraryStore.data.length === 1;
 
       let hasReference = true;
 
@@ -394,44 +567,6 @@ define([
       this.module_description.innerHTML = desc;
     },
 
-    onSRRChange: function () {
-      const accession = this.srr_accession.get('value');
-      this.isSRAValid = false;
-
-      if (!accession.match(/^[a-z]{3}[0-9]+$/i)) {
-        this.srr_accession_validation_message.innerHTML = 'Please provide a valid SRA number';
-      } else {
-        this.srr_accession.set('disabled', true);
-        this.srr_accession_validation_message.innerHTML = 'Validating ' + accession + '.';
-
-        try {
-          xhr.get(lang.replace(this.srrValidationUrl, [accession]),
-            {
-              sync: false,
-              headers: { 'X-Requested-With': null },
-              timeout: 15000,
-              handleAs: 'text'
-            }).then(
-            lang.hitch(this, function (response) {
-              const jsonResponse = JSON.parse(response);
-
-              if (jsonResponse.esearchresult.count === '0') {
-                this.srr_accession_validation_message.innerHTML = 'The accession is not a valid id.';
-              } else {
-                this.srr_accession_validation_message.innerHTML = 'The accession is a valid id.';
-                this.isSRAValid = true;
-              }
-
-              this.srr_accession.set('disabled', false);
-            })
-          );
-        } catch (e) {
-          console.error(e);
-          this.srr_accession_validation_message.innerHTML = 'Something went wrong. Please try again.';
-        }
-      }
-    },
-
     setStrategy: function (strategy) {
       this.strategy.set('value', strategy);
     },
@@ -476,18 +611,14 @@ define([
             if (jobData['reference_fasta_file'] && this.reference_fasta_file) {
               this.reference_fasta_file.set('value', jobData['reference_fasta_file']);
             }
-            if (jobData['srr_id'] || jobData['sra_id']) {
-              this.srr_accession.set('value', jobData['srr_id'] || jobData['sra_id']);
-              this.sraAccessionCheck.set('checked', true);
-              this.onSRRChange();
-            } else if (jobData['paired_end_lib']) {
-              this.read1.set('value', jobData['paired_end_lib'].read1);
-              this.read2.set('value', jobData['paired_end_lib'].read2);
-              this.pairedReadCheck.set('checked', true);
-            } else if (jobData['single_end_lib']) {
-              this.read.set('value', jobData['single_end_lib'].read);
-              this.singleReadCheck.set('checked', true);
-            }
+            // Put the job's one library back in Selected Libraries.
+            const srrId = jobData['srr_id'] || jobData['sra_id'];
+            this.loadLibrary({
+              paired_end_libs: !srrId && jobData['paired_end_lib'] ? [jobData['paired_end_lib']] : [],
+              single_end_libs: !srrId && !jobData['paired_end_lib'] && jobData['single_end_lib'] ? [jobData['single_end_lib']] : [],
+              sra_libs: srrId ? [{ srr_accession: srrId }] : []
+            });
+            this.onLibraryChange();
             this.form_flag = true;
           } catch (error) {
             console.log('Error during intakeRerunForm: ', error);

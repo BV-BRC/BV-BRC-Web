@@ -59,12 +59,12 @@ define([
         if (!this.advrow.turnedOn) {
           this.advrow.turnedOn = true;
           this.advrow.style.display = 'block';
-          this.advicon.className = 'fa icon-caret-left fa-1';
+          this.advicon.className = 'fa icon-caret-down fa-1';
         }
         else {
           this.advrow.turnedOn = false;
           this.advrow.style.display = 'none';
-          this.advicon.className = 'fa icon-caret-down fa-1';
+          this.advicon.className = 'fa icon-caret-left fa-1';
         }
       }));
 
@@ -130,6 +130,8 @@ define([
           id: id,
           name: name
         };
+        // Clear the box once the genome is added, as on the other forms.
+        self.genomeSelector.set('value', '');
       }
 
       self.selectedTable.addRow(genomeInfo);
@@ -139,6 +141,9 @@ define([
       var self = this;
 
       var path = self.genomeGroupSelector.value;
+      if (!path) return;
+      // Clear the box once the group is read, as on the other forms.
+      self.genomeGroupSelector.set('value', '');
 
       domStyle.set( query('.loading-status')[0], 'display', 'block');
       when(WorkspaceManager.getObject(path), lang.hitch(this, function (res) {

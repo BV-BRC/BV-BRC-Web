@@ -3,7 +3,6 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/GenomeSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
   './HostGroups',
@@ -11,13 +10,13 @@ define([
   'dijit/TooltipDialog',
   'dijit/popup',
   'dojo/on',
-  'dojo/dom'
+  'dojo/dom',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
   hostGroupStore,
@@ -25,7 +24,8 @@ define([
   TooltipDialog,
   popup,
   on,
-  dom
+  dom,
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -132,8 +132,9 @@ define([
       let queryArr = []
 
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const pathogenGroupValue = this.pathogenGroupNode.get('value')
@@ -148,37 +149,37 @@ define([
 
       const genomeIDValue = this.genomeIDNode.get('value')
       if (genomeIDValue !== '') {
-        queryArr.push(`eq(genome_id,${TextInputEncoder(genomeIDValue)})`)
+        queryArr.push(`eq(genome_id,${rqlValue.encode(genomeIDValue.trim())})`)
       }
 
       const genomeNameValue = this.genomeNameNode.get('value')
       if (genomeNameValue !== '') {
-        queryArr.push(`eq(genome_name,${TextInputEncoder(sanitizeInput(genomeNameValue))})`)
+        queryArr.push(rqlValue.words('genome_name', genomeNameValue))
       }
 
       const hostGroupValue = this.hostGroupNode.get('value')
       if (hostGroupValue !== '') {
-        queryArr.push(`eq(host_group,${sanitizeInput(hostGroupValue)})`)
+        queryArr.push(`eq(host_group,${rqlValue(hostGroupValue)})`)
       }
 
       const hostNameValue = this.hostNameNode.get('value')
       if (hostNameValue !== '') {
-        queryArr.push(`eq(host_common_name,${sanitizeInput(hostNameValue)})`)
+        queryArr.push(`eq(host_common_name,${rqlValue(hostNameValue)})`)
       }
 
       const geographicGroupValue = this.geographicGroupNode.get('value')
       if (geographicGroupValue !== '') {
-        queryArr.push(`eq(geographic_group,${geographicGroupValue})`)
+        queryArr.push(`eq(geographic_group,${rqlValue(geographicGroupValue)})`)
       }
 
       const isolationCountryValue = this.isolationCountryNode.get('value')
       if (isolationCountryValue !== '') {
-        queryArr.push(`eq(isolation_country,${sanitizeInput(isolationCountryValue)})`)
+        queryArr.push(`eq(isolation_country,${rqlValue(isolationCountryValue)})`)
       }
 
       const stateProvinceValue = this.stateProvinceNode.get('value')
       if (stateProvinceValue !== '') {
-        queryArr.push(`eq(state_province,${sanitizeInput(stateProvinceValue)})`)
+        queryArr.push(`eq(state_province,${rqlValue(stateProvinceValue)})`)
       }
 
       const collectionDateFromStr = this.collectionDateFromNode.get('value').trim()
@@ -202,9 +203,9 @@ define([
       if (collectionDateFromStr && collectionDateToStr) {
         queryArr.push('between(collection_date_dr,' + encodeURIComponent(toSolrDateLower(collectionDateFromStr)) + ',' + encodeURIComponent(toSolrDateUpper(collectionDateToStr)) + ')')
       } else if (collectionDateFromStr) {
-        queryArr.push('gt(collection_date_dr,' + encodeURIComponent(toSolrDateLower(collectionDateFromStr)) + ')')
+        queryArr.push('between(collection_date_dr,' + encodeURIComponent(toSolrDateLower(collectionDateFromStr)) + ',*)')
       } else if (collectionDateToStr) {
-        queryArr.push('lt(collection_date_dr,' + encodeURIComponent(toSolrDateUpper(collectionDateToStr)) + ')')
+        queryArr.push('between(collection_date_dr,*,' + encodeURIComponent(toSolrDateUpper(collectionDateToStr)) + ')')
       }
 
       const genomeLengthFromValue = parseInt(this.genomeLengthFromNode.get('value'))
@@ -212,9 +213,9 @@ define([
       if (!isNaN(genomeLengthFromValue) && !isNaN(genomeLengthToValue)) {
         queryArr.push(`between(genome_length,${genomeLengthFromValue},${genomeLengthToValue})`)
       } else if (!isNaN(genomeLengthFromValue)) {
-        queryArr.push(`gt(genome_length,${genomeLengthFromValue})`)
+        queryArr.push(`between(genome_length,${genomeLengthFromValue},*)`)
       } else if (!isNaN(genomeLengthToValue)) {
-        queryArr.push(`lt(genome_length,${genomeLengthToValue})`)
+        queryArr.push(`between(genome_length,*,${genomeLengthToValue})`)
       }
 
       const genomeCompleteCheckbox = this.genomeCompleteNode.get('value')
@@ -229,22 +230,22 @@ define([
 
       const subtypeValue = this.subtypeNode.get('value')
       if (subtypeValue !== '') {
-        queryArr.push(`eq(subtype,${sanitizeInput(subtypeValue)})`)
+        queryArr.push(`eq(subtype,${rqlValue(subtypeValue)})`)
       }
 
       const segmentValue = this.segmentNode.get('value')
       if (segmentValue !== '') {
-        queryArr.push(`eq(segment,${sanitizeInput(segmentValue)})`)
+        queryArr.push(`eq(segment,${rqlValue(segmentValue)})`)
       }
 
       const seasonValue = this.seasonNode.get('value')
       if (seasonValue !== '') {
-        queryArr.push(`eq(season,${sanitizeInput(seasonValue)})`)
+        queryArr.push(`eq(season,${rqlValue(seasonValue)})`)
       }
 
       const lineageValue = this.lineageNode.get('value')
       if (lineageValue !== '') {
-        queryArr.push(`eq(lineage,${lineageValue})`)
+        queryArr.push(`eq(lineage,${rqlValue(lineageValue)})`)
       }
 
       // return queryArr.join('&')

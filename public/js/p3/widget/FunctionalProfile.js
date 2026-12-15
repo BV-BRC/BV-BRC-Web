@@ -1,13 +1,12 @@
 define([
   'dojo/_base/declare', 'dojo/_base/lang',
   'dojo/dom-class', 'dojo/dom-construct', 'dojo/on', 'dojo/request',
-  './SummaryWidget', '../util/PathJoin', './D3HorizontalBarChart'
-
+  './SummaryWidget', '../util/PathJoin', './D3HorizontalBarChart',
+  '../util/rqlValue'
 ], function (
   declare, lang,
   domClass, domConstruct, on, xhr,
-  SummaryWidget, PathJoin, D3HorizontalBarChart
-) {
+  SummaryWidget, PathJoin, D3HorizontalBarChart, rqlValue) {
 
   return declare([SummaryWidget], {
     dataModel: 'genome_feature',
@@ -20,7 +19,7 @@ define([
         field: 'count',
         renderCell: function (obj, val, node) {
           var link = domConstruct.create('a', {
-            href: '#view_tab=features&filter=eq(product,' + encodeURIComponent('"' + obj.label + '"') + ')',
+            href: '#view_tab=features&filter=eq(product,' + rqlValue(obj.label) + ')',
             textContent: val
           });
           domConstruct.place(link, node, 'only');
@@ -42,7 +41,7 @@ define([
         return {
           label: key,
           count: d[key],
-          link: linkBase + '#view_tab=features&filter=eq(product,' + encodeURIComponent('"' + key + '"') + ')'
+          link: linkBase + '#view_tab=features&filter=eq(product,' + rqlValue(key) + ')'
         };
       });
 

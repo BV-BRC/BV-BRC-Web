@@ -396,6 +396,12 @@ define(['./formatter'], function (formatter) {
       hidden: false,
       group: 'Annotation Statistics'
     },
+    annotation_method: {
+      label: 'Annotation Method',
+      field: 'annotation_method',
+      hidden: true,
+      group: 'Annotation Statistics'
+    },
 
     // Genome Quality
     coarse_consistency: {

@@ -3,14 +3,14 @@ define([
   'dojo/store/JsonRest', 'dojo/dom-construct', 'dijit/TooltipDialog',
   'dojo/on', 'dijit/popup', 'dojo/_base/lang',
   'dijit/form/CheckBox', 'dojo/string', 'dojo/when', 'dijit/form/_AutoCompleterMixin',
-  '../util/PathJoin', '../auth/authHeaders'
+  '../util/PathJoin', '../auth/authHeaders', '../util/selectorQuery'
 ], function (
   FilteringSelect, declare, Topic,
   Store, domConstr, TooltipDialog,
   on, popup, lang, Checkbox,
   string, when, AutoCompleterMixin,
   PathJoin,
-  authHeader) {
+  authHeader, selectorQuery) {
 
   return declare([FilteringSelect, AutoCompleterMixin], {
     apiServiceUrl: window.App.accountURL,
@@ -50,15 +50,17 @@ define([
 
         var q = '';
         if (query[_self.searchAttr] && query[_self.searchAttr] != '') {
+          // the typed text, escaped for the regular expression the user service runs and strictly encoded (util/selectorQuery.js)
+          var typed = selectorQuery.userValue(query[_self.searchAttr]);
           if (_self.extraSearch) {
-            var components = ['eq(' + _self.searchAttr + ',' + query[_self.searchAttr] + ')'];
-            _self.extraSearch.forEach(lang.hitch(this, function (attr) {
-              components.push('eq(' + attr,  query[_self.searchAttr] + ')');
-            }));
+            var components = ['eq(' + _self.searchAttr + ',' + typed + ')'];
+            _self.extraSearch.forEach(function (attr) {
+              components.push('eq(' + attr + ',' + typed + ')');
+            });
             q = '?or(' + components.join(',') + ')';
           }
           else {
-            q = '?eq(' + _self.searchAttr + ',' + query[_self.searchAttr] + ')';
+            q = '?eq(' + _self.searchAttr + ',' + typed + ')';
           }
         }
         else {

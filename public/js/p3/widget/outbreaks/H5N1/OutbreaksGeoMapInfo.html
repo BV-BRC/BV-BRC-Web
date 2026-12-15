@@ -19,12 +19,12 @@
             </tr>
             </thead>
             <tbody>
-            {% for name, count in metadata.hostCommonNames %}
+            {% for host in metadata.hostRows %}
             <tr>
                 <td><a class="sdm-pop-link"
-                       href='/view/Taxonomy/11320#view_tab=genomes&filter=and(or(eq(genome_status,"Complete"),eq(genome_status,"Partial")),eq(subtype,"H5N1"),or(eq(collection_year,"2024"),eq(collection_year,"2025"),eq(collection_year,"2026")){{ locationFilter }},eq(host_common_name,"{{ name }}"))'
-                       target="_blank">{{ name }}</a></td>
-                <td class="sdm-pop-num">{{ count }}</td>
+                       href='/view/Taxonomy/11320#view_tab=genomes&filter=and(or(eq(genome_status,"Complete"),eq(genome_status,"Partial")),eq(subtype,"H5N1"),or(eq(collection_year,"2024"),eq(collection_year,"2025"),eq(collection_year,"2026")){{ locationFilter }},eq(host_common_name,{{ host.value }}))'
+                       target="_blank">{{ host.name }}</a></td>
+                <td class="sdm-pop-num">{{ host.count }}</td>
             </tr>
             {% endfor %}
             </tbody>

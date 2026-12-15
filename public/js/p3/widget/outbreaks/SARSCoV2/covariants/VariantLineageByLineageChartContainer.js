@@ -2,13 +2,14 @@ define([
   'dojo/_base/declare', 'dojo/_base/lang', 'dojo/_base/Deferred',
   'dojo/dom-construct', 'dojo/when', 'dojo/request',
   'dijit/layout/BorderContainer', 'dijit/layout/ContentPane', 'dijit/form/Select',
-  '../../../D3VerticalBarChart', '../../../D3StackedAreaChart', '../../../../auth/authHeaders'
+  '../../../D3VerticalBarChart', '../../../D3StackedAreaChart', '../../../../auth/authHeaders',
+  '../../../../util/rqlValue'
 ], function (
   declare, lang, Deferred,
   domConstruct, when, xhr,
   BorderContainer, ContentPane, Select,
   VBarChart, D3BarLineChart,
-  authHeader) {
+  authHeader, rqlValue) {
 
   return declare([BorderContainer], {
     gutters: false,
@@ -115,7 +116,7 @@ define([
         select_lineage.on('change', lang.hitch(this, function (value) {
           if (value == '') return;
           this.set('state', lang.mixin(this.state, {
-            search: 'eq(lineage,' + encodeURIComponent( `"${value}"` ) + ')'
+            search: 'eq(lineage,' + rqlValue(value) + ')'
           }))
         }))
         var label_select_lineage = domConstruct.create('label', {

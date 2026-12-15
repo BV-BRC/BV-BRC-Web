@@ -1,12 +1,13 @@
 define([
   'dojo/_base/declare', './TabViewerBase', 'dojo/on',
   'dojo/dom-class', 'dijit/layout/ContentPane', 'dojo/dom-construct',
-  '../PageGrid', '../formatter', '../../util/PathJoin', 'dojo/request', 'dojo/_base/lang', '../DataItemFormatter', '../../auth/authHeaders'
+  '../PageGrid', '../formatter', '../../util/PathJoin', 'dojo/request', 'dojo/_base/lang', '../DataItemFormatter', '../../auth/authHeaders',
+  '../../util/rqlValue'
 ], function (
   declare, TabViewerBase, on,
   domClass, ContentPane, domConstruct,
   Grid, formatter, PathJoin, xhr, lang, DataItemFormatter,
-  authHeader) {
+  authHeader, rqlValue) {
   return declare([TabViewerBase], {
     baseClass: 'Surveillance',
     disabled: false,
@@ -79,7 +80,7 @@ define([
       }
 
       if (this.state.eid) {
-        activeQueryState = lang.mixin({}, this.state, { search: 'eq(eid,' + this.state.eid + ')' });
+        activeQueryState = lang.mixin({}, this.state, { search: 'eq(eid,' + rqlValue.encode(this.state.eid) + ')' });
       }
 
       var active = (this.state && this.state.hashParams && this.state.hashParams.view_tab) ? this.state.hashParams.view_tab : 'overview';
@@ -120,12 +121,15 @@ define([
 
       this.totalCountNode.innerHTML = '';
 
-      let q = `?eq(sample_identifier,${this.eid})`;
+      let q = `?eq(sample_identifier,${rqlValue.encode(this.eid)})`;
       if (this.query) {
         this.query.split('&').forEach(pair => {
           const [key, value] = pair.split('=');
-          if (key && value) {
-            q += `&eq(${key},${value})`;
+          // the field name is checked, not encoded (RQL_VALUES.md A4); the value comes percent-encoded from the address
+          if (key && value && /^[A-Za-z_]\w*$/.test(key)) {
+            let decoded = value;
+            try { decoded = decodeURIComponent(value); } catch (e) { /* keep it as given */ }
+            q += `&eq(${key},${rqlValue(decoded)})`;
           }
         });
       }

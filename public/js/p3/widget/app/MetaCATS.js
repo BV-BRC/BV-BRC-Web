@@ -2,13 +2,17 @@ define([
   'dojo/_base/declare', 'dojo/on', 'dojo/topic',
   'dojo/text!./templates/MetaCATS.html', './AppBase', 'dojo/dom-construct', 'dojo/_base/lang',
   'dojo/store/Memory', 'dojo/domReady!',
-  'dojo/query', '../MetaCATSGrid', '../../store/MetaCATSStore', '../../DataAPI', '../../WorkspaceManager'
+  'dojo/query', '../MetaCATSGrid', '../../store/MetaCATSStore', '../../DataAPI', '../../WorkspaceManager',
+  '../../util/rqlValue'
 ], function (
   declare, on, Topic,
   Template, AppBase, domConstruct, lang,
   Memory, domready,
-  query, MetaCATSGrid, MetaCATSStore, DataAPI, WorkspaceManager
+  query, MetaCATSGrid, MetaCATSStore, DataAPI, WorkspaceManager,
+  rqlValue
 ) {
+  var maxJobParameterBytes = 64 * 1024;
+
   return declare([AppBase], {
     baseClass: 'AppBase MetaCATS',
     templateString: Template,
@@ -260,14 +264,26 @@ define([
       return values;
     },
 
+    doSubmit: function (values, start_params) {
+      if (values.input_type === 'auto' && !window.App.noJobSubmission) {
+        var jobParams = window.App.containerBuildID
+          ? Object.assign({}, values, { container_id: window.App.containerBuildID })
+          : values;
+        if (new TextEncoder().encode(JSON.stringify(jobParams)).byteLength > maxJobParameterBytes) {
+          return Promise.reject(new Error('Your MetaCATS job is too large to submit. Select some rows in the Groups Grid, click Delete Rows, and try again.'));
+        }
+      }
+      return this.inherited(arguments);
+    },
+
     controlYear: function () {
       this.validate();
       if (this.metadata_group.value == 'collection_year') {
-        query('.year_range_div').style('visibility', 'visible');
+        query('.year_range_div').style('display', 'block');
         this.year_ranges.set('value', this.yearRangeStore);
         this.yearRangeStore = '';
       } else {
-        query('.year_range_div').style('visibility', 'hidden');
+        query('.year_range_div').style('display', 'none');
         if (this.yearRangeStore == '') {
           this.yearRangeStore = this.year_ranges.value;
         }
@@ -311,7 +327,7 @@ define([
       var metadata_value = this.metadata_group.value;
       this.metadata_group.set('disabled', true);
       this.showAutoGroupDetailsStatus('Loading feature group details...');
-      DataAPI.queryGenomeFeatures('in(feature_id,FeatureGroup(' + encodeURIComponent(my_group) + '))', { 'limit' : 1000 })
+      DataAPI.queryGenomeFeatures('in(feature_id,FeatureGroup(' + rqlValue.encode(my_group) + '))', { 'limit' : 1000 })
         .then((result) => {
           const genome_map = new Map();
           result.items.forEach(function (sel) {

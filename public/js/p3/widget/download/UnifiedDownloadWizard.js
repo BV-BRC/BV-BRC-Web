@@ -12,13 +12,14 @@ define([
   'dojo/text!./templates/UnifiedDownloadWizard.html',
   '../../util/QueryDescriptor',
   '../../util/DownloadFormats',
+  '../../util/DownloadExecutor',
+  '../../util/copyToClipboard',
   './DataTypeSelectorStep',
   './RecordSelectorStep',
   './FASTAConfiguratorStep',
   './TableConfiguratorStep',
   './AccessionConfiguratorStep',
   './GenbankConfiguratorStep',
-  './GenomeBundleConfiguratorStep',
   'dijit/form/Button'
 ], function (
   declare,
@@ -34,13 +35,14 @@ define([
   template,
   QueryDescriptor,
   DownloadFormats,
+  DownloadExecutor,
+  copyToClipboard,
   DataTypeSelectorStep,
   RecordSelectorStep,
   FASTAConfiguratorStep,
   TableConfiguratorStep,
   AccessionConfiguratorStep,
   GenbankConfiguratorStep,
-  GenomeBundleConfiguratorStep
 ) {
   /**
    * UnifiedDownloadWizard - Main wizard dialog for downloads
@@ -93,9 +95,11 @@ define([
     postCreate: function () {
       this.inherited(arguments);
 
-      // Set dialog dimensions
+      // Set dialog width. Height is set in CSS (UnifiedDownload.css), capped to
+      // the viewport so the footer buttons stay visible.
       this.domNode.style.width = '900px';
-      this.containerNode.style.minHeight = '400px';
+
+      this._keepInViewport();
 
       // Build the wizard UI inside the dialog's containerNode
       this._buildWizardUI();
@@ -111,6 +115,36 @@ define([
 
       // Initialize first step
       this._goToStep(0);
+    },
+
+    /**
+     * Re-centre the dialog whenever its size changes.
+     *
+     * dijit/Dialog centres itself once, in show(). The wizard opens on its
+     * shortest step and grows on later ones (and again as the FASTA step's
+     * field lists load), so it grew downward from a top position chosen for
+     * the first step: on an 800px window the Options step's Download button
+     * landed at 808-842px, below the fold. resize() re-measures and calls
+     * _position(); the CSS height cap keeps it from shrinking the dialog.
+     */
+    _keepInViewport: function () {
+      if (typeof ResizeObserver === 'undefined') return;
+      var self = this;
+      var pending = false;
+      var observer = new ResizeObserver(function () {
+        // Coalesce bursts (a step swap resizes several times) into one
+        // reposition per frame. Moving the dialog does not change its size,
+        // so this cannot loop.
+        if (pending) return;
+        pending = true;
+        window.requestAnimationFrame(function () {
+          pending = false;
+          if (self._beingDestroyed || !self.open) return;
+          self.resize();
+        });
+      });
+      observer.observe(this.domNode);
+      this.own({ remove: function () { observer.disconnect(); } });
     },
 
     /**
@@ -171,6 +205,16 @@ define([
       }, buttons);
       on(this.downloadButton, 'click', lang.hitch(this, 'onDownload'));
 
+      // Copy-as-curl. Shown alongside Download on the final step, since
+      // it needs the same fully-configured spec.
+      this.curlButton = domConstruct.create('button', {
+        type: 'button',
+        'class': 'downloadWizardButton curlButton dijitHidden',
+        title: 'Copy a curl command that produces this same download',
+        innerHTML: '<span class="fa icon-clipboard2"></span> Copy curl'
+      }, buttons);
+      on(this.curlButton, 'click', lang.hitch(this, 'onCopyCurl'));
+
       // Cancel button
       this.cancelButton = domConstruct.create('button', {
         type: 'button',
@@ -178,6 +222,41 @@ define([
         innerHTML: 'Cancel'
       }, buttons);
       on(this.cancelButton, 'click', lang.hitch(this, 'onCancel'));
+    },
+
+    /**
+     * Copy a curl command for the configured download to the clipboard.
+     *
+     * Built from the same spec the Download button submits, so the two
+     * cannot describe different requests -- which requires capturing the
+     * on-screen step first, exactly as Download does.
+     *
+     * Everything up to the clipboard write stays synchronous so the
+     * execCommand fallback still sees the user gesture -- an inline
+     * require() here would end it.
+     */
+    onCopyCurl: function () {
+      var command;
+      try {
+        this._captureCurrentStep();
+        command = DownloadExecutor.buildCurlCommand(this._buildDownloadSpec());
+      } catch (e) {
+        console.error('Could not build curl command:', e);
+        Topic.publish('/Notification', {
+          message: 'Could not build the curl command',
+          type: 'error'
+        });
+        return;
+      }
+
+      copyToClipboard(command).then(function (ok) {
+        Topic.publish('/Notification', {
+          message: ok ? 'curl command copied to the clipboard'
+            : 'Could not copy — the command is in the browser console',
+          type: ok ? 'message' : 'error'
+        });
+        if (!ok) console.log(command);
+      });
     },
 
     /**
@@ -309,9 +388,7 @@ define([
 
       // Determine which configurator to use based on format type
       var StepClass;
-      if (formatType === 'bundle') {
-        StepClass = GenomeBundleConfiguratorStep;
-      } else if (DownloadFormats.isFastaFormat(formatType)) {
+      if (DownloadFormats.isFastaFormat(formatType)) {
         StepClass = FASTAConfiguratorStep;
       } else if (formatType === 'genbank') {
         StepClass = GenbankConfiguratorStep;
@@ -415,13 +492,16 @@ define([
         domClass.remove(this.backButton, 'dijitHidden');
       }
 
-      // Next/Download button
+      // Next/Download button. Copy curl rides with Download: both need
+      // the fully-configured spec that only exists on the last step.
       if (isLastStep) {
         domClass.add(this.nextButton, 'dijitHidden');
         domClass.remove(this.downloadButton, 'dijitHidden');
+        domClass.remove(this.curlButton, 'dijitHidden');
       } else {
         domClass.remove(this.nextButton, 'dijitHidden');
         domClass.add(this.downloadButton, 'dijitHidden');
+        domClass.add(this.curlButton, 'dijitHidden');
       }
     },
 
@@ -517,13 +597,29 @@ define([
       currentStep.clearError();
 
       // Collect all step data
-      this.stepData[currentStep.stepId] = currentStep.getData();
+      this._captureCurrentStep();
 
       // Build download specification
       var downloadSpec = this._buildDownloadSpec();
 
       // Execute download
       this._executeDownload(downloadSpec);
+    },
+
+    /**
+     * Harvest the step the user is looking at into stepData.
+     *
+     * stepData is only written when a step is left (Next) or when
+     * Download is pressed, so the step currently on screen holds edits
+     * that stepData has not seen yet. Anything building a spec from the
+     * live dialog has to capture it first -- Copy curl skipped this and
+     * so emitted the previous column selection rather than the one shown.
+     */
+    _captureCurrentStep: function () {
+      var currentStep = this.steps && this.steps[this.currentStepIndex];
+      if (currentStep && typeof currentStep.getData === 'function') {
+        this.stepData[currentStep.stepId] = currentStep.getData();
+      }
     },
 
     /**
@@ -614,6 +710,9 @@ define([
       }
 
       return {
+        // The file name chosen on the first step (extension included)
+        filename: dataTypeData.filename || null,
+
         // Format info
         format: formatId,
         category: dataTypeData.category || 'table',
@@ -708,10 +807,35 @@ define([
     },
 
     /**
-     * Override hide to cleanup
+     * Destroy once hidden.
+     *
+     * show() constructs a fresh WizardDialog every time and no caller
+     * keeps the returned instance, but dijit/Dialog hides rather than
+     * destroys -- so each open left a whole dialog behind. Three opens in
+     * a session left three live option steps in the DOM with zero
+     * wizards, each still holding a queryDescriptor and its column
+     * arrays.
+     *
+     * Beyond the leak, the orphans are actively misleading:
+     * document.querySelector('.tableConfiguratorStep') returns the oldest
+     * one, so anything reading the dialog by selector -- a test, a
+     * console check -- silently inspects a stale step.
+     *
+     * onHide is the right hook rather than hide(): dijit routes onCancel
+     * through hide() (Dialog.js:129) and fires onHide after the fade-out
+     * resolves (Dialog.js:366), so this covers the Cancel button, the X,
+     * and Escape alike. Destroying inside hide() would run mid-animation.
      */
-    hide: function () {
+    onHide: function () {
       this.inherited(arguments);
+      // Defer past the fade so the node is not pulled out from under the
+      // animation that just finished resolving.
+      var self = this;
+      setTimeout(function () {
+        if (!self._destroyed) {
+          self.destroyRecursive();
+        }
+      }, 0);
     },
 
     /**
@@ -720,7 +844,9 @@ define([
     destroy: function () {
       // Destroy all steps
       this.steps.forEach(function (step) {
-        step.destroy();
+        if (step && !step._destroyed) {
+          step.destroy();
+        }
       });
       this.steps = [];
       this.inherited(arguments);

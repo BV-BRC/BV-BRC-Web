@@ -289,7 +289,7 @@ define([
     _updateLigandLabel: function () {
       if (!this.ligand_input_label || !this.ligand_type || !this.ligand_input) { return; }
       var isCcd = this.ligand_type.get('value') === 'ccd';
-      this.ligand_input_label.textContent = isCcd ? 'CCD codes' : 'SMILES strings';
+      this.ligand_input_label.textContent = isCcd ? 'CCD Codes' : 'SMILES Strings';
       // Use literal newlines so the textarea placeholder shows the
       // actual expected format. Comma-separated input fails validation.
       this.ligand_input.set('placeholder', isCcd

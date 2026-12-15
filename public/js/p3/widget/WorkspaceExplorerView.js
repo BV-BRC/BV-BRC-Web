@@ -79,8 +79,9 @@ define([
       var prom1 = WorkspaceManager.getFolderContents(ws, window.App.showHiddenFiles, null, filterPublic);
 
       // if listing user's top level, included 'shared with me' as well
-      var userID = window.App.user.id;
-      var isUserTopLevel = (ws == '/' + userID);
+      // No user for a signed-out visitor, who has no top level of their own.
+      var userID = (window.App.user && window.App.user.id) || '';
+      var isUserTopLevel = !!userID && (ws == '/' + userID);
 
       if (isUserTopLevel) {
         var prom2 = WorkspaceManager.listSharedWithUser(userID);
@@ -130,7 +131,7 @@ define([
 
           // join permissions to each obj
           objs.forEach(function (obj) {
-            obj.permissions = permHash[obj.path];
+            obj.permissions = (permHash && permHash[obj.path]) || [];
           });
 
           // option to filter only writable things
@@ -306,8 +307,10 @@ define([
         });
 
         // add parent folder if not top level or if not owner
-        var user = window.App.user.id;
-        var isSharedWS = (
+        var user = (window.App.user && window.App.user.id) || '';
+        // Someone else's workspace reached directly, so "Back to my workspaces"
+        // is the way out; a signed-out visitor has none of their own.
+        var isSharedWS = !!user && (
           _self.path.split('/').length == 3 &&
           parts[0] != user &&
           parts[0] != 'public'

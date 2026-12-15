@@ -3,17 +3,17 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/DomainAndMotifSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -58,33 +58,34 @@ define([
 
       // protein feature specific search
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const genomeIDValue = this.genomeIDNode.get('value')
       if (genomeIDValue !== '') {
-        queryArr.push(`eq(genome_id,${TextInputEncoder(genomeIDValue)})`)
+        queryArr.push(`eq(genome_id,${rqlValue.encode(genomeIDValue.trim())})`)
       }
 
       const brcIDValue = this.brcIDNode.get('value')
       if (brcIDValue !== '') {
-        queryArr.push(`eq(patric_id,${TextInputEncoder(brcIDValue)})`)
+        queryArr.push(`eq(patric_id,${rqlValue.encode(brcIDValue.trim())})`)
       }
 
       const sourceValue = this.sourceNode.get('value')
       if (sourceValue !== '') {
-        queryArr.push(`eq(source,"${sanitizeInput(sourceValue)}")`)
+        queryArr.push(`eq(source,${rqlValue(sourceValue)})`)
       }
 
       const sourceIDValue = this.sourceIDNode.get('value')
       if (sourceIDValue !== '') {
-        queryArr.push(`eq(source_id,"${sanitizeInput(sourceIDValue)}")`)
+        queryArr.push(`eq(source_id,${rqlValue(sourceIDValue)})`)
       }
 
       const descriptionValue = this.descriptionNode.get('value')
       if (descriptionValue !== '') {
-        queryArr.push(`eq(description,"${TextInputEncoder(sanitizeInput(descriptionValue))}")`)
+        queryArr.push(`eq(description,${rqlValue(descriptionValue.trim())})`)
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()

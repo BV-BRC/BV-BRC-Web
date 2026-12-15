@@ -4,13 +4,13 @@ define([
   'dijit/TooltipDialog', 'dijit/popup', 'dijit/Dialog',
   './GridContainer', './AMRPanelGrid', './PerspectiveToolTip', './SelectionToGroup',
   '../util/PathJoin', './AdvancedSearchFields',
+  '../util/rqlValue'
 ], function (
   declare, lang,
   domConstruct, on, Topic,
   TooltipDialog, popup, Dialog,
   GridContainer, Grid, PerspectiveToolTipDialog, SelectionToGroup,
-  PathJoin, AdvancedSearchFields
-) {
+  PathJoin, AdvancedSearchFields, rqlValue) {
 
   const dfc = '<div>Download Table As...</div><div class="wsActionTooltip" rel="text/tsv">Text</div><div class="wsActionTooltip" rel="text/csv">CSV</div><div class="wsActionTooltip" rel="application/vnd.openxmlformats">Excel</div>';
   const downloadTT = new TooltipDialog({
@@ -128,7 +128,7 @@ define([
         },
         function (selection) {
           var sel = selection[0];
-          var query = '?eq(antibiotic_name,' + encodeURIComponent(sel.antibiotic) + ')';
+          var query = '?eq(antibiotic_name,' + rqlValue(sel.antibiotic) + ')';
 
           Topic.publish('/navigate', { href: '/view/Antibiotic/' + query, target: 'blank' });
         },

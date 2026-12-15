@@ -26,6 +26,7 @@ define([
     facetFields: AdvancedSearchFields['proteins'].filter((ff) => ff.facet),
     advancedSearchFields: AdvancedSearchFields['proteins'].filter((ff) => ff.search),
     filter: '',
+    columnPreferenceTab: 'protein',
     dataModel: 'genome_feature',
     primaryKey: 'feature_id',
     defaultFilter: 'and(or(eq(feature_type,CDS),eq(feature_type,mat_peptide)),eq(annotation,PATRIC))',

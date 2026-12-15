@@ -576,7 +576,7 @@ define([
 
     },
 
-    createFolder: function (paths) {
+    createFolder: function (paths, options) {
       var _self = this;
       if (!paths) {
         throw new Error('Invalid Path(s) to create');
@@ -588,7 +588,7 @@ define([
         return [p, 'Directory'];
       });
 
-      return Deferred.when(this.api('Workspace.create', [{ objects: objs }]), function (results) {
+      return Deferred.when(this.api('Workspace.create', [{ objects: objs }], options), function (results) {
         var createdPath = results[0][0];
         if (!createdPath) {
           throw new Error('Please try a new name.');
@@ -819,7 +819,7 @@ define([
       });
     },
 
-    getObject: function (path, metadataOnly) {
+    getObject: function (path, metadataOnly, options) {
       if (!path) {
         throw new Error('Invalid Path(s) to retrieve');
       }
@@ -828,7 +828,7 @@ define([
       return Deferred.when(this.api('Workspace.get', [{
         objects: [path],
         metadata_only: metadataOnly
-      }]), function (results) {
+      }], options), function (results) {
         if (!results || !results[0] || !results[0][0] || !results[0][0][0] || !results[0][0][0][4]) {
           throw new Error('Object not found: ');
         }
@@ -844,6 +844,8 @@ define([
           userMeta: results[0][0][0][7],
           autoMeta: results[0][0][0][8],
           user_permissions: results[0][0][0][9],
+          // The name listing rows use (metaListToObj); ActionBar hides write actions on it.
+          user_permission: results[0][0][0][9],
           global_permission: results[0][0][0][10],
           link_reference: results[0][0][0][11]
         };
@@ -1157,6 +1159,7 @@ define([
             userMeta: obj[0][7],
             autoMeta: obj[0][8],
             user_permissions: obj[0][9],
+            user_permission: obj[0][9],
             global_permission: obj[0][10],
             link_reference: obj[0][11]
           };
@@ -1209,6 +1212,13 @@ define([
       // Do not decode here as it would corrupt paths containing literal % characters
 
       var _self = this;
+      // The Public Workspaces page for a signed-out visitor. The service will
+      // not list public workspaces for an unauthenticated caller (an `ls /`
+      // returns nothing, on purpose), so show the folders the operator has
+      // chosen to feature.
+      if (filterPublic && path === '/' && this.anonymous) {
+        return this.getFeaturedFolders();
+      }
       return Deferred.when(
         this.api('Workspace.ls', [{
           paths: [path],
@@ -1332,6 +1342,12 @@ define([
      */
     listPermissions: function (paths) {
       var _self = this;
+      // Not for a signed-out visitor: the service answers an anonymous
+      // list_permissions on a public folder with its whole share list, users'
+      // email addresses included, and nothing a reader sees needs it.
+      if (this.anonymous) {
+        return Array.isArray(paths) ? {} : [];
+      }
       return Deferred.when(
         this.api('Workspace.list_permissions', [{
           objects: Array.isArray(paths) ? paths : [paths]
@@ -1594,15 +1610,16 @@ define([
      * @param {string} path - Full file path
      * @param {string} content - File content
      * @param {string} type - File type (e.g., 'json')
+     * @param {object} options - Optional request settings such as timeout in milliseconds
      * @returns {Deferred}
      */
-    saveFile: function (path, content, type) {
+    saveFile: function (path, content, type, options) {
       var _self = this;
       return Deferred.when(
         this.api('Workspace.create', [{
           objects: [[path, type || 'string', {}, content]],
           overwrite: 1
-        }]),
+        }], options),
         function (results) {
           return _self.metaListToObj(results[0][0]);
         }
@@ -1642,26 +1659,56 @@ define([
       });
     },
 
+    /**
+     * Set up the client. With no token (a signed-out visitor) it still starts,
+     * read-only: the Workspace service answers `ls`, `get`, `get_download_url`
+     * and friends for public paths without credentials, and writes need a
+     * token and fail on their own. `anonymous` lets the UI hide what a reader
+     * cannot do. Nothing that needs a user runs: the user-dependent getters
+     * above return empty values when userId is empty.
+     */
     init: function (apiUrl, token, userId) {
       this.activeSearchFilter = null; // Reset search filter on init
-      if (!apiUrl || !token || !userId) {
+      if (!apiUrl) {
         console.log('Unable to initialize workspace manager. Args: ', arguments);
         return;
       }
 
-      this.token = token;
+      this.anonymous = !token || !userId;
+      this.token = token || '';
       this.apiUrl = apiUrl;
-      this.api = RPC(apiUrl, token);
-      this.userId = userId;
-      if (userId && token) {
+      this.api = RPC(apiUrl, this.token);
+      this.userId = this.anonymous ? '' : userId;
+      if (!this.anonymous) {
         Deferred.when(this.get('currentPath'), function (cwsp) {
           // console.log("Current Workspace Path: ", cwsp)
         });
-      } else {
-        this.currentPath = '/';
-        this.currentWorkspace = '/NOWORKSPACE';
       }
+    },
 
+    // True for a signed-out visitor: browse public folders only (see init).
+    anonymous: false,
+
+    /**
+     * The featured public folders (config featuredPublicFolders, via
+     * window.App) as workspace objects, shaped like getFolderContents rows.
+     * One `get` per folder, so one that has been removed or made private
+     * drops out instead of failing the lot.
+     */
+    getFeaturedFolders: function () {
+      var _self = this;
+      var featured = (window.App && window.App.featuredPublicFolders) || [];
+      var lookups = featured.map(function (f) {
+        return Deferred.when(_self.api('Workspace.get', [{ objects: [f.path], metadata_only: true }]), function (res) {
+          var item = res && res[0] && res[0][0];
+          return item && item[0] ? _self.metaListToObj(item[0]) : null;
+        }, function () {
+          return null;
+        });
+      });
+      return All(lookups).then(function (rows) {
+        return rows.filter(Boolean);
+      });
     }
   }))();
 

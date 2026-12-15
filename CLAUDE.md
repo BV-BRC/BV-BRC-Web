@@ -33,7 +33,17 @@ git submodule update --init
 `buildClient.sh` produces the optimized `public/js/release/` layers served in production (the
 versioned `js/<version>/` paths). It pins the Archaeopteryx submodule, regenerates `bundle2.js`,
 then runs the Dojo build: `public/js/util/buildscripts/build.sh --profile ./release.profile.js
---release`, which optimizes layers with the Closure compiler.
+--release`, which optimizes layers with the Closure compiler. The last step builds the embedded
+Nextstrain (Auspice) viewer, which is the slow part.
+
+**`--skip-auspice` (or `SKIP_AUSPICE=1`) skips that last step.** The Auspice build is independent of
+the Dojo build: its inputs are only `public/js/auspice-custom/` (`index.html`, `extend/`) and the
+installed `auspice` package, its output is the gitignored `public/js/auspice-custom/dist/`, and only the
+`/nextstrain-viewer` route (`app.js`) reads it. Skip it when you have not touched those. The script
+warns if there is no earlier build (the route then shows a "Nextstrain viewer not built" page) or if an
+input is newer than the last build; it still skips. Build it by hand with `npm run build:nextstrain`.
+A fresh host, or any deploy after an `auspice` upgrade, needs the full build once.
+`lib/tests/buildClient.test.js` runs the real script against stub tools.
 
 **ES version constraint (important):** The bundled Closure compiler
 (`public/js/util/closureCompiler/compiler.jar`) is **v20200112**, whose max `--language_in` is
@@ -61,6 +71,14 @@ does not check the exit code of `build.sh`, so a failed optimize step leaves a s
 - **Routes:** `routes/` - Express route handlers
 - **Views:** `views/` - EJS templates
 - **Security:** `lib/securityUtils.js` - Input sanitization utilities
+- **Express 5.** Route patterns are compiled by `path-to-regexp` 8 when the route is registered, so an invalid
+  one stops the app starting. No bare `*` (use `'/{*splat}'`, which also matches the mount root), no regex
+  written inside a string, optional parameters are `{/:id}`; a real `RegExp` is still fine. Handlers that
+  return a rejected promise now reach the error handler instead of crashing the process. The default query
+  parser is "simple" (`a[b]=c` is the flat key `a[b]`), and `req.body` is `undefined` when no body parser ran.
+  `routes/tests/appBoot.test.js` loads the real app and walks the route kinds, so a bad pattern or a dependency
+  bump that breaks startup fails in CI. Do not pin `path-to-regexp` in `overrides`: Express 4 needs 0.1.x,
+  Express 5's router needs 8.x, and a single pin breaks one of them.
 
 ### Frontend (Dojo Toolkit)
 - **Location:** `public/js/p3/` - Main application code
@@ -285,6 +303,30 @@ eq(genome_id,*)&genome(and(eq(species,Escherichia coli),
 
 **2. Joins are expensive.** `genome_feature keyword(polymerase)` is 1.1s unjoined vs 19.7s with a `genome(...)` join. Don't add one to a query that doesn't need it — especially not to count queries.
 
+### Building RQL values: use `util/rqlValue.js` (rules in `p3_api/Docs/RQL_VALUES.md`)
+
+Quote every free-text value (`%22…%22`) and percent-encode every byte except `A-Za-z0-9-_.~`. That is
+stricter than `encodeURIComponent`, which leaves `! ' ( ) *` bare, and `( ) '` are RQL syntax:
+
+```javascript
+'eq(product,' + rqlValue(name) + ')'            'in(segment,' + rqlValue.list(names) + ')'
+```
+
+Ids, numbers, dates and `*` are not quoted; field names are never encoded. The RQL string then travels
+as-is in a URL query string or an `rqlquery` POST body, and is `encodeURIComponent`-ed **once** only inside a
+URL parameter or the hidden-form `rql=` field. `sanitizeInput` (it deletes `( ) . * | [ ]`) is not a substitute:
+it turns `Enoyl-CoA hydratase (EC 4.2.1.17)` into a query that matches nothing.
+
+`lib/tests/rqlSites.test.js` enforces this as a **ratchet**: `lib/rqlSites.js` finds every client site that
+builds RQL from a non-literal value, and sites that predate the helper are listed in `rqlSites.baseline.json`.
+That list may only shrink; a new unquoted or weakly encoded site fails the build. It also fails on an
+operator name the API does not know (that is how `betweeen(` was found). After *fixing* sites, run
+`node scripts/audit-rql-values.js --update-baseline`; never to make a new site pass.
+`node scripts/audit-rql-values.js` prints the full report. The scan reads code, so it cannot see a query
+assembled across functions; a value that reaches the expression as a bare variable is graded `review`, not `flag`.
+The server still mishandles `( ) ' ! *` even when correctly encoded (API defect D1), so fixing a site does not
+make those values work until the API is fixed.
+
 ### RQL Queries in HTML Attributes (HTML-entity decoding pitfall)
 
 RQL queries are joined with `&` (e.g. `keyword(carsonella)&gt(completion_date,NOW-1YEARS)&ne(genome_status,Deprecated)`). When such a query is **string-concatenated into an HTML `href` and rendered via `innerHTML`** (or `set('content', ...)`), the browser's HTML parser decodes `&gt`, `&lt`, `&ge`, `&le` into `>`, `<`, etc. — **even without a trailing `;`**, because these are legacy named entities. This silently corrupts the query: `&gt(completion_date,...)` becomes `>(completion_date,...)`, which the rql parser mis-parses (gluing `>` onto the previous token, e.g. producing a bogus `keywordgt` operator → Solr `400 undefined field object`). Note `&ne`, `&and`, `&or`, `&eq` are NOT entities, so only the `gt`/`lt`/`ge`/`le` comparison operators corrupt.
@@ -320,6 +362,24 @@ uses `id`. `buildQuery()` builds the sort from `[sortField, pk, DownloadFormats.
 `sortField`/`pk` in `dataTypeFormats` is not the uniqueKey (e.g. subsystem's `subsystem_id`, pathway's
 `pathway_id`) would 500 without this — and must be added to `getUniqueKey()` if its uniqueKey isn't `id`.
 
+**Pitfall 1a — an *unknown* field in `sort()` gives 200 and an EMPTY body, not an error.** The 400
+above is the case where the uniqueKey is *missing*. Naming a field the collection does not have fails
+differently and far more quietly:
+
+```
+sort(+feature_id,+id)   on genome_feature  ->  200, 0 bytes
+sort(+feature_id)                          ->  200, 134 bytes
+```
+
+Identical on alpha and production. So a download can silently produce a zero-byte file with nothing
+in the console and no failed request. If a download comes back empty, check the sort fields against
+the collection before looking anywhere else.
+
+This is why `buildQuery()` must not fall back to a bare `'id'` for `pk`: most collections have no such
+field, it lands in the sort, and the download dies silently. The fallback chain is
+`spec.primaryKey → dataTypeConfig.pk → getUniqueKey(dataType)`. A caller that omits `primaryKey`
+(saved searches did) is then still correct.
+
 **Pitfall 2 — cross-collection sequence download in *selected* scope must read the linkField off the
 selected rows.** Some formats target a different collection than the source grid (e.g. specialty-genes
 grid, pk `id` UUID → sequence FASTA from `genome_feature` via `linkField: feature_id`). In selected scope
@@ -353,6 +413,45 @@ rather than forward it raw (open question #5 there).
 Note: the Excel serializer is slow on multi-thousand-row exports (can exceed client timeouts); the
 underlying Solr query/sort is identical to the tsv/csv path, so a slow Excel is a serializer perf issue,
 not a query bug.
+
+### IRD shell (`/ird`, behind `enableIrdShell`)
+
+An Influenza Research Database style front door for former IRD users: IRD's banner, menus,
+and Search/Analyze landing pages, with every item sending the user to the BV-BRC page that
+replaced it. Off by default; when off, `/ird` is an ordinary 404 (`next('router')`).
+
+- `lib/irdShell.js` — the menu tree (ported from the old webapp's `menu-influenza.xml`) and
+  the Quick Search query builder. `routes/ird.js`, `views/ird/`, `public/ird/` — standalone
+  pages: no Dojo, no BV-BRC stylesheet.
+- **Only link pages BV-BRC itself advertises** (its menus, the taxon overviews, or the
+  docs' `quick_start/ird-vipr_bv-brc_mapping.html`). A resolving route is not enough:
+  `/searches/StrainSearch` still resolves but is deliberately retired and redirects to
+  `/searches`. `lib/tests/irdShell.test.js` enforces this against `views/bv-brc-header.ejs`.
+- IRD features with no BV-BRC equivalent stay in the data with `unavailable: '<reason>'`:
+  landing pages list them greyed out so returning users learn they are gone; menus omit them.
+- Quick Search copies `processQuery()` from `widget/GlobalSearch.js` (it cannot be loaded
+  server-side). A test extracts the real function and compares, so editing `processQuery`
+  without updating the copy fails the build rather than drifting.
+
+**IRD search forms (`/ird/search/...`, behind a second flag, `enableIrdSearch`).** These are Dojo widgets
+in the BV-BRC app, not standalone pages. `routes/ird.js` renders `p3app.ejs` with `irdSkin`, which adds
+the IRD banner (`views/ird/_banner.ejs`, shared with the shell) and an `ird` body class.
+- **The BV-BRC header stays in the page, hidden by `public/ird/ird-search.css`.** `p3app.js` updates
+  about 25 of its elements (sign-in, workspace menus); removing it breaks the app.
+- **Banner links must be plain links, never `navigationLink`.** A routed link keeps the IRD skin on the
+  BV-BRC page it opens; a plain link reloads and gets an ordinary page.
+- **Results pages (`/ird/results/<segment|protein|strain>`, `widget/viewer/IrdResults.js`) host the ordinary
+  BV-BRC grid containers**, so every grid action is the usual one. IRD's columns are `defaultColumns` tokens
+  (`util/irdColumns.js`) applied by `GridContainer._prepareSearchColumns`; genome metadata on segment and
+  protein rows comes from `GenomeMetadataStore`, per displayed page.
+- **A hosted GridContainer must get `set('state')` after it is visible.** It applies its query from a state
+  *change*; state given only to the constructor leaves the first view unfiltered (it showed every sequence in
+  BV-BRC). The list viewers get this from `TabViewerBase`.
+- **In `p3app.js` regex routes, the second callback argument is the first capture group, not the path.** Use
+  `params.newPath`; the capture produced `/ird/results/segment/segment` with no query.
+- **Query building lives in `util/irdSequenceQuery.js`, separate from `InfluenzaSearch` by decision.** See
+  `PLAN-ird-option-c.md` findings 7–9 for the data constraints it encodes (segment names, the API's
+  150,000-genome join limit, metadata only on genome records).
 
 ### Visualization Components
 - D3.js for custom visualizations (charts, domain viewers)
@@ -418,6 +517,7 @@ Strip sites (UI path → service path), all producing the identical canonical pa
 | `WorkspaceBrowser.js:832` | `.replace(/^\/public/, '')` — before a `/view/Homology` href |
 | `ContainerActionBar.js:80` | `_normalizePath()` — so favorites key on the canonical path |
 | `ContainerActionBar.js:105` | `parts.splice(1, 1)` — breadcrumb rendering |
+| `WorkspaceBrowser.js` `servicePath` | `this.path.replace(/^\/public(?=\/)/, '')` — before `GenomeGroup(...)` / `FeatureGroup(...)` in a data-API query |
 
 The inverse re-add is `WorkspaceGrid.js:208` and `:230`, which put `/public` back on a row
 path when the grid is showing a public folder:
@@ -438,6 +538,34 @@ Two consequences worth holding onto:
   match the other; they are in different domains. But a raw path with a space is exactly the
   `encodePath` hazard below if it ever reaches a `/navigate` href.
 
+The group queries were a missed strip site: `GenomeGroup(/public/owner/...)` matches nothing, so
+every **public** genome or feature group opened empty, for signed-in users too. Any new place that
+builds a service or data-API request from `WorkspaceBrowser`'s `this.path` needs `servicePath`.
+
+### Signed-out visitors can browse public workspace folders
+
+The Workspace service answers `ls`, `get`, `get_download_url`, `objects_exist` and `du` for a public
+path **with no token** (writes need one). It will not **list** public workspaces for an anonymous
+caller: an unauthenticated `ls /` returns nothing, by design (`_list_workspaces`, 2025-12-18),
+because that would enumerate owners' usernames. It also answers an anonymous `list_permissions` on
+a public folder with the whole share list, emails included, which is why the client never asks.
+
+So the website, with no token:
+- starts `WorkspaceManager` read-only (`init` sets `anonymous`; no user-dependent call runs);
+- sends `/workspace/...` to `/workspace/public/...`, with `/workspace/` itself landing on
+  `/workspace/public`;
+- shows the **`featuredPublicFolders`** config on that page instead of a listing, and in the
+  Workspaces menu (`lib/featuredFolders.js`; `[{ path, label }]`, default the BV-BRC Workshop);
+- skips `listPermissions` entirely and hides the actions that need an account
+  (`ACCOUNT_ACTIONS` in `WorkspaceBrowser.js`: favorite, rerun, copy, split, run-a-service);
+- relies on `ActionBar`'s existing rule for the rest: Upload, Add Folder, Delete, Move, Rename,
+  Edit Type and Share are hidden when the folder's `user_permission` is `r` or `n`. That rule
+  only worked on the folder being viewed once `getObject`/`getObjects` returned the singular
+  `user_permission` (they returned only `user_permissions`).
+
+Anything new on the workspace browsing path must not read `window.App.user.id` unguarded; it throws
+for a signed-out visitor, and the page just doesn't render.
+
 ### Empty result-grid pitfalls (JIRA-4420)
 
 The Homology/BLAST result VIEW showed an empty grid for two independent reasons — both worth knowing because the same patterns recur elsewhere:
@@ -457,6 +585,27 @@ Edit `p3-web.conf` (copy from `p3-web.conf.sample`):
 - `workspaceServiceURL` - Workspace service endpoint
 
 **Important:** Restart server after config changes.
+
+### Site banners: config, not template edits
+
+The banner under the top navigation (maintenance notices, "this is the alpha site") comes from
+the `siteBanner` config value, rendered by `views/bv-brc-header.ejs` via `lib/siteBanner.js`.
+**Don't add banners by editing the template.** They used to be commented-out `<div>`s there,
+switched on per branch, and every merge between lanes conflicted on them.
+
+```json
+"siteBanner": [
+  { "text": "Welcome to the BV-BRC Alpha website. Data and functionality may change without notice.",
+    "level": "info", "dismissible": true },
+  { "html": "Job submission will be unavailable Dec 5, 9:00-Noon (Chicago). <a href=\"/news\">Details</a>",
+    "start": "2026-12-04T00:00:00-06:00", "end": "2026-12-05T12:00:00-06:00" }
+]
+```
+
+A plain string also works. `text` is escaped; `html` is passed through, so use it only for
+markup you write. `level` is `warning` (default, the yellow box), `info` or `alert`.
+`start`/`end` let a notice be staged ahead and expire by itself. A dismissed banner is
+remembered per browser by a hash of its content, so editing the message shows it again.
 
 ## Release branches, versions, and hotfixes
 
@@ -610,6 +759,26 @@ Configured in `p3-web.conf`:
 - Homology Service: BLAST searches
 - Compare Regions: Genome comparison
 
+### alpha and production are not the same API
+
+`alpha.bv-brc.org/api` carries API changes — download fixes in particular — that
+`www.bv-brc.org/api` does not. The local dev config points at **alpha**, so anything exercised
+through the running app hits alpha, not prod.
+
+Two consequences when investigating an API behaviour:
+
+- **Check both hosts before concluding it is general.** A `curl` against one proves nothing
+  about the other. Run the same request against `alpha.bv-brc.org/api` and
+  `www.bv-brc.org/api` and say which you used.
+- **Don't switch hosts mid-investigation.** Comparing "transport A on prod" against
+  "transport B on alpha" produces a difference that is neither.
+
+Endpoints can also differ in existence, not just behaviour, so a client that consumes a new
+endpoint must ship with the matching API release. `/<collection>/fields` was the case: it served
+on alpha and 404ed on production, and the website now relies on it, so the two are promoted
+together. `util/genomeContextQuery.js` has no field tables of its own; it loads them from
+`/fields` the first time a collection needs them, and its two callers wait for that.
+
 ### User service `/verify/` endpoint (resend verification email)
 
 The only caller of the user-service `/verify/` API is `UserProfileForm.js`
@@ -671,6 +840,45 @@ focus: function () {
   // Otherwise, block automatic focus from form validation
 }
 ```
+
+### Copying to the clipboard: use `util/copyToClipboard.js`, never hand-roll it
+
+A modal `dijit/Dialog` **contains focus** — focus landing on a node outside the dialog is
+pulled straight back. That turns the standard "append a hidden textarea, select it,
+`execCommand('copy')`" recipe into a **silent false success**:
+
+```javascript
+var ta = domConstruct.create('textarea', { value: text, … }, document.body);
+ta.select();
+document.execCommand('copy');   // returns TRUE, copied an EMPTY selection
+```
+
+`.select()` never moves focus (measured: `activeElement` stayed on the dialog's `<select>`),
+so the copy event fires over an empty selection and `execCommand` **still returns `true`**.
+The button reports "copied", the clipboard keeps its previous contents. Two separate
+hand-rolled helpers in `widget/download/` hit this.
+
+Three rules the shared module encodes, all of which were got wrong at least once:
+
+- **Host the textarea inside the open dialog**, not on `document.body`, or focus containment
+  defeats the selection.
+- **Don't trust `execCommand`'s return value.** Verify `document.activeElement` is the
+  textarea and the selection is non-empty before believing it.
+- **Synchronous first, async as the fallback — not the reverse.** `execCommand` only works
+  inside the user gesture, and `await`ing a promise *ends* that gesture, so an
+  `await navigator.clipboard.writeText(...)`-then-fall-back helper cannot recover in Safari.
+  For the same reason, **no inline `require()` in a copy click handler** — an async module
+  load ends the gesture too. Put the dependency in the `define` array.
+
+A rejected `navigator.clipboard.writeText` is a **real failure** (insecure context, denied
+permission, unfocused window). Report it so the caller can log the text as a fallback;
+swallowing it with an empty handler and returning `true` is how the original bug shipped.
+
+**Verify a copy against the real clipboard.** Stubbing `navigator.clipboard.writeText` to
+capture the string proves the text was *built*, not *copied* — that is precisely what hid
+this bug through a round of testing. Prime the clipboard with a sentinel, click the real
+button, then read it back (`pbpaste` on macOS). Avoid `navigator.clipboard.readText()` in an
+automated check: it blocks on a permission prompt that may never resolve.
 
 ### Making Custom Widgets Participate in Form Validation
 To make a custom widget participate in dijit form validation:

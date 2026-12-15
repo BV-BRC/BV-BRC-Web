@@ -7,7 +7,8 @@ define([
   'dojo/dom-construct',
   'dojo/topic',
   './DownloadFormats',
-  'FileSaver'
+  'FileSaver',
+  './rqlValue'
 ], function (
   declare,
   lang,
@@ -17,8 +18,7 @@ define([
   domConstruct,
   topic,
   DownloadFormats,
-  saveAs
-) {
+  saveAs, rqlValue) {
   /**
    * DownloadExecutor - Centralized download execution utility
    *
@@ -44,10 +44,6 @@ define([
     ? window.App.dataServiceURL
     : '/api/data').replace(/\/+$/, '');
 
-  var BUNDLER_API_URL = window.App && window.App.dataServiceURL
-    ? window.App.dataServiceURL.replace('/data', '/bundle')
-    : '/api/bundle';
-
   // Maximum records for client-side download
   var CLIENT_SIDE_LIMIT = 25000;
 
@@ -61,16 +57,24 @@ define([
    */
   function buildQuery(spec) {
     var query = '';
-    var pk = spec.primaryKey || 'id';
+    var dataTypeConfig = DownloadFormats.getDataTypeConfig(spec.dataType);
+
+    // Fall back to the collection's own primary key, not a bare 'id'.
+    // Most collections have no `id` field, and it ends up in the sort
+    // below -- where an unknown field makes the http_download path answer
+    // 200 with an EMPTY body rather than an error. A caller that omits
+    // primaryKey (saved searches did) then gets a zero-byte file and no
+    // clue why.
+    var pk = spec.primaryKey || dataTypeConfig.pk
+      || DownloadFormats.getUniqueKey(spec.dataType);
 
     // Get the sort field — explicit override takes priority, then data type config
-    var dataTypeConfig = DownloadFormats.getDataTypeConfig(spec.dataType);
     var sortField = spec.sortFieldOverride || dataTypeConfig.sortField || pk;
 
     // Handle record scope
     if (spec.scope === 'selected' && spec.selectedIds && spec.selectedIds.length > 0) {
       // For selected records, use ONLY the ID query - we know exactly which records we want
-      query = 'in(' + pk + ',(' + spec.selectedIds.join(',') + '))';
+      query = 'in(' + pk + ',(' + spec.selectedIds.map(rqlValue.encode).join(',') + '))';
     } else if (spec.scope === 'random' && spec.randomLimit) {
       // For random sampling, use the original query with a limit
       query = cleanQuery(spec.rqlQuery || '', spec.dataType);
@@ -323,6 +327,76 @@ define([
     return def;
   }
 
+  /** Single-quote a value for a POSIX shell. */
+  function shellQuote(value) {
+    return "'" + String(value).replace(/'/g, "'\\''") + "'";
+  }
+
+  /**
+   * A curl command equivalent to the download this spec describes.
+   *
+   * Deliberately mirrors submitDownloadForm() below rather than
+   * describing the data another way: same URL, same http_download and
+   * http_accept, same http_fasta_* parameters, same url-encoded `rql`
+   * body. So it produces the same FILE a user would get from the
+   * dialog, which is the point -- it is for scripting a download, not
+   * for querying the API.
+   *
+   * The auth token is deliberately NOT included. It is a credential with
+   * a real expiry, and putting it on a clipboard invites it into chat
+   * logs and shell history. Public data needs no token; for private
+   * data the comment says what to add.
+   *
+   * @param {Object} spec - the same spec execute() takes
+   * @returns {string} a multi-line, pasteable command
+   */
+  function buildCurlCommand(spec) {
+    var format = DownloadFormats.getFormat(spec.format);
+    var acceptType = (format && format.mimeType) || 'text/tsv';
+
+    var query = buildQuery(spec);
+    var selectClause = buildSelectClause(spec);
+    if (selectClause) {
+      query = query ? query + '&' + selectClause : selectClause;
+    }
+
+    var url = DATA_API_URL + '/' + spec.dataType + '/'
+      + '?http_download=true&http_accept=' + acceptType;
+    if (spec.genbankMerged) {
+      url += '&http_genbank_merged=true';
+    }
+    url += buildFastaParams(spec);
+
+    // Relative bases are useless outside the browser, so resolve against
+    // the current origin when the config gives a path rather than a host.
+    if (url.charAt(0) === '/' && typeof window !== 'undefined' && window.location) {
+      url = window.location.origin + url;
+    }
+
+    var filename = generateFilename(spec);
+
+    // Send the query as a raw RQL body rather than reproducing the
+    // browser form's `rql=<urlencoded>` field.
+    //
+    // The form relies on the browser encoding the field value a second
+    // time, so copying its wire bytes into --data gives the server a
+    // doubly-encoded query: a %22 in the stored RQL arrives as %2522 and
+    // the API answers 400 "Illegal character in query string". Rather
+    // than reason about how many layers curl will add, use the
+    // rqlquery+x-www-form-urlencoded content type the rest of the
+    // codebase posts with, which takes the query verbatim.
+    var lines = [
+      'curl ' + shellQuote(url) + ' \\',
+      "  -H 'Content-Type: application/rqlquery+x-www-form-urlencoded' \\",
+      '  --data ' + shellQuote(query) + ' \\',
+      '  -o ' + shellQuote(filename)
+    ];
+
+    return '# Downloads the same file as the dialog.\n'
+      + '# For private data add:  -H "Authorization: <your BV-BRC token>"\n'
+      + lines.join('\n');
+  }
+
   /**
    * Execute server-side download via form POST
    * @param {Object} spec - Download specification
@@ -344,6 +418,14 @@ define([
     var actionUrl = DATA_API_URL + '/' + spec.dataType + '/';
     actionUrl += '?http_download=true';
     actionUrl += '&http_accept=' + acceptType;
+
+    // The name the file is saved under. The data API names a download itself
+    // (BVBRC_<collection>.<ext>) unless it is told otherwise; an API that
+    // predates http_filename ignores the parameter, so the browser then saves
+    // the file under the API's own name.
+    if (spec.filename) {
+      actionUrl += '&http_filename=' + encodeURIComponent(spec.filename);
+    }
 
     // GenBank merged mode
     if (spec.genbankMerged) {
@@ -539,100 +621,6 @@ define([
     }, function (err) {
       topic.publish('/Download/error', {
         type: 'client-side',
-        spec: spec,
-        error: err
-      });
-      deferred.reject(err);
-    });
-
-    return deferred;
-  }
-
-  /**
-   * Execute genome bundle download
-   * @param {Object} spec - Download specification
-   * @returns {Deferred} Promise that resolves when bundle is requested
-   */
-  function executeBundleDownload(spec) {
-    var deferred = new Deferred();
-
-    if (!spec.bundleConfig) {
-      deferred.reject(new Error('Bundle configuration required'));
-      return deferred;
-    }
-
-    var query = buildQuery(spec);
-
-    // Build bundle request
-    var bundleRequest = {
-      dataType: spec.dataType,
-      query: query,
-      types: spec.bundleConfig.fileTypes || [],
-      archiveType: spec.bundleConfig.archiveType || 'zip'
-    };
-
-    // Add annotation type if specified
-    if (spec.bundleConfig.annotationType) {
-      bundleRequest.annotationType = spec.bundleConfig.annotationType;
-    }
-
-    // Build request headers
-    var requestHeaders = {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json'
-    };
-
-    if (window.App && window.App.authorizationToken) {
-      requestHeaders['Authorization'] = window.App.authorizationToken;
-    }
-
-    topic.publish('/Download/started', {
-      type: 'bundle',
-      spec: spec
-    });
-
-    xhr.post(BUNDLER_API_URL + '/genome/', {
-      data: JSON.stringify(bundleRequest),
-      headers: requestHeaders,
-      handleAs: 'json',
-      timeout: 60000 // 1 minute timeout for job submission
-    }).then(function (response) {
-      // Bundle service returns a job ID or direct download link
-      if (response.downloadUrl) {
-        // Direct download available
-        window.location.href = response.downloadUrl;
-
-        topic.publish('/Download/completed', {
-          type: 'bundle',
-          spec: spec,
-          downloadUrl: response.downloadUrl
-        });
-
-        deferred.resolve({
-          success: true,
-          method: 'bundle-direct',
-          downloadUrl: response.downloadUrl
-        });
-      } else if (response.jobId) {
-        // Async job submitted
-        topic.publish('/Download/jobSubmitted', {
-          type: 'bundle',
-          spec: spec,
-          jobId: response.jobId
-        });
-
-        deferred.resolve({
-          success: true,
-          method: 'bundle-async',
-          jobId: response.jobId,
-          message: 'Bundle job submitted. You will be notified when ready.'
-        });
-      } else {
-        deferred.reject(new Error('Invalid bundle service response'));
-      }
-    }, function (err) {
-      topic.publish('/Download/error', {
-        type: 'bundle',
         spec: spec,
         error: err
       });
@@ -876,7 +864,6 @@ define([
      *   - totalCount: Total record count
      *   - filename: Optional filename override
      *   - fastaConfig: FASTA configuration { defLineFields, delimiter }
-     *   - bundleConfig: Bundle configuration { fileTypes, annotationType, archiveType }
      * @param {Object} options - Execution options
      *   - forceServerSide: Always use server-side
      *   - forceClientSide: Always use client-side
@@ -912,13 +899,8 @@ define([
       }
 
       // Determine download strategy
-      var isBundle = format.category === 'package' || spec.bundleConfig;
       var isLargeDataset = spec.totalCount && spec.totalCount > CLIENT_SIDE_LIMIT;
       var preferServerSide = format.serverSide !== false;
-
-      if (isBundle) {
-        return executeBundleDownload(spec);
-      }
 
       if (options.forceClientSide) {
         if (isLargeDataset) {
@@ -937,6 +919,15 @@ define([
       }
 
       return executeClientSideDownload(spec, options.progressCallback);
+    },
+
+    /**
+     * A curl command equivalent to this download.
+     * @param {Object} spec - the same spec execute() takes
+     * @returns {string}
+     */
+    buildCurlCommand: function (spec) {
+      return buildCurlCommand(spec);
     },
 
     /**

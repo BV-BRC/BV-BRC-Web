@@ -20773,7 +20773,7 @@ if (typeof module !== "undefined" && module.exports) {
  *  Created by czmasek on 7/7/2016.
  */
 
-// v 1.1.7
+// v 1.1.9
 // 2019-05-16
 //
 // phyloxml.js is a JavaScript program for reading (SAX style parser)
@@ -20991,6 +20991,13 @@ if (typeof module !== "undefined" && module.exports) {
     var SEQUENCE_ID_SOURCE_ATTR = 'id_source';
     var SEQUENCE_ID_REF_ATTR = 'id_ref';
     var SEQUENCE_TYPE_ATTR = 'type';
+    // The children of a <sequence>, in the order phyloXML's schema states
+    // for them. A file that has them in another order is not phyloXML, and
+    // is refused (since 1.1.9), as a validating reader refuses it. Only the
+    // ORDER is judged: an element the schema allows once and the file has
+    // twice is still read (the later one is kept), as before.
+    var SEQUENCE_CHILD_ORDER = ['symbol', 'accession', 'name', 'gene_name', 'location', 'mol_seq', 'uri',
+        'annotation', 'cross_references', 'domain_architecture'];
     var SEQUENCE_SYMBOL = 'symbol';
     var SEQUENCE_NAME = 'name';
     var SEQUENCE_GENE_NAME = 'gene_name';
@@ -21066,6 +21073,11 @@ if (typeof module !== "undefined" && module.exports) {
     var _phylogeny = null;
     var _cladeStack = null;
     var _tagStack = null;
+    // for each <sequence> that is open: the place, in SEQUENCE_CHILD_ORDER,
+    // of the last of its children seen
+    var _sequenceChildPlaces = [];
+    // lines of the source before what the sax parser is given
+    var _linesBefore = 0;
     var _objectStack = null;
 
     // --------------------------------------------------------------
@@ -21540,7 +21552,28 @@ if (typeof module !== "undefined" && module.exports) {
     // --------------------------------------------------------------
     // Functions for SAX parser
     // --------------------------------------------------------------
+    // A child of a <sequence> that comes after one the schema puts behind it.
+    // Children the schema does not name are none of this check's business.
+    function checkSequenceChildOrder(name, saxParser) {
+        var place = SEQUENCE_CHILD_ORDER.indexOf(name);
+        var last = _sequenceChildPlaces[_sequenceChildPlaces.length - 1];
+        if (place < 0 || last === undefined) {
+            return;
+        }
+        if (place < last) {
+            // sax counts lines from 0; a stream hands its parser on as _parser
+            var p = saxParser && (saxParser._parser || saxParser);
+            var where = (p && typeof p.line === 'number') ? ' (line ' + (p.line + 1 + _linesBefore) + ')' : '';
+            throw new PhyloXmlError('phyloXML: <' + name + '> must come before <' + SEQUENCE_CHILD_ORDER[last]
+                + '> in <' + SEQUENCE + '>' + where + '; the order is ' + SEQUENCE_CHILD_ORDER.join(', '));
+        }
+        _sequenceChildPlaces[_sequenceChildPlaces.length - 1] = place;
+    }
+
     function phyloxmlOnopentag(tag) {
+        if (_tagStack.peek() === SEQUENCE) {
+            checkSequenceChildOrder(tag.name, this);
+        }
         _tagStack.push(tag.name);
         switch (tag.name) {
             case CLADE:
@@ -21602,6 +21635,7 @@ if (typeof module !== "undefined" && module.exports) {
                 newReference(tag);
                 break;
             case SEQUENCE:
+                _sequenceChildPlaces.push(-1);
                 newSequence(tag);
                 break;
             case SEQUENCE_RELATION:
@@ -21624,6 +21658,9 @@ if (typeof module !== "undefined" && module.exports) {
     }
 
     function phyloxmlOnclosetag(tag) {
+        if (tag === SEQUENCE) {
+            _sequenceChildPlaces.pop();
+        }
         if (tag === CLADE) {
             _tagStack.pop();
             _objectStack.pop();
@@ -21849,6 +21886,7 @@ if (typeof module !== "undefined" && module.exports) {
         _cladeStack = new Stack();
         _tagStack = new Stack();
         _objectStack = new Stack();
+        _sequenceChildPlaces = [];
     }
 
     function phyloxmlOnClosetagSanityCheck() {
@@ -22234,8 +22272,14 @@ if (typeof module !== "undefined" && module.exports) {
                 var a = {};
                 a[PROTEINDOMAIN_FROM_ATTR] = d.from;
                 a[PROTEINDOMAIN_TO_ATTR] = d.to;
+                // phyloXML makes the confidence optional. A domain without one
+                // is saved as -1, the desktop's own sentinel (forester's
+                // ProteinDomain.CONFIDENCE_DEFAULT, written -1.0 and, since its
+                // 0.11.195, read back as "no confidence"), so the file round-trips
+                // through either program; 1.1.5 to 1.1.7 wrote 0, the best
+                // possible E-value, and one round trip made "unknown" "certain".
                 a[PROTEINDOMAIN_CONFIDENCE_ATTR] = (typeof d.confidence === 'number' && isFinite(d.confidence))
-                    ? d.confidence : 0;
+                    ? d.confidence : -1;
                 a[PROTEINDOMAIN_ID_ATTR] = d.id;
                 var name = (d.name === undefined || d.name === null) ? '' : String(d.name);
                 x += ind + '<' + PROTEINDOMAIN;
@@ -22518,6 +22562,7 @@ if (typeof module !== "undefined" && module.exports) {
     phyloXml.parseAsync = function (stream, parseOptions) {
         _phylogenies = [];
         startNewPhylogeny();
+        _linesBefore = 0;
         var sax_parser = sax.createStream(true, parseOptions);
         addPhyloxmlParserEvents(sax_parser);
         stream.pipe(sax_parser);
@@ -22546,6 +22591,9 @@ if (typeof module !== "undefined" && module.exports) {
      * @returns {*} - Array of phylogentic tree objects.
      */
     phyloXml.parse = function (source, parseOptions) {
+        // the lines cut off before the first character still count: an error
+        // names the line of the FILE
+        var head = source ? source.toString().match(/^\s*/)[0] : '';
         source && ( source = source.toString().trim());
 
         if (!source) {
@@ -22554,6 +22602,7 @@ if (typeof module !== "undefined" && module.exports) {
 
         _phylogenies = [];
         startNewPhylogeny();
+        _linesBefore = head.split('\n').length - 1;
         var sax_parser = sax.parser(true, parseOptions);
         addPhyloxmlParserEvents(sax_parser);
 
@@ -26859,7 +26908,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
  *
  */
 
-// v 3.28.0
+// v 3.29.0
 // 2026-09-17
 //
 // forester.js is a general suite for dealing with phylogenetic trees.
@@ -26946,7 +26995,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     // concatenates its own bundle can pair them from different releases, and
     // until this constant nothing could tell. Bumped with the other four
     // places; test/visualization_test.js holds all five together.
-    forester.VERSION = '3.28.0';
+    forester.VERSION = '3.29.0';
 
 
     /**
@@ -28602,6 +28651,11 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     //               values as the tree has tips is an identifier and is
     //               refused; a NUMERIC one is kept, because a measurement
     //               is naturally one value per sample.
+    //   date        a field whose name has the word "date" or "month"
+    //               (Collection Date, Date Added, Year Month, Nextstrain's
+    //               date) is a measurement or nothing: offered when every
+    //               value is a number (a year, a num_date decimal year),
+    //               refused as a category (VIS_DATE_WORD_RE below).
     //   coverage    a field on fewer than 2/3 of the tips is SPARSE: offered,
     //               ranked after everything dense, never opening a tree that
     //               has anything denser. Database exports are always patchy,
@@ -28700,6 +28754,30 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     // GenomeID, genomeId and Feature_ID while leaving every one of those
     // alone.
 
+    // A DATE is a measurement or nothing. Matched on the displayed name like
+    // the rules above (the word "date" or "month", singular or plural:
+    // Collection Date, Date Added, Date Submitted, Sampling Date, Nextstrain's
+    // date, BV-BRC's Year Month), but applied only once the values are known,
+    // because the verdict depends on
+    // them: a field whose every value is a number -- a year, Nextstrain's
+    // num_date decimal year, which the readers write for Color-by on purpose
+    // -- is a measurement like Year and is offered as one; anything else is
+    // refused. The same shape as the uniqueness rule, which also refuses
+    // categories only. Why refuse the category at all: database dates mix
+    // "2016", "Jan-2006", "14-Jun-2013" and "unknown" and are missing on a
+    // third of the tips (BV-BRC's Collection_Date on every family tree), so a
+    // colour per spelling says nothing, and a record date -- the day a
+    // sequence entered a build -- repeats well enough to OPEN a tree
+    // (date_added on a Nextstrain enterovirus build, 11 values, 94% covered).
+    // The words are anchored, so Updated, Dated, Candidate, Datetime and
+    // Monthly are untouched; Year alone is not a date word (a year is the
+    // measurement), nor is a season ("15-16"). Christian, 2026-10-20:
+    // "'Collection_Date' is something which should never be offered for
+    // visualization"; the rule generalised to every date, as text, on his
+    // choice; then "Year_Month should go too!!" -- a date at month
+    // resolution ("2020_03"), hence the second word.
+    const VIS_DATE_WORD_RE = /(^| )(dates?|months?)( |$)/;
+
     // Offered, but never the tree's OPENING visualization unless it is the
     // only thing on offer. "In-Group" and "Out-Group" say which tips were the
     // study set and which were there to root it -- a fact about the ANALYSIS,
@@ -28748,6 +28826,47 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
 
     function visDeprioritizedRef(ref) {
         return matchesAny(VIS_DEPRIORITIZED_WORD_RES, visNameWords(ref));
+    }
+
+    function visDateRef(ref) {
+        return VIS_DATE_WORD_RE.test(visNameWords(ref));
+    }
+
+    // A property NAMED for a taxonomic rank above species. Its local name, in
+    // any namespace, folded as a rank is (rankKey: case, spaces, hyphens,
+    // underscores, dots -- "Sub-Genus", "sub_genus" and "Subgenus" are one;
+    // "ssp" is subspecies), is one of forester.TAXONOMIC_RANKS placed before
+    // "species": domain .. family, subfamily, .. genus, subgenus, section,
+    // subsection, superspecies. Species and everything below it are not
+    // (subspecies, strain, serotype, variety: groupings within a species),
+    // nor are a file's own clade or lineage schemes (ird:H5Clade,
+    // vipr:PANGO_Lineage, clade_membership -- ranks of their own for the
+    // Clades-by-rank feature, within-species groupings here), nor the
+    // element slots (a <taxonomy>'s scientific name is not a rank). Such a
+    // field leads the Color-by menu (Christian, 2026-10-27: "High priority:
+    // taxonomic ranks above species (i.e. subgenus and higher). Low priority:
+    // everything else. Within the two priorities ... keep the current
+    // approach"; the same rule in the desktop) -- when the data let it, see
+    // `high` below.
+    //
+    // Six botanical names are left out of THIS test, not of the vocabulary
+    // (his decision, 2026-10-27): superdivision, division, subdivision,
+    // infradivision, section, subsection. No virus, bacterial or animal tree
+    // carries them as taxonomy, and two are ordinary metadata words -- a
+    // Nextstrain build's "division" is a state or province (country >
+    // division > location, on every ncov and flu build), and led the Color
+    // menu of the hMPV build as a rank. The Clades-by-rank chooser still
+    // lists them when a tree names one.
+    const VIS_RANK_NOT_PRIORITIZED = Object.assign(Object.create(null), {superdivision: true, division: true,
+        subdivision: true, infradivision: true, section: true, subsection: true});
+
+    function visRankAboveSpecies(ref) {
+        if (typeof ref !== 'string') {
+            return false;
+        }
+        let key = rankKey(propertyLocalName(ref));
+        return key !== '' && RANK_INDEX[key] !== undefined && RANK_INDEX[key] < RANK_INDEX.species
+            && !VIS_RANK_NOT_PRIORITIZED[key];
     }
 
     // ---- display normalization --------------------------------------------
@@ -29058,6 +29177,11 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
             let numeric = values.every(function (v) {
                 return VIS_NUMERIC_RE.test(v);
             });
+            // a date or month as text is refused whatever its distribution;
+            // as numbers it goes on as a measurement (VIS_DATE_WORD_RE)
+            if (!numeric && s.kind === 'property' && visDateRef(s.ref)) {
+                return;
+            }
             if (numeric) {
                 // "1", "1.0" and "+1" are one value. Group the spellings by
                 // the number they denote; the representative is the SHORTEST
@@ -29206,6 +29330,20 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
                 nearUnique: nearUnique,
                 sparse: sparse,
                 deprioritized: visDeprioritizedRef(s.ref || id),
+                // HIGH priority: a property named for a rank above species
+                // (visRankAboveSpecies) that the data do not demote -- not
+                // sparse, not near-unique, and NOT numeric: a rank is names
+                // by nature, so a rank-named column of numbers (a joined
+                // table's family of NCBI tax ids, an "order" of 1, 2, 3) is
+                // a measurement like any other and must not open the tree as
+                // a gradient of ids (the desktop's code review, 2026-10-27).
+                // Measured on 329 family trees (2026-10-27): without the
+                // sparse half, 40 trees would have opened on a Genus carried
+                // by 4 of 41 tips over a Host on 40 of them. A high candidate
+                // sorts before every low one; what OPENS the tree is
+                // unchanged (openingVisualization), so a wide Genus leads the
+                // menu and still does not open.
+                high: s.kind === 'property' && !numeric && !sparse && !nearUnique && visRankAboveSpecies(s.ref),
                 shape: distinct <= VIS_MAX_SHAPE_CATEGORIES
             });
         });
@@ -29220,15 +29358,19 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
             }
         });
 
-        // Best first: clean categorical fields, then EVERY numeric field, then
-        // the wide categoricals (offered, never leading), then the
-        // deprioritized ones, then the sparse, and last the barely-repeating
-        // wide ones -- within each tier by score, ties alphabetically. What
-        // OPENS the tree is openingVisualization below: the first entry that
-        // is not wide. So tiers 0, 1, 3 and 4 can open a tree, each only when
-        // nothing above it exists, and tiers 2 and 5 never do -- a wide field
-        // above an In-Group does not stop the In-Group from opening the tree,
-        // it just precedes it in the menu.
+        // Two priorities, then the tiers. Every HIGH candidate (a rank above
+        // species, not sparse, not near-unique: `high` above) comes before
+        // every low one; inside each priority the order is the same as it
+        // always was. Best first: clean categorical fields, then EVERY
+        // numeric field, then the wide categoricals (offered, never leading),
+        // then the deprioritized ones, then the sparse, and last the
+        // barely-repeating wide ones -- within each tier by score, ties
+        // alphabetically. What OPENS the tree is openingVisualization below:
+        // the first entry that is not wide. So tiers 0, 1, 3 and 4 can open a
+        // tree, each only when nothing above it exists, and tiers 2 and 5
+        // never do -- a wide field above an In-Group does not stop the
+        // In-Group from opening the tree, it just precedes it in the menu;
+        // and a wide Genus leads the menu without opening the tree.
         function tierOf(c) {
             if (c.nearUnique) {
                 return 5;
@@ -29252,6 +29394,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
             return c.wide ? 2 : 0;
         }
         candidates.sort(function (a, b) {
+            if (a.high !== b.high) {
+                return a.high ? -1 : 1;
+            }
             let ta = tierOf(a);
             let tb = tierOf(b);
             if (ta !== tb) {
@@ -29799,12 +29944,29 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     // "phylogeny"> as a direct child of <phylogeny>. Its value (FigureSpec
     // on the desktop) is "v1;key=value;..." with every value escaped
     // (PropertyTextCodec): \\ \t \n \r, \_ a space, \p "|", \s "~",
-    // \c ";", \e "=". columns= is a "|" list of ref~TYPE~SHAPE~normalized.
+    // \c ";", \e "=". columns= is a "|" list of ref~TYPE~SHAPE~normalized;
+    // labelprops= a "|" list of refs; colorby= a field's ref ("" while off);
+    // layout=, displaytype= and labeldirection= the desktop's enum names;
+    // show.<DisplayOption>= one of its display switches, "true" (case aside)
+    // on and any other value off, as Boolean.parseBoolean reads it there.
     // Only a direct child of <phylogeny> counts (Christian, 2026-09-30: "a
     // hard break"): desktops 0.11.117 to 0.11.172 wrote it on the root clade,
     // and such a copy is ignored here and dropped on the way out, as the
     // desktop does. An unknown version is no figure; unknown keys are ignored.
     forester.FIGURE_REF = 'aptx:figure';
+
+    // The desktop's layout and display-type names a figure may carry, as the
+    // viewer's own words. A name this viewer has no layout for (EURO_STYLE,
+    // ROUNDED, TRIANGULAR: the desktop's other rectangular-family layouts)
+    // reads as unsaid, so the default decides, as an unknown name does there.
+    const FIGURE_LAYOUTS = {RECTANGULAR: 'rectangular', CIRCULAR: 'circular', UNROOTED: 'unrooted'};
+    const FIGURE_DISPLAYS = {CLADOGRAM: 'cladogram', ALIGNED_PHYLOGRAM: 'aligned', UNALIGNED_PHYLOGRAM: 'phylogram'};
+    const FIGURE_LABEL_DIRECTIONS = {HORIZONTAL: 'horizontal', RADIAL: 'radial'};
+    const FIGURE_GENE_LABELS = ['none', 'genes', 'legend'];
+
+    function figureName(table, value) {
+        return Object.prototype.hasOwnProperty.call(table, value) ? table[value] : null;
+    }
 
     forester.unescapeFigureValue = function (v) {
         const map = {'\\': '\\', 't': '\t', 'n': '\n', 'r': '\r', '_': ' ', 'p': '|', 's': '~', 'c': ';', 'e': '='};
@@ -29813,8 +29975,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
         });
     };
 
-    // {columns: [{ref, type, shape, normalized}]} from the tree's figure, or
-    // null when it has none (or one this version cannot read).
+    // {columns: [{ref, type, shape, normalized}], labelProps, show, colorBy,
+    // layout, display, labelDirection, geneAnchor, geneFamily, geneLabels} from the tree's figure, or null when
+    // it has none (or one this version cannot read).
     forester.readFigure = function (tree) {
         let props = tree && Array.isArray(tree.properties) ? tree.properties : [];
         let p = props.find(function (q) {
@@ -29829,8 +29992,17 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
         }
         // labelProps: the properties the label shows, in order (null when the
         // figure does not say, [] when it says none); show: the desktop's
-        // display switches by DisplayOption name ("show.SHOW_PROPERTIES=true")
-        let figure = {columns: [], labelProps: null, show: {}};
+        // display switches by DisplayOption name ("show.SHOW_PROPERTIES=true");
+        // colorBy: the field the desktop coloured by, as its ref (vipr:Genus, or
+        // a built-in slot's id such as tax:code), '' while Color by was off,
+        // null when the figure does not say; layout: 'rectangular', 'circular'
+        // or 'unrooted'; display: 'cladogram', 'aligned' or 'phylogram' (the
+        // desktop's displaytype, its phylogram tri-state); labelDirection:
+        // 'horizontal' or 'radial' (the radial layouts' label direction, which
+        // the desktop writes for a radial figure only); each null when the
+        // figure does not say or names one this viewer has not
+        let figure = {columns: [], labelProps: null, show: {}, colorBy: null, layout: null, display: null,
+            labelDirection: null, geneAnchor: null, geneFamily: null, geneLabels: null};
         parts.slice(1).forEach(function (kv) {
             let at = kv.indexOf('=');
             if (at < 1) {
@@ -29844,8 +30016,48 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
                 });
                 return;
             }
-            if (key.indexOf('show.') === 0 && (value === 'true' || value === 'false')) {
-                figure.show[key.substring(5)] = value === 'true';
+            if (key.indexOf('show.') === 0) {
+                // a key with any value names the switch: "true" (case aside) is
+                // on, anything else (an empty value included) off, as the
+                // desktop's Boolean.parseBoolean reads it
+                figure.show[key.substring(5)] = value.toLowerCase() === 'true';
+                return;
+            }
+            if (key === 'colorby') {
+                figure.colorBy = value;
+                return;
+            }
+            if (key === 'layout') {
+                figure.layout = figureName(FIGURE_LAYOUTS, value);
+                return;
+            }
+            if (key === 'displaytype') {
+                figure.display = figureName(FIGURE_DISPLAYS, value);
+                return;
+            }
+            if (key === 'labeldirection') {
+                figure.labelDirection = figureName(FIGURE_LABEL_DIRECTIONS, value);
+                return;
+            }
+            // the gene track (its switch is show.SHOW_GENES), in this viewer's
+            // own config words, which the desktop writes: the anchor ('auto',
+            // 'none' or a family ref), the family namespace ('auto' or a
+            // prefix), what names the genes ('none', 'genes', 'legend'; another
+            // word is not read, as the desktop leaves it alone)
+            // the last of a repeated key stands, read or not; 'auto' and
+            // 'none' are read case aside, a ref or a namespace as written
+            if (key === 'geneanchor' || key === 'genefamily') {
+                let named = value.trim();
+                let word = named.toLowerCase();
+                if (word === 'auto' || (word === 'none' && key === 'geneanchor')) {
+                    named = word;
+                }
+                figure[key === 'geneanchor' ? 'geneAnchor' : 'geneFamily'] = named.length > 0 ? named : null;
+                return;
+            }
+            if (key === 'genelabels') {
+                let mode = value.trim().toLowerCase();
+                figure.geneLabels = FIGURE_GENE_LABELS.indexOf(mode) >= 0 ? mode : null;
                 return;
             }
             if (key !== 'columns') {
@@ -31260,12 +31472,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
         return q ? {url: INTERPRO_SEARCH + encodeURIComponent(q) + '/', exact: false} : null;
     };
 
-    // A domain's E-value for display. It spans many orders of magnitude, so a
-    // small one keeps its exponent; the count of significant digits is the
-    // only thing normalized, because a scan writes 7.2E-117 and 1E-6 and a
-    // readout that mixed those forms would read as two different measures.
+    // A domain's E-value for display, or null when it has none (missing, not
+    // a number, or negative: the desktop's -1.0 for "no confidence"). It spans
+    // many orders of magnitude, so a small one keeps its exponent; the count
+    // of significant digits is the only thing normalized, because a scan
+    // writes 7.2E-117 and 1E-6 and a readout that mixed those forms would
+    // read as two different measures.
     forester.domainEvalueText = function (e) {
-        if (typeof e !== 'number' || !isFinite(e)) {
+        if (typeof e !== 'number' || !isFinite(e) || e < 0) {
             return null;
         }
         if (e === 0) {
@@ -34350,13 +34564,16 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
                 ys.push(div);
             }
         });
+        // what the dates MEAN (their unit), never the axis: a root-to-tip
+        // tree is no time tree and gets no axis, and its dates are years all
+        // the same
         let info = forester.timeAxisInfo(treeRoot);
         // a root-to-tip tree has no dated pair to read the direction off:
         // its dates are calendar dates unless their unit says ages
-        let forward = rootToTip ? info.type !== 'geologic' : timeIncreasesTowardTips(treeRoot);
+        let forward = rootToTip ? info.dateUnit !== 'geologic' : timeIncreasesTowardTips(treeRoot);
         // calendar years: the dates' unit says so, or they were read off the
         // tips' names, which carry no other kind of date
-        let calendar = forward && (info.type === 'calendar' || (rootToTip && info.type === null && fromNames > 0));
+        let calendar = forward && (info.dateUnit === 'calendar' || (rootToTip && info.dateUnit === null && fromNames > 0));
         let root = {node: top, date: auspiceNodeDate(top), div: divOf(top)};
         let fit = forester.clockRegression(xs, ys);
         if (fit) {
@@ -34975,8 +35192,16 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
 
     // The drawable domains of an architecture, in from order (equal froms
     // keep file order). A malformed domain -- a coordinate missing or not an
-    // integer, to <= from, no E-value -- is left out and counted, never
-    // fatal; the caller reports the count once.
+    // integer, to <= from -- is left out and counted, never fatal; the
+    // caller reports the count once. The E-value is OPTIONAL: a domain whose
+    // confidence is missing, not a number or negative is kept with `evalue`
+    // null, which every threshold admits and no readout names. That is the
+    // desktop's rule since its 0.11.195 (it saves a domain without one as
+    // -1.0, reads a missing, unreadable or negative value back as "no
+    // confidence", and draws with confidence <= threshold, which -1 always
+    // passes); until 2026-10-30 such a domain was counted as malformed here
+    // and never drawn, the desktop's rule before. An explicit 0 is a score,
+    // the best there is.
     forester.domainArchitectureDomains = function (da) {
         let domains = [];
         let ignored = 0;
@@ -34984,10 +35209,17 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
             let from = domainNumber(d.from);
             let to = domainNumber(d.to);
             let e = domainNumber(d.confidence);
-            if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from || !isFinite(e)) {
+            if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from) {
                 ignored++;
                 return;
             }
+            if (isNaN(e) || e < 0) {
+                e = null;
+            }
+            // +Infinity stays a number, as the desktop keeps it (Java reads
+            // "Infinity"): no threshold admits it. No valid file carries it --
+            // the schema's spelling is INF, which the parser refuses -- so
+            // that phyloxml saves it as -1 is a limit, not a path.
             // `id` is phyloXML's optional domain identifier, which for a Pfam
             // scan is the accession (PF00931). Carried through because the
             // hover readout links to the entry with it when it is there, and
@@ -35037,6 +35269,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     // preorder, or an array of tips in DISPLAY order -- the legend reads
     // the way the eye goes down the tree, which a ladderized display does
     // not do in data order.
+    // Over the threshold: a domain with an E-value above it. A domain with
+    // none (evalue null) is admitted by every threshold, the desktop's rule
+    // (its -1.0 passes confidence <= threshold); said here, not left to how
+    // null compares with a number.
+    function domainOverThreshold(d, T) {
+        return d.evalue !== null && d.evalue > T;
+    }
+
     forester.domainSummary = function (tips, exponent) {
         let T = forester.domainEvalueThreshold(exponent);
         let counts = Object.create(null);
@@ -35058,7 +35298,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
                 return;
             }
             forester.domainArchitectureDomains(da).domains.forEach(function (d) {
-                if (d.evalue > T) {
+                if (domainOverThreshold(d, T)) {
                     return;
                 }
                 boxes++;
@@ -35089,7 +35329,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
         let T = forester.domainEvalueThreshold(exponent);
         let boxes = [];
         forester.domainArchitectureDomains(da).domains.forEach(function (d) {
-            if (d.evalue > T) {
+            if (domainOverThreshold(d, T)) {
                 return;
             }
             let w = d.length * f;
@@ -35301,18 +35541,24 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
         return out;
     };
 
-    // A gene's family in a namespace: its first annotation ref there, in
-    // full ("pgfam:PGF_00019355"), or null.
+    // A gene's family in a namespace: its annotation ref there, in full
+    // ("pgfam:PGF_00019355"), or null. Of several in one namespace the
+    // smallest by code unit, wherever the file lists it: the desktop keeps a
+    // sequence's annotations sorted (Java's String.compareTo, the same
+    // order), so both programs name the same family, and the order of a
+    // file's lines does not decide a gene's colour.
     forester.geneFamilyOf = function (gene, ns) {
         if (!ns) {
             return null;
         }
+        let family = null;
         for (let i = 0; i < gene.refs.length; ++i) {
-            if (forester.annotationNamespace(gene.refs[i]) === ns) {
-                return gene.refs[i];
+            let ref = gene.refs[i];
+            if (forester.annotationNamespace(ref) === ns && (family === null || ref < family)) {
+                family = ref;
             }
         }
-        return null;
+        return family;
     };
 
     // Which families could anchor the rows: for each, the regions carrying
@@ -35583,11 +35829,17 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
         return {names: names, legend: legend, singletons: singles, unfamilied: unfamilied};
     };
 
-    // Where a click on a gene goes: its BV-BRC feature page for a BV-BRC /
-    // PATRIC accession (fig|...), NCBI's protein page for a GenBank / RefSeq
-    // one; nowhere otherwise.
+    // Where a click on a gene goes: its BV-BRC feature page for a feature id
+    // (fig|genome.version.type.number) under a BV-BRC / PATRIC source, or
+    // for any fig|... value under another source or none; its UniProt entry for a UniProt one (as
+    // the desktop and this viewer's own "Open Sequence DB" do; through
+    // 3.28.0 NCBI's protein page, which carries Swiss-Prot only), NCBI's
+    // protein page for a GenBank / RefSeq one; nowhere otherwise.
     const BVBRC_FEATURE = 'https://www.bv-brc.org/view/Feature/';
+    const BVBRC_SOURCE = /^\s*(bv[-_]?brc|patric)\s*$/;
+    const BVBRC_FEATURE_ID = /^fig\|\d+\.\d+\.[A-Za-z_]+\.\d+$/;
     const NCBI_PROTEIN = 'https://www.ncbi.nlm.nih.gov/protein/';
+    const UNIPROT_ENTRY = 'https://www.uniprot.org/uniprot/';
 
     forester.geneReference = function (gene) {
         if (!gene || !gene.accession) {
@@ -35598,10 +35850,17 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
         if (v.length === 0) {
             return null;
         }
-        if (/^fig\|/.test(v) || /bv-?brc|patric/.test(src)) {
+        // under BV-BRC's own name (the whole source, as the desktop compares
+        // it) only a feature id has a page there; any other source, or
+        // none, leaves a fig| value its link
+        if (BVBRC_SOURCE.test(src) ? BVBRC_FEATURE_ID.test(v) : /^fig\|/.test(v)) {
             return {url: BVBRC_FEATURE + encodeURIComponent(v).replace(/%7C/gi, '|'), site: 'BV-BRC'};
         }
-        if (/ncbi|genbank|refseq|uniprot/.test(src)) {
+        if (/uniprot|swiss-?prot|trembl/.test(src)) {
+            // UniProt addresses an entry without its sequence version: Q5UQR0.1 is Q5UQR0
+            return {url: UNIPROT_ENTRY + encodeURIComponent(v.replace(/\.\d+$/, '')), site: 'UniProt'};
+        }
+        if (/ncbi|genbank|refseq/.test(src)) {
             return {url: NCBI_PROTEIN + encodeURIComponent(v), site: 'NCBI'};
         }
         return null;
@@ -35645,6 +35904,516 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
         let length = Number((nice * Math.pow(10, k)).toPrecision(2));
         let u = typeof unit === 'string' ? unit.trim() : '';
         return {length: length, label: String(length) + (u ? ' ' + u : ''), px: length * pxPerUnit};
+    };
+
+    // --------------------------------------------------------------
+    // Taxonomic ranks: clades by rank
+    // --------------------------------------------------------------
+    // The model behind "Colorize subtrees" and "Annotate clades" by a
+    // taxonomic rank (the desktop's Tools > Colorize Subtrees via Taxonomic
+    // Rank and Annotate Clades by Rank), on what the FILE says and nothing
+    // else: no database is asked, no annotation is corrected or inferred
+    // (Christian, 2026-10-19: "we should not be in the business of
+    // _correcting_ annotations").
+    //
+    // Three sources name a tip's taxon at a rank, in this order:
+    //   1. its own <taxonomy> element at exactly that rank (the scientific
+    //      name, else the common name, else the code);
+    //   2. a property whose ref's LOCAL name (after the namespace colon) is
+    //      the rank, in ANY namespace -- vipr:Genus, repseq:family,
+    //      BVBRC:species, ncbi:genus, tol:Domain -- with a non-blank value.
+    //      The desktop reads ncbi: and gtdb: only; a BV-BRC tree keeps its
+    //      ranks under its own prefixes, so here every namespace counts;
+    //   3. the nearest ancestor that itself names a taxon at that rank
+    //      (1 or 2 on the ancestor): the file's word about the clade.
+    // An internal node is read for its OWN taxon only (1 or 2), as the
+    // ancestor of source 3; an internal annotation never outvotes the tips.
+    //
+    // Then every maximal subtree whose placed tips all name one taxon is a
+    // CLADE of that taxon; a paraphyletic taxon is several clades. A tip
+    // the file places at no taxon does not vote (his decision, 2026-10-19;
+    // the desktop's rule is stricter: an unplaced tip keeps its clade mixed
+    // unless the clade's own annotation names the taxon). Taxa are matched
+    // by name, trimmed and case-insensitively; the first spelling met is the
+    // one shown.
+
+    // The ranks in Linnaean order: phyloXML's rank vocabulary less "other"
+    // and "unknown" down to species, in the desktop's order
+    // (TaxonomyUtil.TAXONOMY_RANKS_LIST, section and subsection moved to
+    // their place under the genus), then the TERMS BELOW SPECIES viruses and
+    // microbes are grouped by (Christian, 2026-10-19, his list: "strain",
+    // "substrain" and "isolate" are NOT ranks here, a strain being one tip).
+    // These are not a strict hierarchy across viruses; their order decides
+    // only the chooser's listing and the automatic default. A rank outside
+    // the list is still a rank when a <taxonomy> names it, listed after
+    // these alphabetically; a property is a rank only by this list or by
+    // the clade / lineage rule (propertyRank).
+    forester.TAXONOMIC_RANKS = ['domain', 'superkingdom', 'kingdom', 'subkingdom', 'branch', 'infrakingdom',
+        'superphylum', 'phylum', 'subphylum', 'infraphylum', 'microphylum', 'superdivision', 'division',
+        'subdivision', 'infradivision', 'superclass', 'class', 'subclass', 'infraclass', 'superlegion', 'legion',
+        'sublegion', 'infralegion', 'supercohort', 'cohort', 'subcohort', 'infracohort', 'superorder', 'order',
+        'suborder', 'infraorder', 'superfamily', 'family', 'subfamily', 'supertribe', 'tribe', 'subtribe',
+        'infratribe', 'genus', 'subgenus', 'section', 'subsection', 'superspecies', 'species',
+        'subspecies', 'variety', 'subvariety', 'form', 'subform', 'forma specialis', 'cultivar',
+        'biovar', 'serovar', 'pathovar', 'morphovar', 'serogroup', 'serotype', 'genogroup', 'genotype',
+        'subgenotype', 'type', 'subtype', 'clade', 'subclade', 'lineage', 'sublineage', 'variant'];
+
+    // A rank's KEY is its name folded: lower case, no spaces, hyphens,
+    // underscores or dots ("Sub-Species", "sub_species", "ssp." all read
+    // subspecies); a few abbreviations and Latin spellings fold onto their
+    // term (varietas is variety, forma is form). Refused: none, phyloXML's
+    // "other" / "unknown", and the three his word excluded. The tables have
+    // no prototype: a rank named "constructor" is a rank named constructor.
+    const RANK_ALIASES = Object.assign(Object.create(null), {ssp: 'subspecies', subsp: 'subspecies',
+        'var': 'variety', varietas: 'variety', subvar: 'subvariety', forma: 'form', fsp: 'formaspecialis',
+        formasp: 'formaspecialis', cv: 'cultivar'});
+    const RANK_REFUSED = Object.assign(Object.create(null), {'': true, other: true, unknown: true, strain: true,
+        substrain: true, isolate: true});
+    const RANK_INDEX = Object.create(null);   // key -> place in TAXONOMIC_RANKS
+    const RANK_LABEL = Object.create(null);   // key -> the canonical spelling
+
+    function foldRank(rank) {
+        return typeof rank === 'string' ? rank.trim().toLowerCase().replace(/[\s_.-]+/g, '') : '';
+    }
+
+    // Folded and aliased, refused or not: what compareRanks orders by.
+    function rankFold(rank) {
+        let k = foldRank(rank);
+        return RANK_ALIASES[k] || k;
+    }
+
+    forester.TAXONOMIC_RANKS.forEach(function (name, i) {
+        RANK_INDEX[foldRank(name)] = i;
+        RANK_LABEL[foldRank(name)] = name;
+    });
+
+    // A rank's key; '' when it is none, or refused.
+    function rankKey(rank) {
+        let k = rankFold(rank);
+        return RANK_REFUSED[k] ? '' : k;
+    }
+    forester.rankKey = rankKey;
+
+    // A property's local name: after the last colon, trimmed. What the
+    // rank readers key and label by.
+    function propertyLocalName(ref) {
+        return ref.substring(ref.lastIndexOf(':') + 1).trim();
+    }
+
+    // The key of a clade or lineage naming scheme of the file's own: ends in
+    // the word, a level suffix allowed (h5clade, globalh1clade, pangolineage,
+    // pangolineagel1); Nextstrain's clade_membership by name. A name that
+    // merely carries the word (clade_size, lineage_count, clade_color) is a
+    // field, not a rank (his /code-review, 2026-10-19).
+    const RANK_SCHEME = /(clade|lineage)(l?\d+)?$/;
+
+    // The canonical spelling of a listed rank's key ("forma specialis" for
+    // formaspecialis), null for a rank outside the list.
+    forester.rankLabel = function (key) {
+        return RANK_LABEL[key] || null;
+    };
+
+    // Document order: the root first, then each child's subtree in the
+    // file's order. (forester.preOrderTraversal walks children LAST first,
+    // which is the drawing order; a "first spelling met" and a list of
+    // clades read better in the file's own order.)
+    function walkDown(n, fn) {
+        fn(n);
+        if (n.children) {
+            for (let i = 0; i < n.children.length; ++i) {
+                walkDown(n.children[i], fn);
+            }
+        }
+    }
+
+    function eachNode(tree, fn) {
+        if (tree) {
+            walkDown(forester.getTreeRoot(tree), fn);
+        }
+    }
+
+    function taxonText(v) {
+        return typeof v === 'string' ? v.trim() : '';
+    }
+
+    // The rank a property ref names: its local name, lower-cased, when that
+    // is a known rank ("vipr:Genus" -> "genus"); null for any other ref.
+    function propertyRank(ref) {
+        if (typeof ref !== 'string') {
+            return null;
+        }
+        let key = rankKey(propertyLocalName(ref));
+        if (!key) {
+            return null;
+        }
+        if (RANK_INDEX[key] !== undefined) {
+            return key;
+        }
+        // a clade or lineage naming scheme of the file's own (ird:H5Clade,
+        // vipr:PANGO_Lineage_L1, clade_membership) is a rank of its own,
+        // shown under the file's spelling -- when a tip carries it, which
+        // ranksNamed checks; anything else named by a property is a field
+        // for the Color-by, not a rank
+        return (RANK_SCHEME.test(key) || key === 'clademembership') ? key : null;
+    }
+
+    // A node's OWN taxon at `rank` ({name, source: 'taxonomy' | 'property'}),
+    // or null. Sources 1 and 2 above.
+    forester.ownRankTaxon = function (node, rank) {
+        let want = rankKey(rank);
+        if (!node || !want) {
+            return null;
+        }
+        if (node.taxonomies) {
+            for (let i = 0; i < node.taxonomies.length; ++i) {
+                let t = node.taxonomies[i];
+                if (t && rankKey(t.rank) === want) {
+                    let name = taxonText(t.scientific_name) || taxonText(t.common_name) || taxonText(t.code);
+                    if (name) {
+                        return {name: name, source: 'taxonomy'};
+                    }
+                }
+            }
+        }
+        if (node.properties) {
+            for (let i = 0; i < node.properties.length; ++i) {
+                let p = node.properties[i];
+                if (p && propertyRank(p.ref) === want) {
+                    let name = taxonText(p.value);
+                    if (name) {
+                        return {name: name, source: 'property'};
+                    }
+                }
+            }
+        }
+        return null;
+    };
+
+    // A tip's taxon at `rank`: its own, else the nearest ancestor's own
+    // ({name, source: 'taxonomy' | 'property' | 'ancestor'}), or null.
+    forester.tipRankTaxon = function (node, rank) {
+        let own = forester.ownRankTaxon(node, rank);
+        if (own) {
+            return own;
+        }
+        for (let a = node ? node.parent : null; a; a = a.parent) {
+            let t = forester.ownRankTaxon(a, rank);
+            if (t) {
+                return {name: t.name, source: 'ancestor'};
+            }
+        }
+        return null;
+    };
+
+    // Canonical order first, then the rest alphabetically; keys or names,
+    // folded alike ("forma specialis" and formaspecialis sort as one).
+    forester.compareRanks = function (a, b) {
+        let ka = rankFold(a);
+        let kb = rankFold(b);
+        let ia = RANK_INDEX[ka] !== undefined ? RANK_INDEX[ka] : -1;
+        let ib = RANK_INDEX[kb] !== undefined ? RANK_INDEX[kb] : -1;
+        if (ia >= 0 || ib >= 0) {
+            if (ia < 0) {
+                return 1;
+            }
+            if (ib < 0) {
+                return -1;
+            }
+            return ia - ib;
+        }
+        return ka < kb ? -1 : (ka > kb ? 1 : 0);
+    };
+
+    // The ranks the tree names anywhere -- in a <taxonomy>'s rank, or as a
+    // property's local name -- in canonical order: [{rank (the key), label
+    // (the canonical spelling, else the file's first)}]. A scheme of the
+    // file's own named by a property (unlisted: h5clade, clademembership)
+    // counts only when a TIP carries it: the auspice reader's branch labels
+    // (nextstrain:clade_label, internal nodes only) are not a rank of the
+    // tips, and nested as they are they would read as contradictions (his
+    // /code-review, 2026-10-19).
+    function ranksNamed(tree) {
+        let seen = Object.create(null);     // key -> label: the canonical spelling, else the file's first
+        let scheme = Object.create(null);   // key -> named by a property outside the list
+        let onTip = Object.create(null);    // key -> a tip carries it
+        eachNode(tree, function (n) {
+            if (n.taxonomies) {
+                n.taxonomies.forEach(function (t) {
+                    let r = t ? rankKey(t.rank) : '';
+                    if (!r) {
+                        return;
+                    }
+                    if (!(r in seen)) {
+                        seen[r] = forester.rankLabel(r) || String(t.rank).trim();
+                    }
+                    if (!n.children) {
+                        onTip[r] = true;
+                    }
+                });
+            }
+            if (n.properties) {
+                n.properties.forEach(function (p) {
+                    let r = p ? propertyRank(p.ref) : null;
+                    if (!r) {
+                        return;
+                    }
+                    if (!(r in seen)) {
+                        seen[r] = forester.rankLabel(r) || propertyLocalName(p.ref);
+                    }
+                    if (RANK_INDEX[r] === undefined) {
+                        scheme[r] = true;
+                    }
+                    if (!n.children) {
+                        onTip[r] = true;
+                    }
+                });
+            }
+        });
+        return Object.keys(seen).filter(function (k) {
+            return !scheme[k] || onTip[k];
+        }).sort(forester.compareRanks).map(function (k) {
+            return {rank: k, label: seen[k]};
+        });
+    }
+
+    // The ranks worth offering, in canonical order, each with how many tips
+    // it places and how many taxa it names there: [{rank, label, placed,
+    // tips, taxa}] (`rank` the key, `label` what to show). A rank placing no tip is left out, and so is one whose taxa
+    // barely repeat -- more than three taxa per five placed tips, the
+    // Color-by's own near-unique line (a strain field; the species of a
+    // virus tree sampled once or twice per species): its clades would be
+    // single tips, nothing to colour or to mark. The desktop offers every
+    // annotated rank.
+    forester.rankCoverage = function (tree) {
+        let out = [];
+        if (!tree) {
+            return out;
+        }
+        ranksNamed(tree).forEach(function (r) {
+            let placed = 0;
+            let tips = 0;
+            let taxa = Object.create(null);
+            eachNode(tree, function (n) {
+                if (n.children) {
+                    return;
+                }
+                tips++;
+                let t = forester.tipRankTaxon(n, r.rank);
+                if (t) {
+                    placed++;
+                    taxa[t.name.toLowerCase()] = true;
+                }
+            });
+            let distinct = Object.keys(taxa).length;
+            if (placed > 0 && distinct * 5 <= placed * 3) {
+                out.push({rank: r.rank, label: r.label, placed: placed, tips: tips, taxa: distinct});
+            }
+        });
+        return out;
+    };
+
+    // The rank to open the chooser on: among those naming 2 to `maxTaxa`
+    // taxa (a legend's worth), the one naming the MOST -- the finest cut
+    // that still fits a legend, a listed rank or a scheme of the file's own
+    // alike (the joint rule, Christian 2026-10-20, after the cross-run with
+    // the desktop's 0.11.186: it let a listed rank beat a scheme, we the
+    // reverse). A tie goes to the listed rank over a scheme, to the finer
+    // of two listed ranks, to the first met of two schemes. None within
+    // the cap: the rank naming the most taxa of all. Null on an empty
+    // list. From rankCoverage's list, so only an offered rank is ever picked.
+    forester.defaultRank = function (coverage, maxTaxa) {
+        if (!coverage || coverage.length === 0) {
+            return null;
+        }
+        let cap = maxTaxa > 1 ? maxTaxa : 20;
+        let better = function (c, b) {   // c a better default than b?
+            if (!b) {
+                return true;
+            }
+            if (c.taxa !== b.taxa) {
+                return c.taxa > b.taxa;
+            }
+            let ic = RANK_INDEX[c.rank];
+            let ib = RANK_INDEX[b.rank];
+            if ((ic !== undefined) !== (ib !== undefined)) {
+                return ic !== undefined;
+            }
+            return ic !== undefined && ic > ib;
+        };
+        let best = null;
+        coverage.forEach(function (c) {
+            if (c.taxa >= 2 && c.taxa <= cap && better(c, best)) {
+                best = c;
+            }
+        });
+        if (best) {
+            return best.rank;
+        }
+        best = coverage[0];
+        coverage.forEach(function (c) {
+            if (c.taxa > best.taxa) {
+                best = c;
+            }
+        });
+        return best.rank;
+    };
+
+    const RANK_MIXED = {};   // a subtree whose placed tips name two taxa or more
+
+    // The clades of the tree at `rank`:
+    //   clades    [{node, taxon, tips, placed}] -- each maximal subtree whose
+    //             placed tips all name `taxon`, in document order; `tips`
+    //             all the tips under it, `placed` those the file names. The
+    //             subtrees are disjoint. ONE placed tip in a subtree is
+    //             enough to make it pure (the others do not vote), so a
+    //             sparsely annotated tree can be one clade.
+    //   cladeOf   Map: every node inside a clade (its root included) -> that
+    //             clade. A tip the file does not place is in its clade's map
+    //             entry (it is swept in), but not in tipTaxon.
+    //   tipTaxon  Map: placed tip -> its taxon's display name.
+    //   taxa      [{name, tips, clades}], by tips descending then name:
+    //             `tips` the placed tips naming it, `clades` how many clades
+    //             it is split into (2 or more: paraphyletic on this tree).
+    //   conflicts [{node, taxon, tip, tipTaxon}] -- the internal nodes that
+    //             name a taxon at `rank` themselves while a placed tip below
+    //             names another (its own, or a nearer ancestor's): `taxon`
+    //             the node's, `tip` the first such tip in document order,
+    //             `tipTaxon` its taxon. Reported, never corrected: the tips
+    //             decide the clades either way. In document order.
+    //   tips, placed, unplaced   the tree's tip counts.
+    forester.rankClades = function (tree, rank) {
+        let out = {rank: rankKey(rank), clades: [], cladeOf: new Map(), tipTaxon: new Map(), taxa: [],
+            conflicts: [], tips: 0, placed: 0, unplaced: 0};
+        if (!tree || !out.rank) {
+            return out;
+        }
+        let display = Object.create(null);   // taxon key -> the first spelling met
+        let nameOf = function (t) {
+            let k = t.name.toLowerCase();
+            if (!(k in display)) {
+                display[k] = t.name;
+            }
+            return k;
+        };
+        // every placed tip's taxon key, in document order (the display
+        // spelling is the first met)
+        let keyOf = new Map();
+        eachNode(tree, function (n) {
+            if (n.children) {
+                return;
+            }
+            out.tips++;
+            let t = forester.tipRankTaxon(n, rank);
+            if (t) {
+                keyOf.set(n, nameOf(t));
+                out.tipTaxon.set(n, display[keyOf.get(n)]);
+            }
+        });
+        out.placed = out.tipTaxon.size;
+        out.unplaced = out.tips - out.placed;
+        if (out.placed === 0) {
+            return out;
+        }
+        // the taxon each subtree is pure for: its placed tips' one taxon,
+        // RANK_MIXED, or null when it has no placed tip
+        let subtree = new Map();
+        forester.postOrderTraversalAll(forester.getTreeRoot(tree), function (n) {
+            if (!n.children) {
+                subtree.set(n, keyOf.has(n) ? keyOf.get(n) : null);
+                return;
+            }
+            let consensus = null;
+            for (let i = 0; i < n.children.length; ++i) {
+                let s = subtree.get(n.children[i]);
+                if (s === RANK_MIXED || (s !== null && consensus !== null && s !== consensus)) {
+                    consensus = RANK_MIXED;
+                    break;
+                }
+                if (s !== null) {
+                    consensus = s;
+                }
+            }
+            subtree.set(n, consensus);
+        });
+        // the internal annotations the tips contradict: the node names one
+        // taxon, its subtree is not pure for it (another taxon, or mixed).
+        // ONE walk: such nodes are carried down as open entries, and the
+        // first placed tip under one naming another taxon settles it (a
+        // walk per node was quadratic on a tree annotated at every node:
+        // his /code-review, 2026-10-19). Entries in document order.
+        let open = [];
+        (function walk(n) {
+            if (!n.children) {
+                if (keyOf.has(n)) {
+                    let k = keyOf.get(n);
+                    for (let i = 0; i < open.length; ++i) {
+                        if (!open[i].tip && open[i].key !== k) {
+                            open[i].tip = n;
+                        }
+                    }
+                }
+                return;
+            }
+            let entry = null;
+            let own = forester.ownRankTaxon(n, rank);
+            if (own) {
+                let key = own.name.toLowerCase();
+                if (subtree.get(n) !== key) {
+                    entry = {node: n, taxon: own.name, key: key, tip: null};
+                    open.push(entry);
+                    out.conflicts.push(entry);
+                }
+            }
+            for (let i = 0; i < n.children.length; ++i) {
+                walk(n.children[i]);
+            }
+            if (entry) {
+                open.pop();
+            }
+        })(forester.getTreeRoot(tree));
+        out.conflicts = out.conflicts.filter(function (e) {
+            return e.tip !== null;
+        }).map(function (e) {
+            return {node: e.node, taxon: e.taxon, tip: e.tip, tipTaxon: out.tipTaxon.get(e.tip)};
+        });
+        // the roots: pure, under a parent that is not pure for the same taxon
+        let byTaxon = Object.create(null);
+        eachNode(tree, function (n) {
+            let t = subtree.get(n);
+            if (t === null || t === RANK_MIXED) {
+                return;
+            }
+            let p = n.parent;
+            if (p && subtree.has(p) && subtree.get(p) === t) {
+                return;
+            }
+            let clade = {node: n, taxon: display[t], tips: 0, placed: 0};
+            walkDown(n, function (m) {
+                out.cladeOf.set(m, clade);
+                if (!m.children) {
+                    clade.tips++;
+                    if (out.tipTaxon.has(m)) {
+                        clade.placed++;
+                    }
+                }
+            });
+            out.clades.push(clade);
+            let tx = byTaxon[t] || (byTaxon[t] = {name: display[t], tips: 0, clades: 0});
+            tx.tips += clade.placed;
+            tx.clades++;
+        });
+        out.taxa = Object.keys(byTaxon).map(function (k) {
+            return byTaxon[k];
+        }).sort(function (a, b) {
+            let d = b.tips - a.tips;
+            if (d !== 0) {
+                return d;
+            }
+            let la = a.name.toLowerCase();
+            let lb = b.name.toLowerCase();
+            return la < lb ? -1 : (la > lb ? 1 : 0);
+        });
+        return out;
     };
 
     // --------------------------------------------------------------
@@ -36662,46 +37431,89 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
      * a divergence tree can carry collection dates, and re-rooting it (as a
      * root-to-tip regression does) is a normal step. A time tree is never
      * re-rooted: a new root would contradict the ancestors' dates. The
-     * desktop's rule is the same (its detectTimeTree, internal-node half).
+     * desktop's rule is the same (its isTimeTree; from its 0.11.190 -- in
+     * their working tree on 2026-10-24 -- its badge and its time axis ask it
+     * too, as timeAxisInfo does here).
      *
      * @param phy the tree
      * @returns {boolean}
      */
     forester.isTimeTree = function (phy) {
+        return datedAncestorMajority(forester.getTreeRoot(phy));
+    };
+
+    // The one body of that rule, over a root: the same two predicates and the
+    // same arithmetic as timeAxisInfo's own walk, which counts this way when
+    // it is handed the tree's root and comes here for a subtree view's.
+    function isInternalNode(n) {
+        return !!(n.children && n.children.length > 0);
+    }
+
+    function hasFiniteDate(n) {
+        return !!n.date && typeof n.date.value === 'number' && isFinite(n.date.value);
+    }
+
+    function ancestorsMostlyDated(internal, dated) {
+        return dated >= 2 && dated * 2 > internal;
+    }
+
+    function datedAncestorMajority(root) {
         let internal = 0;
         let dated = 0;
-        forester.preOrderTraversalAll(forester.getTreeRoot(phy), function (n) {
-            if (n.children && n.children.length > 0) {
+        forester.preOrderTraversalAll(root, function (n) {
+            if (isInternalNode(n)) {
                 ++internal;
-                if (n.date && typeof n.date.value === 'number' && isFinite(n.date.value)) {
+                if (hasFiniteDate(n)) {
                     ++dated;
                 }
             }
         });
-        return dated >= 2 && dated * 2 > internal;
-    };
+        return ancestorsMostlyDated(internal, dated);
+    }
 
     // Everything the viewer needs to decide about and draw a time axis:
-    // {type: 'geologic'|'calendar'|null, rootAge, presentDate, dated,
-    //  hasInternalIntervals, hasExternalIntervals}. rootAge (geologic) and
-    // presentDate (calendar) are both the LARGEST date value -- the oldest
-    // node for ages, the most recent tip for years.
+    // {dateUnit: 'geologic'|'calendar'|null, type: 'geologic'|'calendar'|null,
+    //  dated, rootAge, presentDate, hasInternalIntervals, hasExternalIntervals}.
+    //
+    // dateUnit is what the <date>s MEAN, read off their units on any tree
+    // (ages before present, or calendar years; never a guess from the size
+    // of the numbers): it decides what a tip's interval is (a fossil range
+    // or a sampling-date uncertainty), which way an age bar runs, and the
+    // clock plot's calendar. type is the AXIS the tree gets: dateUnit on a
+    // time tree (isTimeTree: most ancestors dated), null on any other. A
+    // time axis maps distance from the root to time, so it needs branch
+    // lengths that ARE time, and tip dates are no evidence of that: a
+    // divergence tree in substitutions per site whose tips carry their
+    // sampling dates (every vfam_trees family tree, a BV-BRC export, the
+    // desktop's root-to-tip demo) was banded in calendar years read off
+    // substitutions unless its unit happened to be spelled 'subs/site', and
+    // a gene family carrying two calibration ages in geologic stages, until
+    // 2026-10-24 (Christian, on the desktop: "all these trees open with a
+    // year scale by default"; the desktop's deriveTimeAxisType /
+    // dateUnitAxisType split has the same shape -- its dateUnitAxisType
+    // reads the FIRST stated unit where dateUnit counts them all with ages
+    // winning a tie, a difference only a file mixing units could show).
+    // type and dated are the TREE's answer whatever root is handed -- a
+    // subtree view's fake root is climbed out of, as getTreeRoot does -- so
+    // a cherry viewed on its own is still part of its time tree. dateUnit,
+    // the intervals, rootAge (ages) and presentDate (years) are read UNDER
+    // the root handed -- the largest date value: the oldest node, the most
+    // recent tip -- so a subtree view calibrates to its own, and a clade
+    // with no date on view draws nothing; they follow dateUnit, so the tree
+    // properties can name a divergence tree's most recent tip.
     forester.timeAxisInfo = function (root) {
+        let top = forester.getTreeRoot(root);
         let valued = 0;
         let maxVal = -Infinity; // running, not Math.max.apply: 150k dated tips overflow the call stack
         let geoUnits = 0;
         let calUnits = 0;
         let internal = 0;
-        let external = 0;
         let datedInternal = 0;
-        let datedExternal = 0;
         let hasInternalIntervals = false;
         let hasExternalIntervals = false;
         forester.preOrderTraversalAll(root, function (n) {
-            let isExt = !n.children;
-            if (isExt) {
-                ++external;
-            } else {
+            let isExt = !isInternalNode(n);
+            if (!isExt) {
                 ++internal;
             }
             let d = n.date;
@@ -36723,9 +37535,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
             if (d.value > maxVal) {
                 maxVal = d.value;
             }
-            if (isExt) {
-                ++datedExternal;
-            } else {
+            if (!isExt) {
                 ++datedInternal;
             }
             if (d.unit) {
@@ -36737,21 +37547,26 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
                 }
             }
         });
-        let type = null;
+        let dateUnit = null;
         if (valued > 0) {
             if (geoUnits > 0 && geoUnits >= calUnits) {
-                type = 'geologic';
+                dateUnit = 'geologic';
             } else if (calUnits > 0) {
-                type = 'calendar';
+                dateUnit = 'calendar';
             }
         }
-        let dated = (datedInternal >= 2 && (datedInternal * 2) > internal)
-            || (datedExternal >= 2 && (datedExternal * 2) > external);
+        // the TREE's, not the view's (until 2026-10-24 a majority of dated
+        // TIPS counted too, and that is what put an axis on a divergence
+        // tree): counted in the walk above when the root handed is the
+        // tree's, which it is on every render but a subtree view's, and in
+        // one more walk, of the whole tree, when it is not
+        let dated = top === root ? ancestorsMostlyDated(internal, datedInternal) : datedAncestorMajority(top);
         let maxValue = valued > 0 ? maxVal : 0;
         return {
-            type: type,
-            rootAge: type === 'geologic' ? maxValue : 0,
-            presentDate: type === 'calendar' ? maxValue : 0,
+            dateUnit: dateUnit,
+            type: dated ? dateUnit : null,
+            rootAge: dateUnit === 'geologic' ? maxValue : 0,
+            presentDate: dateUnit === 'calendar' ? maxValue : 0,
             dated: dated,
             hasInternalIntervals: hasInternalIntervals,
             hasExternalIntervals: hasExternalIntervals
@@ -38015,6 +38830,179 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     };
 
 
+
+    // --------------------------------------------------------------
+    // PDB entries: the desktop's NodeDataLinks rules (its 0.11.202,
+    // 2026-11-06), ported on Christian's word. A node names a PDB entry by
+    // a sequence accession or cross-reference whose source is PDB, or in a
+    // metadata field NAMED for PDB identifiers; an identifier-shaped value
+    // under another field name is not guessed at, and a value without a
+    // source is not either. The node menu's "Open PDB" offers exactly
+    // these. Its two demo trees (test/data/node-data-links*.xml) are the
+    // acceptance test shared with the desktop.
+    // --------------------------------------------------------------
+    const RCSB_PDB = 'https://www.rcsb.org/structure/';
+    // A PDB identifier: a digit 1-9 and three letters or digits, either
+    // case, with at most a chain or entity after "_", "." or ":" (4KRR_A,
+    // 4krr.B and 4KRR:1 all open 4KRR). Five characters, a leading zero or
+    // letter, a chain of five ("1ABC_HUMAN") and a composite ("pdb|4KRR|A")
+    // are none; all digits ("1999") is a number, not an entry.
+    const PDB_ID = /^([1-9][A-Za-z0-9]{3})(?:[_.:][A-Za-z0-9]{1,4})?$/;
+    // The sources that name PDB, trimmed and lower-cased, as the desktop lists them.
+    const PDB_SOURCES = ['pdb', 'rcsb', 'rcsb pdb', 'rcsb_pdb', 'rcsb-pdb', 'wwpdb'];
+    // The local names of a metadata field that lists PDB identifiers,
+    // folded as the ranks are (case aside; spaces, "_", "-" and "." gone),
+    // so pdb_code, PDB-Code and PDBCode are one name.
+    const PDB_FIELD_NAMES = ['pdb', 'pdbid', 'pdbids', 'pdbentry', 'pdbentries', 'pdbcode', 'pdbcodes',
+        'pdbaccession', 'pdbaccessions', 'pdbstructure', 'pdbstructures'];
+    // One token of a list of identifiers: what lies between commas,
+    // semicolons, bars and white space.
+    const PDB_LIST_TOKEN = /[^,;|\s]+/g;
+    // The first token of an accession value (letters, digits, "_" and ".",
+    // trailing dots dropped); what follows it must be a separator, so
+    // "4KRR:A" and "4KRR (X-ray)" yield 4KRR and "4KRR5" yields nothing.
+    const ACCESSION_TOKEN = /^[A-Za-z0-9_.]+/;
+    const ACCESSION_SEPARATOR = /[\s:|/;,]/;
+    const WEB_ADDRESS = /^https?:\/\/\S+$/i;
+
+    function pdbTrim(s) {
+        return (typeof s === 'string') ? s.trim() : '';
+    }
+
+    // RCSB PDB's page for a PDB identifier (written in either case, with at
+    // most a chain or entity after it), or null when `value` is not one.
+    forester.pdbUrl = function (value) {
+        let m = PDB_ID.exec(pdbTrim(value));
+        if (!m) {
+            return null;
+        }
+        let id = m[1].toUpperCase();
+        return /^\d+$/.test(id) ? null : RCSB_PDB + id;
+    };
+
+    // The page of an accession whose source names PDB, by the value's first
+    // token; null for any other source, or a value that is no identifier.
+    function pdbAccessionUrl(value, source) {
+        if (PDB_SOURCES.indexOf(pdbTrim(source).toLowerCase()) < 0) {
+            return null;
+        }
+        let v = pdbTrim(value);
+        let m = ACCESSION_TOKEN.exec(v);
+        if (!m) {
+            return null;
+        }
+        if (m[0].length < v.length && !ACCESSION_SEPARATOR.test(v.charAt(m[0].length))) {
+            return null;
+        }
+        return forester.pdbUrl(m[0].replace(/\.+$/, ''));
+    }
+
+    // A value that is a web address, trimmed, when the whole of it is one
+    // with a host; null otherwise.
+    function webAddress(value) {
+        let t = pdbTrim(value);
+        if (!WEB_ADDRESS.test(t)) {
+            return null;
+        }
+        try {
+            return new URL(t).host ? t : null;
+        } catch {
+            return null;   // not a URL at all
+        }
+    }
+
+    // Whether a metadata reference names a field of PDB identifiers: its
+    // local name (after the namespace), folded, is one of PDB_FIELD_NAMES
+    // ("repseq:pdb_ids", "data:PDB-IDs", "meta:PDBCode"); or its namespace
+    // is pdb and the local name says which identifiers ("pdb:ids",
+    // "pdb:entry"). A field merely about structures (pdb_year, structure,
+    // has_structure) is not one.
+    forester.isPdbRef = function (ref) {
+        let r = pdbTrim(ref);
+        let colon = r.lastIndexOf(':');
+        let local = foldRank(r.substring(colon + 1));
+        if (PDB_FIELD_NAMES.indexOf(local) >= 0) {
+            return true;
+        }
+        return colon > 0 && foldRank(r.substring(0, colon)) === 'pdb'
+            && PDB_FIELD_NAMES.indexOf('pdb' + local) >= 0;
+    };
+
+    // The PDB identifiers listed in `text`, each as {start, end, url}: the
+    // characters it occupies and the page it opens; a token that is no
+    // identifier ("+58more", "none", a year) is left out.
+    function pdbIdSpans(text) {
+        let out = [];
+        let m;
+        PDB_LIST_TOKEN.lastIndex = 0;
+        while ((m = PDB_LIST_TOKEN.exec(text)) !== null) {
+            let url = forester.pdbUrl(m[0]);
+            if (url) {
+                out.push({start: m.index, end: m.index + m[0].length, url: url});
+            }
+        }
+        return out;
+    }
+
+    // The links in a metadata value, in order, as {start, end, url} -- the
+    // ONE rule the node menu's "Open PDB" reads (the desktop's node window
+    // reads it too): a value that is a web address is one link, the whole
+    // value (the span is the whole value, padding included, as the desktop
+    // spans it; the text is trimmed where it is shown); a value in a field
+    // named for PDB identifiers holds one link per identifier it lists; any
+    // other value links nothing.
+    function valueSpans(value, pdbField) {
+        let web = webAddress(value);
+        if (web) {
+            return [{start: 0, end: value.length, url: web}];
+        }
+        return pdbField ? pdbIdSpans(value) : [];
+    }
+    forester.propertySpans = function (ref, value) {
+        return (typeof value === 'string') ? valueSpans(value, forester.isPdbRef(ref)) : [];
+    };
+
+    // The PDB entries a node names, as {text, url} in the node window's
+    // order -- each sequence's accession, then its cross-references, then
+    // what the metadata fields named for PDB identifiers link -- one per
+    // entry (an identifier named twice, "4KRR" and "4KRR_A", is one, and
+    // the first text wins), the text as the file writes it. Empty when none.
+    forester.pdbEntries = function (node) {
+        let byUrl = new Map();
+        let put = function (url, text) {
+            if (url && !byUrl.has(url)) {
+                byUrl.set(url, text);
+            }
+        };
+        let putAccession = function (acc) {
+            if (acc && typeof acc.value === 'string') {
+                put(pdbAccessionUrl(acc.value, acc.source), pdbTrim(acc.value));
+            }
+        };
+        if (node) {
+            (node.sequences || []).forEach(function (s) {
+                if (!s) {
+                    return;
+                }
+                putAccession(s.accession);
+                (s.cross_references || []).forEach(putAccession);
+            });
+            (node.properties || []).forEach(function (p) {
+                if (p && forester.isPdbRef(p.ref)) {   // a web address in any OTHER field is no PDB entry
+                    let value = (typeof p.value === 'string') ? p.value : '';
+                    valueSpans(value, true).forEach(function (span) {
+                        put(span.url, value.substring(span.start, span.end).trim());
+                    });
+                }
+            });
+        }
+        let out = [];
+        byUrl.forEach(function (text, url) {
+            out.push({text: text, url: url});
+        });
+        return out;
+    };
+
     // --------------------------------------------------------------
     // For exporting
     // --------------------------------------------------------------
@@ -38044,7 +39032,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
  *
  */
 
-// v 3.28.0
+// v 3.29.0
 // 2026-09-17
 //
 // Archaeopteryx.js is a software tool for the visualization and
@@ -38127,7 +39115,7 @@ function (root, d3, forester, phyloXml) {
     // IIFE's own function name -- a plain object says what it is.)
     let archaeopteryx = {};
 
-    const VERSION = '3.28.0';
+    const VERSION = '3.29.0';
     const WEBSITE = 'https://cmzmasek.github.io/archaeopteryx-js/';
     const DESKTOP_WEBSITE = 'https://cmzmasek.github.io/archaeopteryx/';
     const SOURCE_WEBSITE = 'https://github.com/cmzmasek/archaeopteryx-js';
@@ -38151,14 +39139,26 @@ function (root, d3, forester, phyloXml) {
     // The 7 distinct fill symbols d3 v7 actually has -- the old auto list
     // offered triangle-up AND triangle-down, which v7 renders identically.
     const VIS_SHAPES = ['circle', 'square', 'diamond', 'triangle', 'cross', 'star', 'wye'];
+    // The clade marks' own palette: the desktop's AptxUtil.RANK_PALETTE since its
+    // 0.11.198, the same ten here so a figure reads alike in both programs,
+    // dealt over a rank's taxa in name order and apart from the Color-by's, so
+    // a genus box and a host dot no longer come out in one and the same colour.
+    // The desktop chose them at least 16 CIEDE2000 from the first five of
+    // Tableau 10 and of Okabe-Ito, at CIELAB L 48.7-67.1 for both canvases;
+    // against OUR Color-by palette (Observable 10) three come near (#ee8866 is
+    // 6.7 from #ff725c, #9467bd 8.6 from #a463f2, #8da0cb 8.9 from #97bbf5),
+    // none equal. Past ten, the cycles blend as the Color-by palette's do.
+    const RANK_COLOR_PALETTE = ['#9467bd', '#008695', '#e7298a', '#999933', '#8c785d',
+        '#ee8866', '#8da0cb', '#68855c', '#a06177', '#a6761d'];
 
     // Past the palette's 20 entries, wide categorical fields continue the
     // desktop's qualitativeColor scheme: each further cycle re-uses the
     // palette blended increasingly toward white (odd cycles) then black
     // (even), capped at 0.55 -- deterministic for any number of values.
-    function extendedPaletteColor(i) {
-        const len = VIS_COLOR_PALETTE.length;
-        let c = VIS_COLOR_PALETTE[i % len];
+    function extendedPaletteColor(i, palette) {
+        const pal = palette || VIS_COLOR_PALETTE;
+        const len = pal.length;
+        let c = pal[i % len];
         let cycle = Math.floor(i / len);
         if (cycle === 0) {
             return c;
@@ -38264,6 +39264,13 @@ function (root, d3, forester, phyloXml) {
     const TSV_EXPORT_FORMAT = 'TSV';
     const FONT_SIZE_MAX = 26;
     const FONT_SIZE_MIN = 2;
+    // a legend reads at the small tree font (branchDataFontSize: two under the
+    // labels, as on the desktop) but never under LEGEND_FONT_MIN -- it is a key,
+    // and a key one cannot read is furniture -- and never over LEGEND_FONT_MAX,
+    // the desktop's cap since its 0.11.197 (before it an 11-row card at the Font
+    // slider's top was 222 x 400 px and covered the tree)
+    const LEGEND_FONT_MIN = 11;
+    const LEGEND_FONT_MAX = 16;
     // branch-data (support / branch-length) text sits 2px under the label
     // font, but never below this readable floor
     const BRANCH_DATA_FONT_MIN = 6;
@@ -38273,6 +39280,7 @@ function (root, d3, forester, phyloXml) {
     const LEGEND_NODE_SHAPE = 'legendNodeShape';
     const LEGEND_DOMAINS = 'legendDomains';
     const LEGEND_GENES = 'legendGenes';
+    const LEGEND_RANK = 'legendRank';
     const NH_EXPORT_FORMAT = 'Newick';
     const NEXUS_EXPORT_FORMAT = 'Nexus';
     const NODE_SIZE_MAX = 9;
@@ -38461,6 +39469,11 @@ function (root, d3, forester, phyloXml) {
     const GENE_ANCHOR_SELECT = 'gene_anchor';
     const GENE_FAMILY_SELECT = 'gene_family';
     const GENE_LABELS_SELECT = 'gene_labels';
+    const RANK_CONTROLS = 'rank_controls';
+    const RANK_SELECT = 'rank_select';
+    const RANK_COLOR_CB = 'rank_color_cb';
+    const RANK_MARKS_CB = 'rank_marks_cb';
+    const RANK_STYLE_SELECT = 'rank_style';
     const SCALE_AXIS_CB = 'scaleaxis_cb';
     const SCALE_GRID_CB = 'scalegrid_cb';
     const SCALE_BAR_CB = 'scalebar_cb';
@@ -38484,6 +39497,7 @@ function (root, d3, forester, phyloXml) {
     // (drawn with attributes, as any svg file is; paintInline moves its paint into styles where it is used)
     const ARCHAEOPTERYX_LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Archaeopteryx"> <defs> <linearGradient id="aptxlogo-wg" x1="0" y1="1" x2="1" y2="0"> <stop offset="0" stop-color="#4f46e5"/><stop offset="0.55" stop-color="#38bdf8"/><stop offset="1" stop-color="#a7f3d0"/> </linearGradient> <linearGradient id="aptxlogo-wg2" x1="0" y1="1" x2="1" y2="0"> <stop offset="0" stop-color="#3730a3"/><stop offset="1" stop-color="#4f79e0"/> </linearGradient> <linearGradient id="aptxlogo-tg" x1="0" y1="1" x2="1" y2="0"> <stop offset="0" stop-color="#f43f5e"/><stop offset="0.5" stop-color="#fb923c"/><stop offset="1" stop-color="#fde047"/> </linearGradient> <linearGradient id="aptxlogo-bg" x1="0" y1="0" x2="0" y2="1"> <stop offset="0" stop-color="#fff7e0"/><stop offset="1" stop-color="#fcd34d"/> </linearGradient> </defs> <g transform="translate(28.9,18.0) scale(0.9091)"> <g stroke="#25304f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"> <path d="M 78.0,152.0 C 49.3,150.6 12.5,173.3 -4.4,194.3 C 25.1,192.0 66.1,175.5 78.0,152.0 Z" fill="url(#aptxlogo-tg)"/> <path d="M 78.0,152.0 C 48.1,143.8 3.5,158.8 -19.7,176.6 C 12.1,181.2 59.5,173.7 78.0,152.0 Z" fill="url(#aptxlogo-tg)"/> <path d="M 78.0,152.0 C 51.8,138.2 6.9,142.5 -18.7,154.0 C 10.0,164.8 56.0,167.9 78.0,152.0 Z" fill="url(#aptxlogo-tg)"/> <path d="M 78.0,152.0 C 58.9,135.3 20.6,130.3 -2.8,135.1 C 18.9,149.7 56.6,161.2 78.0,152.0 Z" fill="url(#aptxlogo-tg)"/> <path d="M 118.0,126.0 C 110.4,106.2 84.4,93.0 65.5,92.1 C 75.9,110.5 99.0,129.6 118.0,126.0 Z" fill="url(#aptxlogo-wg2)"/> <path d="M 118.0,126.0 C 115.6,103.3 92.6,79.7 73.5,71.3 C 79.1,93.8 97.5,122.0 118.0,126.0 Z" fill="url(#aptxlogo-wg2)"/> <path d="M 118.0,126.0 C 123.0,106.1 110.4,79.8 96.5,67.4 C 94.4,87.9 101.6,117.0 118.0,126.0 Z" fill="url(#aptxlogo-wg2)"/> <path d="M 106,172 L 101,202 M 132,172 L 129,202" fill="none" stroke-width="9"/> <path d="M 101,202 L 88,209 M 101,202 L 112,210 M 101,202 L 99,213 M 129,202 L 116,209 M 129,202 L 140,210 M 129,202 L 128,213" fill="none" stroke-width="6"/> <path d="M 96,176 C 74,168 66,146 76,128 C 86,110 110,102 132,106 C 152,110 164,126 162,146 C 160,166 142,180 120,180 C 112,180 103,179 96,176 Z" fill="url(#aptxlogo-bg)"/> <path d="M 100,174 C 86,166 82,150 90,138 C 96,146 108,152 122,152 C 136,152 148,148 156,140 C 160,156 150,172 128,177 C 118,179 108,178 100,174 Z" fill="#fff6dd" stroke="none"/> <path d="M 96,176 C 74,168 66,146 76,128 C 86,110 110,102 132,106 C 152,110 164,126 162,146 C 160,166 142,180 120,180 C 112,180 103,179 96,176 Z" fill="none"/> <path d="M 150.0,60.0 C 159.5,51.2 158.7,35.2 152.9,25.9 C 145.3,35.7 141.5,51.8 150.0,60.0 Z" fill="url(#aptxlogo-wg)"/> <path d="M 164.0,56.0 C 174.4,51.0 177.8,37.3 175.2,28.0 C 166.2,34.2 158.9,46.9 164.0,56.0 Z" fill="url(#aptxlogo-wg)"/> <path d="M 136.0,66.0 C 141.8,56.5 137.0,44.2 129.6,38.5 C 125.7,48.3 126.7,61.9 136.0,66.0 Z" fill="url(#aptxlogo-wg)"/> <path d="M 158,58 C 186,54 208,72 208,96 C 208,120 188,136 164,134 C 140,132 126,114 128,92 C 130,72 142,60 158,58 Z" fill="url(#aptxlogo-bg)"/> <path d="M 203,82 C 216,84 230,92 238,100 C 230,108 216,113 202,112 C 206,104 206,90 203,82 Z" fill="#fb923c"/> <path d="M 204,101 C 214,102 224,103 234,101" fill="none" stroke-width="4"/> <path d="M 128.0,116.0 C 113.1,91.9 75.3,80.3 50.0,83.2 C 68.3,104.8 103.7,124.6 128.0,116.0 Z" fill="url(#aptxlogo-wg)"/> <path d="M 128.0,116.0 C 118.0,85.8 79.7,60.2 51.1,54.1 C 65.4,83.1 98.9,116.3 128.0,116.0 Z" fill="url(#aptxlogo-wg)"/> <path d="M 128.0,116.0 C 127.0,83.7 97.3,47.3 71.5,32.7 C 76.9,65.0 99.8,107.4 128.0,116.0 Z" fill="url(#aptxlogo-wg)"/> <path d="M 128.0,116.0 C 136.1,88.7 121.1,50.1 103.3,30.9 C 99.0,59.5 106.6,101.2 128.0,116.0 Z" fill="url(#aptxlogo-wg)"/> </g> <g> <ellipse cx="172" cy="94" rx="15" ry="17" fill="#25304f"/> <ellipse cx="172" cy="97" rx="10" ry="11" fill="#38bdf8"/> <circle cx="167" cy="88" r="6" fill="#ffffff"/> <circle cx="178" cy="103" r="3" fill="#ffffff" opacity="0.9"/> <ellipse cx="146" cy="112" rx="9" ry="5" fill="#fb7185" opacity="0.75"/> <path d="M 52,53 C 53.62,59.75 54.25,60.38 61,62 C 54.25,63.62 53.62,64.25 52,71 C 50.38,64.25 49.75,63.62 43,62 C 49.75,60.38 50.38,59.75 52,53 Z" fill="#fde68a"/> <path d="M 222,161 C 223.26,166.25 223.75,166.74 229,168 C 223.75,169.26 223.26,169.75 222,175 C 220.74,169.75 220.25,169.26 215,168 C 220.25,166.74 220.74,166.25 222,161 Z" fill="#fde68a"/> <path d="M 86,208 C 87.08,212.5 87.5,212.92 92,214 C 87.5,215.08 87.08,215.5 86,220 C 84.92,215.5 84.5,215.08 80,214 C 84.5,212.92 84.92,212.5 86,208 Z" fill="#fde68a"/> </g> </g> </svg>';
     const NODE_DATA = 'node_data_dialog';
+    const PDB_ENTRIES = 'pdb_entries_dialog';
     const COLOR_PICKER = 'color_picker_dialog';
     const NODE_EVENTS_CB = 'nevts_cb';
     const NODE_NAME_CB = 'nn_cb';
@@ -38688,6 +39702,15 @@ function (root, d3, forester, phyloXml) {
     const DOMAIN_GLOWS = [[3.2, 20], [1.6, 34]];                              // grown by, alpha of 255
     const DOMAIN_LEGEND_INSET = 10;       // px from the bottom-right corner, the legend's home
     const DOMAIN_LEGEND_ROW_MAX_PX = 240; // a legend row is clipped to this
+    // The clade marks of Annotate clades (the desktop's CLADE_BAR_WIDTH and
+    // CLADE_BAR_GAP): a bar beside the tips, its name after it.
+    const RANK_BAR_WIDTH = 9;             // px, the bar (an arc's stroke, in circular)
+    const RANK_BAR_GAP = 16;              // px from the last strip to the bar, rectangular
+    const RANK_RADIAL_GAP = 6;            // px from the last ring to the arc, radial layouts
+    const RANK_LABEL_GAP = 4;             // px from the bar to its name
+    const RANK_LABEL_MAX_PX = 240;        // a clade's name is clipped to this
+    const RANK_BOX_OPACITY = 0.18;        // a shaded box's fill (the desktop's CLADE_BOX_ALPHA, 46 of 255)
+    const RANK_MARK_STYLES = ['bars', 'boxes'];
     const DOMAIN_LABEL_MODES = ['none', 'domains', 'legend'];
     let _domain = null;                   // {width, palette, next, legendFrac}, set per launch
     let _domainReserve = 0;               // horizontal px reserved for the tracks, set with _w
@@ -38700,6 +39723,8 @@ function (root, d3, forester, phyloXml) {
     const GENE_LANE_MIN_H = 3;            // px: a lane of two is never thinner
     let _gene = null;                     // {width, radialWidth, palette, legendFrac, cache}, set per launch
     let _geneReserve = 0;                 // horizontal px reserved for the gene track, set with _w
+    let _rank = null;                     // {coverage, cache, dealt, shared}: the ranks the tree offers, its clades per rank, the ranks dealt their colours, the Color-by names index; set per launch
+    let _rankReserve = 0;                 // horizontal px reserved for the clade marks, set with _w
     // ------ heat map (the desktop's MATRIX annotation columns) ------
     const HEATMAP_TRACK_GAP = 8;          // px between what is left of the tree and the matrix
     const HEATMAP_PREF_COL_W = 14;        // a column never grows past this
@@ -39280,7 +40305,7 @@ function (root, d3, forester, phyloXml) {
         // the viewport: measured box=[0,13 1497x755] against
         // view=[-254,-10 1497x800] with rootOffset=254, so "does it fit" said
         // no by precisely 254px and the overview appeared after every Fit.
-        maxX += calcMaxTreeLengthForDisplay() - _settings.rootOffset + _domainReserve + _geneReserve;
+        maxX += calcMaxTreeLengthForDisplay() - _settings.rootOffset + _domainReserve + _geneReserve + _rankReserve;
         minY -= heatmapTopReserve();   // the dendrogram band stands above the first row
         if (scaleBarShown()) {
             maxY += SCALE_BAR_RESERVE;   // the bar sits under the last row
@@ -39544,6 +40569,9 @@ function (root, d3, forester, phyloXml) {
         if (!c && _state.showNodeEvents && d.events && d.children) {
             c = makeNodeEventsDependentColor(d.events);
         }
+        if (!c) {
+            c = rankBranchColor(d);
+        }
         if (!c && _state.useVisualStyles && d.color) {
             let bc = 'rgb(' + d.color.red + ',' + d.color.green + ',' + d.color.blue + ')';
             if (bc !== _state.branchColorDefault) {
@@ -39629,6 +40657,9 @@ function (root, d3, forester, phyloXml) {
     // cell it described; a matrix that hugs the right edge flips on every cell,
     // so the guess was what the reader saw every time.
     const HOVER_READOUT_GAP = 14;
+    // The widest the readout's label column gets, of the 320 px the readout
+    // may take: a longer label wraps (see the .aptx-tip rules).
+    const HOVER_KEY_MAX = 190;
 
     // One way to open an external page. There were three: window.open + a
     // win.focus() that throws when a popup blocker hands back null and which
@@ -39830,17 +40861,21 @@ function (root, d3, forester, phyloXml) {
     // handful of batched paths (drawTreeGeometry), and a node has a <g> of its
     // own only when something is drawn for it individually -- a label, a
     // collapsed clade, a branch value. Every node used to carry an invisible
-    // 5px circle as its hover target; the hit area is that circle's, a radius
-    // of NODE_HIT_RADIUS in tree units (so it scales with the zoom as the
-    // circle did), looked up in a quadtree built on the first pointer event
-    // after each render.
+    // 5px circle as its hover target; the hit area is a disc of nodeHitRadius()
+    // around the node's centre -- that circle's 5 tree units, or the node size
+    // plus 2 once the slider is past 3 (dot drawn or not, as on the desktop),
+    // and never under 4 px on screen when a radial fit has scaled the tree
+    // down -- looked up in a quadtree built on the first pointer event after
+    // each render. Where discs overlap, the node whose centre is nearest the
+    // pointer wins (the desktop's rule too, since its 0.11.196).
     //
     // One listener per type on the svg rather than the tree group: the group
     // only receives events over painted content, and a hit area is mostly
     // empty space. Namespaced, so d3.zoom's own listeners on the same svg
-    // are left alone. A click on a node's own group -- its label, a collapsed
-    // clade's wedge -- takes that node first: a label is a much easier thing
-    // to aim at than a point.
+    // are left alone. A click or a hover on a node's own group -- its label, a
+    // collapsed clade's wedge -- takes that node first: a label is a much
+    // easier thing to aim at than a point, and the readout names the node a
+    // click there opens.
     function attachNodeEventDelegation(group) {
         let svg = d3.select(group.node().ownerSVGElement);
         _hoverNode = null;
@@ -39892,7 +40927,7 @@ function (root, d3, forester, phyloXml) {
                 }
             })
             .on('mousemove.aptxnode', function (event) {
-                let d = overTree(event) ? nodeAtPointer(event) : null;
+                let d = nodeDatum(event);
                 hover(event, d);
                 if (d) {
                     mousemove(event, d);
@@ -39919,7 +40954,17 @@ function (root, d3, forester, phyloXml) {
                 .addAll(_hitNodes);
         }
         let p = d3.pointer(event, _svgGroup.node());
-        return _nodeIndex.find(p[0], p[1], NODE_HIT_RADIUS) || null;
+        return _nodeIndex.find(p[0], p[1], nodeHitRadius()) || null;
+    }
+
+    // The hit radius, in tree units: NODE_HIT_RADIUS, or the node size plus a
+    // margin once the slider is past 3 -- so a dot is a target across all of
+    // it; a node drawn without a dot gets the same disc, as on the desktop --
+    // and at least NODE_HIT_MIN_PX on screen: the circular and unrooted fits
+    // scale the tree group down (currentZoomScale), where the rectangular zoom
+    // re-lays out and keeps the scale at 1.
+    function nodeHitRadius() {
+        return Math.max(NODE_HIT_RADIUS, _state.nodeSizeDefault + NODE_HIT_PAD, NODE_HIT_MIN_PX / currentZoomScale());
     }
 
     function mouseout() {
@@ -39962,7 +41007,7 @@ function (root, d3, forester, phyloXml) {
         _vis = {candidates: [], byId: {}, colorId: null, shapeId: null, autoColorId: null,
             labelRef: null, labelPrefix: null,
             legendSortById: {}, colorModeById: {}, legendExpandedById: {},
-            colorMemory: {}, colorNext: {}, colorOverrides: {}, shapeMemory: {}, shapeNext: {},
+            colorMemory: {}, colorNext: {}, colorOverrides: {}, shapeMemory: {}, shapeNext: {}, gen: 0,
             hasStyles: false};
         // The readable-name inference stands on its own: it applies even when
         // the Color / Shape menus are disabled.
@@ -40006,17 +41051,58 @@ function (root, d3, forester, phyloXml) {
         // honour warns and falls through to the automatic choice, so a
         // site-wide setting is safe on trees without that field.
         let requested = null;
+        let asked = null;                 // how the field was asked for, for the warnings
+        let level = 'problem';            // a config mistake lights the Diagnostics dot; a file's figure does not
+        let figureOff = false;            // the file's figure says: uncoloured, and stay so
+        let configMiss = null;            // a config request this tree cannot honour
         if (_settings.initialVisualization) {
             let want = _settings.initialVisualization.trim().toLowerCase();
             requested = _vis.candidates.find(function (c) {
                 return c.id.toLowerCase() === want
                     || (c.label && String(c.label).toLowerCase() === want);
             }) || null;
+            asked = 'initialVisualization "' + _settings.initialVisualization + '"';
             if (!requested) {
-                say('problem', 'warn', WARNING + ': initialVisualization "'
-                    + _settings.initialVisualization
-                    + '" names no visualization of this tree; using the automatic choice');
+                configMiss = asked;
+                asked = null;
             }
+        }
+        if (!requested) {
+            // The file's own figure (aptx:figure, its colorby= key): the
+            // desktop writes the field's ref as it holds it -- a property's
+            // namespace:local (vipr:Genus) or a built-in slot's id (tax:code)
+            // -- empty while Color by is off, and no key when the figure does
+            // not say. A ref opens by that field (its spelling exactly, else
+            // case aside); empty opens uncoloured and stays so (no automatic
+            // choice); absent leaves the choice to the viewer. The desktop
+            // takes any ref unchecked; here a ref the tree does not offer
+            // cannot be chosen, so it says so -- a note, not a problem: nobody
+            // made a mistake -- and yields to the automatic choice. A config
+            // request this tree offers wins over the file.
+            let figure = forester.readFigure(_treeData);
+            if (figure && figure.colorBy === '') {
+                figureOff = true;
+            } else if (figure && figure.colorBy) {
+                let ref = figure.colorBy;
+                let lower = ref.toLowerCase();
+                requested = _vis.candidates.find(function (c) {
+                    return c.id === ref || c.id === 'prop:' + ref;
+                }) || _vis.candidates.find(function (c) {
+                    let id = c.id.toLowerCase();
+                    return id === lower || id === 'prop:' + lower;
+                }) || null;
+                asked = 'the file\'s figure (colorby=' + ref + ')';
+                level = 'note';
+                if (!requested) {
+                    say('note', 'warn', WARNING + ': ' + asked
+                        + ' names no visualization of this tree; using the automatic choice');
+                }
+            }
+        }
+        if (configMiss) {
+            say('problem', 'warn', WARNING + ': ' + configMiss + ' names no visualization of this tree; using '
+                + (figureOff ? 'the file\'s figure, which opens it uncoloured'
+                    : (requested ? asked : 'the automatic choice')));
         }
         if (requested) {
             // an explicit request is honoured even for a wide field (21+
@@ -40043,15 +41129,15 @@ function (root, d3, forester, phyloXml) {
                     ? requested.values.length + ' distinct values on this tree, more than the '
                         + LEGEND_MAX_ROWS + ' the legend lists'
                     : 'a value on ' + requested.coverage + ' of the tree\'s ' + requested.total + ' tips';
-                say('problem', 'warn', WARNING + ': initialVisualization "' + _settings.initialVisualization
-                    + '" names a field with ' + why + '; left to itself the viewer would '
+                say(level, 'warn', WARNING + ': ' + asked
+                    + ' names a field with ' + why + '; left to itself the viewer would '
                     + (auto ? 'open with "' + auto.label + '" (' + auto.values.length + ' values)'
                         : 'open uncoloured'));
             }
             _vis.autoColorId = requested.id;
             _vis.colorId = requested.id;
             _state.showVisualizations = true;
-        } else {
+        } else if (!figureOff) {
             // Auto-apply the best candidate that is not WIDE: the classifier
             // returns them best first, so a tree opens already coloured by
             // its most informative field instead of grey with a menu to
@@ -40378,6 +41464,7 @@ function (root, d3, forester, phyloXml) {
             let k = visMemoryKey(vis, v);
             if (!(k in mem)) {
                 mem[k] = extendedPaletteColor(next++);
+                _vis.gen++;
             }
         });
         _vis.colorNext[vis.id] = next;
@@ -40408,6 +41495,7 @@ function (root, d3, forester, phyloXml) {
             o[k] = _vis.colorMemory[vis.id][k];
         }
         _vis.colorMemory[vis.id][k] = color;
+        _vis.gen++;
         buildCategoryScale(vis);
     }
 
@@ -40420,6 +41508,7 @@ function (root, d3, forester, phyloXml) {
             _vis.colorMemory[vis.id][k] = o[k];
         });
         delete _vis.colorOverrides[vis.id];
+        _vis.gen++;
         buildCategoryScale(vis);
     }
 
@@ -40437,6 +41526,7 @@ function (root, d3, forester, phyloXml) {
     // its scales from that: the whole tree at launch and after an edit, the
     // displayed subtree on every view change.
     function summarizeView(root) {
+        _vis.gen++;   // a new view: what depends on the values on screen is rebuilt (rankSharedColor)
         // the tips on screen: the view's, minus what collapsed clades hide
         let tips = [];
         (function walk(n) {
@@ -40660,20 +41750,33 @@ function (root, d3, forester, phyloXml) {
         return Number.isInteger(n) ? String(n) : preciseRound(n, 2);
     }
 
+    // The font size every legend reads at (the Color-by, Shape-by and Clades-by-
+    // rank cards, the Protein domains card, the Gene families card): the small
+    // tree font, the one support values and branch lengths draw in, held between
+    // LEGEND_FONT_MIN and LEGEND_FONT_MAX. The desktop's rule.
+    function legendFontSize() {
+        return clamp(_state.branchDataFontSize, LEGEND_FONT_MIN, LEGEND_FONT_MAX);
+    }
+
+    // What the three legends share: the font, the padding, the row height, the
+    // gap between a swatch and its text, the row and title fonts (a title reads
+    // one px over its rows, bold), the ink and the frame. Each keeps its own
+    // swatch size.
+    function legendMetrics() {
+        const fs = legendFontSize();
+        return {fs: fs, pad: 9, row: fs + 6, gap: 6,
+            rowFont: fs + 'px ' + FONT_DEFAULTS,
+            titleFont: '600 ' + (fs + 1) + 'px ' + FONT_DEFAULTS,
+            ink: _state.labelColorDefault, frame: _state.branchColorDefault};
+    }
+
     // Draws one legend card and returns its height.
     function drawLegendCard(id, x, y, vis, kind) {
-        // The legend reads at the same size as the tree's labels, but never
-        // below 11 -- it is a key, and a key one cannot read is furniture.
-        const FS = Math.max(11, _state.externalNodeFontSize || 11);
-        const PAD = 9;
-        const ROW = FS + 6;
+        const m = legendMetrics();
+        const FS = m.fs, PAD = m.pad, ROW = m.row, GAP = m.gap;
+        const rowFont = m.rowFont, titleFont = m.titleFont, ink = m.ink, frame = m.frame;
         const SWATCH = 9;
-        const GAP = 6;
         const ELLIPSIS_AT = 28;
-        const rowFont = FS + 'px ' + FONT_DEFAULTS;
-        const titleFont = '600 ' + (FS + 1) + 'px ' + FONT_DEFAULTS;
-        const ink = _state.labelColorDefault;
-        const frame = _state.branchColorDefault;
         // a field with no value in this view has no range to draw: the card
         // is then just its "no value" row
         const isRange = kind === 'color' && colorModeOf(vis) === 'range' && vis.values.length > 0;
@@ -40939,20 +42042,27 @@ function (root, d3, forester, phyloXml) {
     function addLegends() {
         removeColorLegend(LEGEND_LABEL_COLOR);
         removeShapeLegend(LEGEND_NODE_SHAPE);
-        // Both legends follow the Visualizations switch: with it off nothing
-        // is painted, so nothing should claim to be.
-        if (!_vis || !_state.showVisualizations) {
+        removeColorLegend(LEGEND_RANK);
+        if (!_vis) {
             return;
         }
         let x = _state.visualizationsLegendXpos;
         let y = _state.visualizationsLegendYpos;
-        let colorVis = currentColorVis();
-        let shapeVis = currentShapeVis();
-        if (colorVis) {
-            y += drawLegendCard(LEGEND_LABEL_COLOR, x, y, colorVis, 'color') + 10;
+        // The colour and shape legends follow the Visualizations switch: with
+        // it off nothing is painted, so nothing should claim to be. The
+        // clades-by-rank card has its own switches.
+        if (_state.showVisualizations) {
+            let colorVis = currentColorVis();
+            let shapeVis = currentShapeVis();
+            if (colorVis) {
+                y += drawLegendCard(LEGEND_LABEL_COLOR, x, y, colorVis, 'color') + 10;
+            }
+            if (shapeVis) {
+                y += drawLegendCard(LEGEND_NODE_SHAPE, x, y, shapeVis, 'shape') + 10;
+            }
         }
-        if (shapeVis) {
-            drawLegendCard(LEGEND_NODE_SHAPE, x, y, shapeVis, 'shape');
+        if (rankLegendShown()) {
+            drawLegendCard(LEGEND_RANK, x, y, rankVis(), 'color');
         }
     }
 
@@ -41097,6 +42207,7 @@ function (root, d3, forester, phyloXml) {
             // the gene track its own past theirs
             _domainReserve = domainReserve();
             _geneReserve = geneReserve();
+            _rankReserve = rankReserve();   // the clade marks' column, past both tracks
             // The heat map is budgeted FIRST of the two right-hand tracks: it
             // wants a fixed, finite width (its columns at their preferred size
             // and no more), while the alignment's band is a WINDOW that scrolls
@@ -41109,7 +42220,7 @@ function (root, d3, forester, phyloXml) {
                 let vw0 = Math.min(_displayWidth, (vp0 && vp0.w) ? vp0.w : _displayWidth);
                 let hband = Math.max(HEATMAP_MIN_BAND_PX, Math.round(vw0 * HEATMAP_MAX_VIEWPORT_FRACTION));
                 let hmax = _displayWidth - calcMaxTreeLengthForDisplay() - _domainReserve - _geneReserve
-                    - HEATMAP_TRACK_GAP - HEATMAP_MIN_TREE_PX;
+                    - _rankReserve - HEATMAP_TRACK_GAP - HEATMAP_MIN_TREE_PX;
                 hband = Math.max(HEATMAP_MIN_BAND_PX, Math.min(hband, hmax));
                 _heatmapReserve = HEATMAP_TRACK_GAP + Math.min(cols * HEATMAP_PREF_COL_W, hband);
             }
@@ -41124,12 +42235,12 @@ function (root, d3, forester, phyloXml) {
                 // a wide alignment must not squeeze the tree itself away: the
                 // band yields until the tree keeps its minimum share
                 let maxBand = _displayWidth - calcMaxTreeLengthForDisplay() - _domainReserve - _geneReserve
-                    - _heatmapReserve - MSA_TRACK_GAP - MSA_MIN_TREE_PX;
+                    - _rankReserve - _heatmapReserve - MSA_TRACK_GAP - MSA_MIN_TREE_PX;
                 band = Math.max(MSA_MIN_BAND_PX, Math.min(band, maxBand));
                 _msaReserve = MSA_TRACK_GAP + Math.min(fullPx, band);
             }
             _w = _displayWidth - calcMaxTreeLengthForDisplay() - _msaReserve - _domainReserve - _geneReserve
-                - _heatmapReserve;
+                - _rankReserve - _heatmapReserve;
             if (_w < 1) {
                 _w = 1;
             }
@@ -41685,6 +42796,7 @@ function (root, d3, forester, phyloXml) {
         drawDomainLegend();
         drawGeneTrack();
         drawGeneLegend();
+        drawRankMarks();
         drawMsaTrack();
         drawHeatmapTrack();
         drawTimeOverlays();
@@ -41744,7 +42856,12 @@ function (root, d3, forester, phyloXml) {
     };
 
     let makeBranchColor = function (link) {
-
+        // Colorize subtrees paints the clade's branches; the file's own
+        // branch colours step aside while it is on
+        let rankColor = rankBranchColor(link.target);
+        if (rankColor) {
+            return rankColor;
+        }
         if (_state.useVisualStyles && link.target.color) {
             let c = link.target.color;
             return 'rgb(' + c.red + ',' + c.green + ',' + c.blue + ')';
@@ -41819,7 +42936,12 @@ function (root, d3, forester, phyloXml) {
         if (styleColor) {
             return styleColor;
         }
-        // the branch colour, unlike a style colour, holds under a Color-by (desktop)
+        // the branch colour, unlike a style colour, holds under a Color-by
+        // (desktop): a clade's under Colorize subtrees, else the file's
+        let rankColor = rankBranchColor(phynode);
+        if (rankColor) {
+            return rankColor;
+        }
         if (_state.useVisualStyles && phynode.color) {
             let c = phynode.color;
             return "rgb(" + c.red + "," + c.green + "," + c.blue + ")";
@@ -43176,7 +44298,9 @@ function (root, d3, forester, phyloXml) {
     // interpolates angle and radius, so nodes sweep along the circle; d3's
     // path-string interpolation used to cut straight across it.
 
-    const NODE_HIT_RADIUS = 5;   // tree units: the radius of the hover circle every node used to carry
+    const NODE_HIT_RADIUS = 5;   // tree units: the least hit radius, the hover circle every node used to carry
+    const NODE_HIT_PAD = 2;      // tree units past a drawn dot's radius that still hit it (the desktop's 2 px)
+    const NODE_HIT_MIN_PX = 4;   // px on screen the hit radius never goes under once a fit has scaled the tree down (the desktop's floor)
     const OUTLINED_DOTS_MAX = 2000;   // outlined dots (hits, selection) drawn one element each up to this many
     const ANIMATED_HALOS_MAX = 1000;  // search-hit halos pulse up to this many hits; past it they are still
     const HALO_REST_OPACITY = 0.35;   // a halo's opacity at rest: the pulse's ends, and a still halo
@@ -43663,21 +44787,6 @@ function (root, d3, forester, phyloXml) {
                 return v;
             },
             note: 'the grid follows the scale axis, time or distance'
-        },
-        // Retired in 3.25.0 (Christian, 2026-10-08: "go with the deprecation").
-        // The custom label checkboxes it declared -- a site's fixed list of
-        // property refs, one panel checkbox each, labelling nodes with the
-        // property's value -- predate the Metadata checkbox and its
-        // "Metadata fields…" chooser, which offer exactly the fields the tree
-        // carries and replace identifier-like tip names with a name property
-        // on their own. On BV-BRC the list, written for influenza, put eight
-        // checkboxes on every virus tree, six of them for fields the tree
-        // did not have. The checkbox code went with the key (the label
-        // text, the panel rows, the view state's custom:<key> flags, which
-        // an old hash may still carry and the reader now ignores). Accepted
-        // with this warning for one release cycle, then REMOVED_CONFIG.
-        nodeLabels: {
-            note: 'the Metadata checkbox and its "Metadata fields…" chooser offer the tree\'s own fields; labelProperties sets the starting fields'
         }
     };
 
@@ -43726,8 +44835,8 @@ function (root, d3, forester, phyloXml) {
         visualizationsLegendXposOrig: 'internal bookkeeping; set visualizationsLegendXpos',
         visualizationsLegendYposOrig: 'internal bookkeeping; set visualizationsLegendYpos',
         // Decided from the tree, or simply fixed, as of the 2026 modernization.
-        phylogram: 'the tree is drawn to scale when most of its branches have a length',
-        alignPhylogram: 'aligning the tips is a control, not a launch option',
+        phylogram: 'the tree is drawn to scale when most of its branches have a length, or as the file\'s figure says',
+        alignPhylogram: 'aligning the tips is a control, not a launch option; the file\'s figure can open the tree aligned',
         treeName: 'the name comes from the tree file',
         fontSize: 'one default size for every label; the font-size slider changes it',
         defaultFont: 'labels use the sans-serif the reader\'s own system renders best',
@@ -43741,12 +44850,12 @@ function (root, d3, forester, phyloXml) {
         showNodeName: 'shown when the tree has node names',
         showTaxonomy: 'shown when the tree has taxonomies',
         showSequence: 'shown when the tree has sequences',
-        showConfidenceValues: 'shown when the tree has confidences',
-        showNodeEvents: 'shown when the tree has node events',
+        showConfidenceValues: 'shown when the tree has confidences; on or off as the file\'s figure says',
+        showNodeEvents: 'shown when the tree has node events, unless the file\'s figure says not',
         showBranchEvents: 'shown when the tree has branch events',
         showBranchLengthValues: 'off by default; use the Branch Length checkbox',
-        showInternalLabels: 'off by default; use the Int. Labels checkbox',
-        showExternalLabels: 'on by default; use the Ext. Labels checkbox',
+        showInternalLabels: 'off by default, or as the file\'s figure says; use the Int. Labels checkbox',
+        showExternalLabels: 'on by default, or as the file\'s figure says; use the Ext. Labels checkbox',
         showDistributions: 'off by default',
         showBranchColors: 'merged into the Visual Styles checkbox, like the desktop\'s "Visual Styles/Branch Colors"',
         shortenNodeNames: 'on by default when the tree has long node names; use the Short Names checkbox',
@@ -43824,7 +44933,19 @@ function (root, d3, forester, phyloXml) {
         // it stays gone: the tree itself is the only source of visualizations
         nodeVisualizations: 'the visualization-dictionary mechanism was removed; visualizations are derived automatically from the tree itself',
         specialVisualizations: 'removed along with the enableSpecialVisualizations2/3/4 settings',
-        useVisualStyles: 'on by default; use the Visual Styles checkbox'
+        useVisualStyles: 'on by default, or as the file\'s figure says; use the Visual Styles checkbox',
+        // Retired in 3.25.0 (Christian, 2026-10-08: "go with the deprecation"):
+        // accepted with a warning and no effect; removed after 3.28.0 on his
+        // word (2026-12-03), once BV-BRC's alpha had stopped passing it. The
+        // custom label checkboxes it declared -- a site's fixed list of
+        // property refs, one panel checkbox each, labelling nodes with the
+        // property's value -- predate the Metadata checkbox and its
+        // "Metadata fields…" chooser, which offer exactly the fields the tree
+        // carries. On BV-BRC the list, written for influenza, put eight
+        // checkboxes on every virus tree, six of them for fields the tree did
+        // not have. A view state's custom:<key> flags, which a 3.24.0 hash
+        // may still carry, are still read and ignored.
+        nodeLabels: 'the Metadata checkbox and its "Metadata fields…" chooser offer the tree\'s own fields; labelProperties sets the starting fields'
     };
 
     // ---- the public config surface ----------------------------------------
@@ -43854,6 +44975,10 @@ function (root, d3, forester, phyloXml) {
         'geneAnchor',
         'geneFamily',
         'geneLabels',
+        'cladeRank',
+        'colorizeByRank',
+        'annotateByRank',
+        'cladeMarkStyle',
         'showScaleAxis',
         'showScaleBar',
         'showScaleGrid',
@@ -43871,6 +44996,7 @@ function (root, d3, forester, phyloXml) {
         'enableAccessToDatabases',
         'enableDownloads',
         'enableDynamicSizing',
+        'enableFillWindow',
         'enableManualNodeSelection',
         'enableSubtreeDeletion',
         'enableVisualizations',
@@ -43965,14 +45091,126 @@ function (root, d3, forester, phyloXml) {
         return CONTROLS_0_LEFT_DEFAULT + panelWidth() + ROOT_CLEARANCE;
     }
 
-    // The only validation initializeState() performs. Hoisted so launch() can
-    // run it synchronously and defer the rest of initializeState behind the
-    // working card on a big tree; the check inside initializeState stays as
-    // a backstop and can no longer fire from launch().
-    function checkLayoutValue(layout) {
-        if (layout !== undefined && layout !== 'rectangular' && layout !== 'circular' && layout !== 'unrooted') {
+    // ---- a launch's checks, all of them before anything is touched ---------
+    //
+    // A launch is refused only from checkLaunch below, and nothing it calls
+    // changes anything but the diagnostics list (which the launch shell puts
+    // back on a refusal): so a refused launch leaves the viewer on the page
+    // as it was -- its trees, the tree on view, the views it remembers, its
+    // panel -- and the refused call's own trees as they were given. Until
+    // 2026-12-03 the value checks ran inside initializeSettings and
+    // initializeState, after the tree list, the container and the settings
+    // had been swapped, and a bad state value cleared the page before it
+    // threw (on a big tree, a frame later, where no caller could catch it).
+    // initializeSettings and initializeState only fill in defaults now.
+
+    // The caller's state values: undefined takes the default, anything else
+    // must be one of the allowed values.
+    function checkStateValues(state) {
+        let s = state || {};
+        let refs = function (v) {
+            return Array.isArray(v) && v.every(function (r) {
+                return typeof r === 'string';
+            });
+        };
+        if (s.layout !== undefined && s.layout !== 'rectangular' && s.layout !== 'circular' && s.layout !== 'unrooted') {
             throw new Error(ERROR + '"layout" must be "rectangular", "circular", or "unrooted"');
         }
+        if (s.heatmapColumnOrder !== undefined && s.heatmapColumnOrder !== null
+            && forester.HEATMAP_ORDER_MODES.indexOf(s.heatmapColumnOrder) < 0) {
+            throw new Error(ERROR + '"heatmapColumnOrder" must be one of '
+                + forester.HEATMAP_ORDER_MODES.join(', '));
+        }
+        if (s.heatmapManualOrder !== undefined && s.heatmapManualOrder !== null && !refs(s.heatmapManualOrder)) {
+            throw new Error(ERROR + '"heatmapManualOrder" must be an array of property refs');
+        }
+        if (s.domainLabels !== undefined && DOMAIN_LABEL_MODES.indexOf(s.domainLabels) < 0) {
+            throw new Error(ERROR + '"domainLabels" must be "none", "domains" or "legend"');
+        }
+        if (s.domainEvalueExponent !== undefined && (!Number.isInteger(s.domainEvalueExponent)
+            || s.domainEvalueExponent < forester.DOMAIN_EVALUE_EXPONENT_MIN
+            || s.domainEvalueExponent > forester.DOMAIN_EVALUE_EXPONENT_MAX)) {
+            throw new Error(ERROR + '"domainEvalueExponent" must be an integer from '
+                + forester.DOMAIN_EVALUE_EXPONENT_MIN + ' to ' + forester.DOMAIN_EVALUE_EXPONENT_MAX);
+        }
+        if (s.geneLabels !== undefined && GENE_LABEL_MODES.indexOf(s.geneLabels) < 0) {
+            throw new Error(ERROR + '"geneLabels" must be "none", "genes" or "legend"');
+        }
+        if (s.geneAnchor !== undefined && (typeof s.geneAnchor !== 'string' || s.geneAnchor.length === 0)) {
+            throw new Error(ERROR + '"geneAnchor" must be a family ref such as "pgfam:PGF_00019355", "auto" or "none"');
+        }
+        if (s.geneFamily !== undefined && (typeof s.geneFamily !== 'string' || s.geneFamily.length === 0)) {
+            throw new Error(ERROR + '"geneFamily" must be an annotation namespace such as "pgfam", or "auto"');
+        }
+        if (s.cladeRank !== undefined && (typeof s.cladeRank !== 'string' || s.cladeRank.trim().length === 0)) {
+            throw new Error(ERROR + '"cladeRank" must be a taxonomic rank such as "genus", or "auto"');
+        }
+        ['colorizeByRank', 'annotateByRank'].forEach(function (key) {
+            if (s[key] !== undefined && typeof s[key] !== 'boolean') {
+                throw new Error(ERROR + '"' + key + '" must be true or false');
+            }
+        });
+        if (s.cladeMarkStyle !== undefined && RANK_MARK_STYLES.indexOf(s.cladeMarkStyle) < 0) {
+            throw new Error(ERROR + '"cladeMarkStyle" must be "bars" or "boxes"');
+        }
+        if (s.labelProperties !== undefined && s.labelProperties !== null && !refs(s.labelProperties)) {
+            throw new Error(ERROR + '"labelProperties" must be an array of property refs');
+        }
+    }
+
+    // The caller's setting values, likewise.
+    function checkSettingValues(settings) {
+        let s = settings || {};
+        if (s.panelDensity !== undefined && s.panelDensity !== 'comfortable' && s.panelDensity !== 'compact') {
+            throw new Error(ERROR + '"panelDensity" must be "comfortable" or "compact"');
+        }
+        if (s.internalNumericLabels !== undefined && ['auto', 'confidence', 'label'].indexOf(s.internalNumericLabels) < 0) {
+            throw new Error(ERROR + 'internalNumericLabels must be "auto", "confidence" or "label"');
+        }
+        if (s.view !== undefined && s.view !== null && typeof s.view !== 'object') {
+            throw new Error(ERROR + '"view" must be a view state object (getViewState / decodeViewState) or null');
+        }
+        if (s.onViewChange !== undefined && s.onViewChange !== null && typeof s.onViewChange !== 'function') {
+            throw new Error(ERROR + '"onViewChange" must be a function (state, encoded) or null');
+        }
+        if (s.pngExportScale !== undefined && (typeof s.pngExportScale !== 'number'
+            || !isFinite(s.pngExportScale) || s.pngExportScale <= 0)) {
+            throw new Error('pngExportScale must be a positive number');
+        }
+        if (s.supportDotMinimum !== undefined && (typeof s.supportDotMinimum !== 'number'
+            || !isFinite(s.supportDotMinimum) || s.supportDotMinimum <= 0 || s.supportDotMinimum > 100)) {
+            throw new Error('supportDotMinimum must be a percentage in (0, 100]');
+        }
+        if (s.initialVisualization !== undefined && s.initialVisualization !== null
+            && typeof s.initialVisualization !== 'string') {
+            throw new Error('initialVisualization must be a string: the visualization\'s'
+                + ' name as the Color menu shows it');
+        }
+    }
+
+    // Every check a launch makes, in one place, touching nothing but the
+    // diagnostics: the config's keys (readConfig), its values, the two
+    // libraries, the container. What is said from here on is said about the
+    // tree to be shown.
+    function checkLaunch(container, config) {
+        _diagnostics = [];
+        let cfg = readConfig(config);
+        requireForester();
+        checkStateValues(cfg.state);
+        checkSettingValues(cfg.settings);
+        requireD3();
+        return {cfg: cfg, containerEl: resolveContainer(container)};
+    }
+
+    // The on/off a file's figure names for one of the desktop's display
+    // switches (show.WRITE_CONFIDENCE_VALUES=false), else the viewer's own
+    // guess. A figure wins over the load-time guesses for every switch this
+    // viewer has a control for, the desktop's rule since its 0.11.199; an
+    // explicit config value, where there is one, wins over the figure (the
+    // callers test for that first). show.WIDTH_BRANCHES is never asked: a
+    // file's branch widths are always drawn here.
+    function figureSwitch(figure, name, guess) {
+        return figure && typeof figure.show[name] === 'boolean' ? figure.show[name] : guess;
     }
 
     function initializeState(state) {
@@ -43984,6 +45222,10 @@ function (root, d3, forester, phyloXml) {
         // the same per-tree discovery that drives the search Field menu.
         let presentFields = new Set(_treeData ? forester.availableSearchFields(_treeData) : []);
         let F = forester.searchFields;
+        // The file's figure (aptx:figure, the desktop's), read once: its
+        // switches are applied where each guess is made below, its label keys
+        // in their own block, its Color-by where the visualizations start.
+        let figure = _treeData ? forester.readFigure(_treeData) : null;
 
         // Branch lengths are worth drawing to scale only when MOST of the
         // branches that CARRY THE SCALE have one. Two corrections to the
@@ -44019,19 +45261,33 @@ function (root, d3, forester, phyloXml) {
             && (measured / branchCount) > PHYLOGRAM_MIN_BRANCH_FRACTION;
         _state.alignPhylogram = false;
         // "layout" is launch-time only: a caller picks the starting layout by
-        // name, and from here on _state.circularDisplay/_state.unrootedDisplay
+        // name (else the file's figure, else rectangular), and from here on
+        // _state.circularDisplay/_state.unrootedDisplay
         // (set from it below, once) are the only live representation -- the
         // layout buttons write straight to those two, never back to a "layout"
         // field, so keeping one around afterward would just go stale.
         let layout = _state.layout;
         if (layout === undefined) {
-            layout = 'rectangular';
-        } else if (layout !== 'rectangular' && layout !== 'circular' && layout !== 'unrooted') {
-            throw new Error(ERROR + '"layout" must be "rectangular", "circular", or "unrooted"');
+            layout = (figure && figure.layout) || 'rectangular';
         }
         _state.circularDisplay = layout === 'circular';
         _state.unrootedDisplay = layout === 'unrooted';
         delete _state.layout;
+        // The figure's displaytype (CLADOGRAM, ALIGNED_PHYLOGRAM or
+        // UNALIGNED_PHYLOGRAM, read as the view's words) wins over the
+        // fraction rule above. A tree without branch lengths opens as a
+        // cladogram whatever its figure says, the desktop's one exception;
+        // the unrooted layout cannot align, as applyViewState has it.
+        if (figure && figure.display && _basicTreeProperties.branchLengths === true) {
+            _state.phylogram = figure.display !== 'cladogram';
+            _state.alignPhylogram = figure.display === 'aligned' && !_state.unrootedDisplay;
+        }
+        // The radial layouts' label direction (labeldirection=, which the
+        // desktop writes for a radial figure only): the domain and gene
+        // tracks still turn the labels onto the spokes, their own rule.
+        if (figure && figure.labelDirection) {
+            _radialLabelsHorizontal = figure.labelDirection === 'horizontal';
+        }
         _state.dynahide = true;
 
         if (_state.searchAinitialValue && (typeof _state.searchAinitialValue === 'string' || _state.searchAinitialValue instanceof String) && _state.searchAinitialValue.trim().length > 0) {
@@ -44072,20 +45328,27 @@ function (root, d3, forester, phyloXml) {
         // them drawn, so there is nothing to preserve and today's uncluttered
         // default is right. Only promotion destroys visible information. That
         // difference between the two programs is a NAMED divergence, agreed
-        // 2026-09-08 -- do not "fix" it into either shape.
-        _state.showConfidenceValues = !!(_treeData && _treeData.confidencesFromInternalLabels > 0);
-        // A tree carrying an aligned mol_seq per tip shows its alignment
-        // track from the start, as the desktop auto-enables it on load --
-        // unless the caller already said so explicitly (an explicit value
-        // must survive, or "showMsa" in STATE_KEYS would be a dead promise).
+        // 2026-09-08 -- do not "fix" it into either shape. A figure that
+        // names the switch wins over either program's guess.
+        _state.showConfidenceValues = figureSwitch(figure, 'WRITE_CONFIDENCE_VALUES',
+            !!(_treeData && _treeData.confidencesFromInternalLabels > 0));
+        // The alignment track waits to be asked for: a tree carrying an
+        // aligned mol_seq per tip opens without it, its Alignment checkbox
+        // offered and unticked (BV-BRC's testers, his decision 2026-12-04:
+        // the tree is what a reader comes for, and the track takes most of
+        // the width; until then it opened shown, as the desktop's did, which
+        // is to follow). A figure that names the switch, or an explicit
+        // config value, still opens it (an explicit value must survive, or
+        // "showMsa" in STATE_KEYS would be a dead promise). So does a config
+        // asking for the logo, which is drawn only under the track: through
+        // 3.28.0 showMsaLogo alone was enough, and it must stay so. Read
+        // before the logo's own default below, so it is the config's value.
         if (_state.showMsa === undefined) {
-            _state.showMsa = _basicTreeProperties.alignedMolSeqs === true
-                && _basicTreeProperties.maxMolSeqLength > 0;
+            _state.showMsa = _state.showMsaLogo === true ? true : figureSwitch(figure, 'SHOW_MSA', false);
         }
         // The heat map is offered whenever the tree carries two or more
         // numeric per-tip fields, which is common enough that turning it on
-        // by itself would be an opinion about the tree rather than a service
-        // -- the alignment track, by contrast, is on when there IS one.
+        // by itself would be an opinion about the tree rather than a service.
         // The desktop's figure setting: its MATRIX columns open as the heat
         // map, only those, in the file's order. Only the phylogeny's own
         // aptx:figure counts; a copy on a clade (the old place) is dropped,
@@ -44100,8 +45363,8 @@ function (root, d3, forester, phyloXml) {
             _state.showHeatmap = _figureMatrix !== null;
         }
         // The logo is a summary of the alignment, not a second view of the
-        // tree, so it waits to be asked for: an alignment opens showing its
-        // residues, which is what a reader came for.
+        // tree, so it waits to be asked for: an alignment, once shown, shows
+        // its residues, which is what a reader opened it for.
         if (_state.showMsaLogo === undefined) {
             _state.showMsaLogo = false;
         }
@@ -44113,10 +45376,6 @@ function (root, d3, forester, phyloXml) {
         // which keeps the order the producer wrote the fields in.
         if (_state.heatmapColumnOrder === undefined) {
             _state.heatmapColumnOrder = _figureMatrix ? 'manual' : null;
-        } else if (_state.heatmapColumnOrder !== null
-            && forester.HEATMAP_ORDER_MODES.indexOf(_state.heatmapColumnOrder) < 0) {
-            throw new Error(ERROR + '"heatmapColumnOrder" must be one of '
-                + forester.HEATMAP_ORDER_MODES.join(', '));
         }
         // The reader's own arrangement, as a list of refs. It is only read
         // while the order is 'manual', and a ref it names that the tree has
@@ -44124,12 +45383,6 @@ function (root, d3, forester, phyloXml) {
         // its columns is ordinary (see forester.heatmapManualOrder).
         if (_state.heatmapManualOrder === undefined) {
             _state.heatmapManualOrder = _figureMatrix ? _figureMatrix.slice() : null;
-        } else if (_state.heatmapManualOrder !== null
-            && !(Array.isArray(_state.heatmapManualOrder)
-                && _state.heatmapManualOrder.every(function (r) {
-                    return typeof r === 'string';
-                }))) {
-            throw new Error(ERROR + '"heatmapManualOrder" must be an array of property refs');
         }
         // A tree with protein domain architectures on its tips draws them
         // from the start (the desktop switches its toggle on at load), again
@@ -44137,23 +45390,17 @@ function (root, d3, forester, phyloXml) {
         // draw from the viewport; threshold, label mode and glow come from
         // the config or the desktop's defaults.
         if (_state.showDomainArchitectures === undefined) {
-            _state.showDomainArchitectures = _basicTreeProperties.domainArchitectures === true;
+            _state.showDomainArchitectures = figureSwitch(figure, 'SHOW_DOMAIN_ARCHITECTURES',
+                _basicTreeProperties.domainArchitectures === true);
         }
         if (_state.domainLabels === undefined) {
             _state.domainLabels = 'domains';
-        } else if (DOMAIN_LABEL_MODES.indexOf(_state.domainLabels) < 0) {
-            throw new Error(ERROR + '"domainLabels" must be "none", "domains" or "legend"');
         }
         if (_state.domainGlow === undefined) {
             _state.domainGlow = false;
         }
         if (_state.domainEvalueExponent === undefined) {
             _state.domainEvalueExponent = forester.DOMAIN_EVALUE_EXPONENT_DEFAULT;
-        } else if (!Number.isInteger(_state.domainEvalueExponent)
-            || _state.domainEvalueExponent < forester.DOMAIN_EVALUE_EXPONENT_MIN
-            || _state.domainEvalueExponent > forester.DOMAIN_EVALUE_EXPONENT_MAX) {
-            throw new Error(ERROR + '"domainEvalueExponent" must be an integer from '
-                + forester.DOMAIN_EVALUE_EXPONENT_MIN + ' to ' + forester.DOMAIN_EVALUE_EXPONENT_MAX);
         }
         _domain = {width: null, radialWidth: null, palette: null, next: 0, legendFrac: null};
         if (_basicTreeProperties.domainArchitectures) {
@@ -44161,7 +45408,7 @@ function (root, d3, forester, phyloXml) {
             let ignored = forester.domainArchitectureStats(_treeData).ignored;
             if (ignored > 0) {
                 say('note', 'warn', MESSAGE + ignored + ' protein domain' + (ignored === 1 ? '' : 's')
-                    + ' with a missing or impossible from / to / E-value ignored');
+                    + ' with a missing or impossible from / to ignored');
             }
         }
         // Likewise a tree whose tips carry genome regions -- genes as located
@@ -44169,26 +45416,80 @@ function (root, d3, forester, phyloXml) {
         // decided. The anchor family and the family namespace are chosen from
         // the tree ('auto') unless named; the label mode is the domain
         // track's.
+        // A file's figure (the desktop writes the track's settings in this
+        // viewer's config words: show.SHOW_GENES, geneanchor, genefamily,
+        // genelabels) decides what the caller did not, his word 2026-12-07;
+        // the family and the anchor it names are checked against the tree
+        // below, once the regions can be read.
+        let figureGeneFamily = _state.geneFamily === undefined && figure ? figure.geneFamily : null;
+        let figureGeneAnchor = _state.geneAnchor === undefined && figure ? figure.geneAnchor : null;
+        // a config that names an anchor family and no namespace keeps the
+        // namespace its anchor is of: the figure's would unseat the anchor
+        if (figureGeneFamily && _state.geneAnchor !== undefined && _state.geneAnchor !== 'auto' && _state.geneAnchor !== 'none'
+            && forester.annotationNamespace(_state.geneAnchor) !== figureGeneFamily) {
+            figureGeneFamily = null;
+        }
         if (_state.showGenes === undefined) {
-            _state.showGenes = _basicTreeProperties.geneRegions === true;
+            _state.showGenes = figureSwitch(figure, 'SHOW_GENES', true) && _basicTreeProperties.geneRegions === true;
         }
         if (_state.geneLabels === undefined) {
-            _state.geneLabels = 'genes';
-        } else if (GENE_LABEL_MODES.indexOf(_state.geneLabels) < 0) {
-            throw new Error(ERROR + '"geneLabels" must be "none", "genes" or "legend"');
+            _state.geneLabels = (figure && figure.geneLabels) || 'genes';
         }
         if (_state.geneAnchor === undefined) {
             _state.geneAnchor = 'auto';
-        } else if (typeof _state.geneAnchor !== 'string' || _state.geneAnchor.length === 0) {
-            throw new Error(ERROR + '"geneAnchor" must be a family ref such as "pgfam:PGF_00019355", "auto" or "none"');
         }
         if (_state.geneFamily === undefined) {
             _state.geneFamily = 'auto';
-        } else if (typeof _state.geneFamily !== 'string' || _state.geneFamily.length === 0) {
-            throw new Error(ERROR + '"geneFamily" must be an annotation namespace such as "pgfam", or "auto"');
         }
+        // Clades by rank: off until asked for, on a tree that offers a rank
+        // at all (rankInit says). The rank is the automatic choice unless
+        // named; a name no rank of the tree answers to warns and yields.
+        if (_state.cladeRank === undefined) {
+            _state.cladeRank = 'auto';
+        } else {
+            _state.cladeRank = forester.rankKey(_state.cladeRank) || _state.cladeRank.trim();
+        }
+        ['colorizeByRank', 'annotateByRank'].forEach(function (key) {
+            if (_state[key] === undefined) {
+                _state[key] = false;
+            }
+        });
+        if (_state.cladeMarkStyle === undefined) {
+            _state.cladeMarkStyle = 'bars';
+        }
+        rankInit();
         _gene = {width: null, radialWidth: null, palette: null, legendFrac: null, cache: new WeakMap()};
         if (_basicTreeProperties.geneRegions) {
+            // the figure's namespace FIRST, then its anchor (a family of the
+            // namespace in force); one the tree's genes do not carry is noted
+            // and yields to the automatic choice, as an unoffered colorby does
+            let treeRegions = geneTreeRegions();
+            if (figureGeneFamily && figureGeneFamily !== 'auto') {
+                if (forester.geneFamilyNamespaces(treeRegions).some(function (x) {
+                    return x.ns === figureGeneFamily;
+                })) {
+                    _state.geneFamily = figureGeneFamily;
+                } else {
+                    say('note', 'warn', WARNING + ': the file\'s figure (genefamily=' + figureGeneFamily
+                        + ') names no family namespace of this tree\'s genes; using the automatic choice');
+                }
+            }
+            if (figureGeneAnchor === 'none') {
+                _state.geneAnchor = 'none';
+            } else if (figureGeneAnchor && figureGeneAnchor !== 'auto') {
+                // any family the genes carry in the namespace, as a config's
+                // anchor: one single-copy in fewer than two genomes anchors
+                // little, and the control lists it with its count
+                if (forester.geneAnchorCandidates(treeRegions, geneFamilyNamespace()).some(function (c) {
+                    return c.family === figureGeneAnchor;
+                })) {
+                    _state.geneAnchor = figureGeneAnchor;
+                } else {
+                    say('note', 'warn', WARNING + ': the file\'s figure (geneanchor=' + figureGeneAnchor
+                        + ') names no family of this tree\'s genes in the namespace "' + geneFamilyNamespace()
+                        + '"; using the automatic choice');
+                }
+            }
             // a location outside the grammar and a gene on a second contig
             // are left out, never fatal -- said once, here
             let gs = forester.geneRegionStats(_treeData);
@@ -44201,13 +45502,17 @@ function (root, d3, forester, phyloXml) {
                     + ' on a genome\'s other contigs not drawn: the gene track shows one contig per genome');
             }
         }
-        // Likewise a dated tree draws its scale axis from the start -- a
-        // time axis of geologic ICS bands or calendar years, decided from the
-        // <date> elements by forester.timeAxisInfo -- again unless the caller
-        // set showScaleAxis explicitly. Any other tree opens without one, as
-        // on the desktop: its distance axis is asked for.
+        // Likewise a TIME tree draws its scale axis from the start -- a time
+        // axis of geologic ICS bands or calendar years, decided by
+        // forester.timeAxisInfo from the <date> units on a tree whose
+        // ancestors are mostly dated (tip dates alone put no axis on a
+        // divergence tree) -- again unless the caller set showScaleAxis
+        // explicitly. Any other tree opens without one, as on the desktop:
+        // its distance axis is asked for.
         _timeInfo = _treeData ? forester.timeAxisInfo(forester.getTreeRoot(_treeData)) : null;
-        _timeTree = _treeData ? forester.isTimeTree(_treeData) : false;
+        // the same fact, read once: forester.isTimeTree's rule is what dated
+        // reports, asked of the whole tree
+        _timeTree = !!(_timeInfo && _timeInfo.dated);
         // Whether this tree says two different things -- when its nodes sit in
         // time AND its branches measure something else -- and which of the two
         // it arrived showing. An Auspice build arrives in the time view; a
@@ -44225,13 +45530,16 @@ function (root, d3, forester, phyloXml) {
         // the scale bar is on unless the caller says no; it gives way to the axis anyway
         _state.showScaleBar = _state.showScaleBar !== false;
         _state.showSupportDots = _state.showSupportDots === true;
-        _state.showNodeEvents = _basicTreeProperties.nodeEvents === true;
+        // Four more of the desktop's switches read off its figure when it
+        // names them: Node Events (its WRITE_EVENTS; Branch Events are this
+        // viewer's own), Int. and Ext. Labels, Visual Styles.
+        _state.showNodeEvents = figureSwitch(figure, 'WRITE_EVENTS', _basicTreeProperties.nodeEvents === true);
         _state.showBranchEvents = _basicTreeProperties.branchEvents === true;
         _state.showBranchLengthValues = false;
         _state.showDistributions = false;
-        _state.showInternalLabels = false;
-        _state.showExternalLabels = true;
-        _state.useVisualStyles = true;
+        _state.showInternalLabels = figureSwitch(figure, 'DISPLAY_INTERNAL_DATA', false);
+        _state.showExternalLabels = figureSwitch(figure, 'DISPLAY_EXTERNAL_DATA', true);
+        _state.useVisualStyles = figureSwitch(figure, 'USE_STYLE', true);
         // Long names are shortened from the start; the checkbox is always there
         // to turn that off.
         _state.shortenNodeNames = _basicTreeProperties.longestNodeName > SHORTEN_NAME_MAX_LENGTH;
@@ -44346,23 +45654,17 @@ function (root, d3, forester, phyloXml) {
 
         // Properties in the tip label: off unless asked for, as on the desktop,
         // in every user-visible property's own order unless a list says which.
-        // The file's figure setting (aptx:figure) can say both, and whether
-        // the names show: labelprops, show.SHOW_PROPERTIES and
+        // The file's figure setting (aptx:figure, read above) can say both,
+        // and whether the names show: labelprops, show.SHOW_PROPERTIES and
         // show.SHOW_NODE_NAMES, the desktop's own keys. The config wins.
-        let figure = _treeData ? forester.readFigure(_treeData) : null;
         if (_state.showProperties === undefined) {
-            _state.showProperties = !!(figure && figure.show.SHOW_PROPERTIES === true);
+            _state.showProperties = figureSwitch(figure, 'SHOW_PROPERTIES', false);
         }
         if (_state.labelProperties === undefined) {
             _state.labelProperties = (figure && figure.labelProps) ? figure.labelProps.slice() : null;
-        } else if (_state.labelProperties !== null && !(Array.isArray(_state.labelProperties)
-            && _state.labelProperties.every(function (r) {
-                return typeof r === 'string';
-            }))) {
-            throw new Error(ERROR + '"labelProperties" must be an array of property refs');
         }
-        if (figure && typeof figure.show.SHOW_NODE_NAMES === 'boolean' && _basicTreeProperties.nodeNames) {
-            _state.showNodeName = figure.show.SHOW_NODE_NAMES;
+        if (_basicTreeProperties.nodeNames) {
+            _state.showNodeName = figureSwitch(figure, 'SHOW_NODE_NAMES', _state.showNodeName);
         }
 
         // A small tree is drawn with a heavier stroke; hairlines are for trees
@@ -44414,6 +45716,8 @@ function (root, d3, forester, phyloXml) {
         setFontSizes(parseInt(_state.fontSize));
     }
 
+    // Fills in the defaults: the values were checked by checkSettingValues
+    // before the launch touched anything. Reruns on a window resize.
     function initializeSettings(settings) {
         _settings = settings;
 
@@ -44422,8 +45726,6 @@ function (root, d3, forester, phyloXml) {
         }
         if (_settings.panelDensity === undefined) {
             _settings.panelDensity = 'comfortable';
-        } else if (_settings.panelDensity !== 'comfortable' && _settings.panelDensity !== 'compact') {
-            throw new Error(ERROR + '"panelDensity" must be "comfortable" or "compact"');
         }
         if (_settings.enableDynamicSizing === undefined) {
             _settings.enableDynamicSizing = true;
@@ -44465,32 +45767,22 @@ function (root, d3, forester, phyloXml) {
         // copy of these literals would be a default that cannot take effect.
         if (_settings.internalNumericLabels === undefined) {
             _settings.internalNumericLabels = PARSE_DEFAULTS.internalNumericLabels;
-        } else if (['auto', 'confidence', 'label'].indexOf(_settings.internalNumericLabels) < 0) {
-            throw new Error(ERROR + 'internalNumericLabels must be "auto", "confidence" or "label"');
         }
         // custom label-field checkboxes (was launch()'s sixth positional arg)
         if (_settings.view === undefined || _settings.view === null) {
             _settings.view = null;
-        } else if (typeof _settings.view !== 'object') {
-            throw new Error(ERROR + '"view" must be a view state object (getViewState / decodeViewState) or null');
         }
         if (_settings.onViewChange === undefined || _settings.onViewChange === null) {
             _settings.onViewChange = null;
-        } else if (typeof _settings.onViewChange !== 'function') {
-            throw new Error(ERROR + '"onViewChange" must be a function (state, encoded) or null');
         }
         if (_settings.pngExportScale === undefined) {
             _settings.pngExportScale = 4;
-        } else if (typeof _settings.pngExportScale !== 'number'
-            || !isFinite(_settings.pngExportScale) || _settings.pngExportScale <= 0) {
-            throw new Error('pngExportScale must be a positive number');
         }
         if (_settings.supportDotMinimum === undefined) {
             _settings.supportDotMinimum = 95;
-        } else if (typeof _settings.supportDotMinimum !== 'number'
-            || !isFinite(_settings.supportDotMinimum)
-            || _settings.supportDotMinimum <= 0 || _settings.supportDotMinimum > 100) {
-            throw new Error('supportDotMinimum must be a percentage in (0, 100]');
+        }
+        if (_settings.enableFillWindow === undefined) {
+            _settings.enableFillWindow = true;
         }
         if (_settings.enableSubtreeDeletion === undefined) {
             _settings.enableSubtreeDeletion = true;
@@ -44513,10 +45805,6 @@ function (root, d3, forester, phyloXml) {
         // initialNodeFillColorVisualization: the matching rules are new.
         if (_settings.initialVisualization === undefined) {
             _settings.initialVisualization = null;
-        } else if (_settings.initialVisualization !== null
-            && typeof _settings.initialVisualization !== 'string') {
-            throw new Error('initialVisualization must be a string: the visualization\'s'
-                + ' name as the Color menu shows it');
         }
 
 
@@ -44539,8 +45827,261 @@ function (root, d3, forester, phyloXml) {
         return {w: element.clientWidth, h: element.clientHeight};
     }
 
+    // The container has another size now (the window was resized, or the
+    // viewer was put over the whole window or back): the tree svg takes it.
+    // A viewer of a fixed size (no dynamic sizing) goes back to that size
+    // when it leaves the window.
+    function containerResized() {
+        let size = (_settings.enableDynamicSizing || _fillWindow) ? displaySizeFromContainer()
+            : {w: _settings.displayWidth, h: _settings.displayHeight};
+        if (!size || !_baseSvg) {
+            return;
+        }
+        _displayWidth = size.w;
+        _displayHeight = size.h;
+        sizeTreeSvg(_baseSvg, size.w, size.h);
+        rebuildOverview();
+        if ((_settings.zoomToFitUponWindowResize === true) && (_zoomed_x_or_y === false) && (Math.abs(currentZoomScale() - 1.0) < 0.001)) {
+            zoomToFit();
+        }
+    }
+
+    // ============ the viewer over the whole browser window =================
+    //
+    // A host page may give the viewer a part of its window (BV-BRC: about
+    // half of it, 2026-12-04). A button in the panel's header puts the
+    // container over the whole browser window and back. It is the SAME
+    // viewer: nothing is copied or reopened, so the tree, the selection and
+    // every setting are as they were, both ways; the tree is fitted to the
+    // room it has (setFillWindow).
+    //
+    // How: the container becomes position:fixed over the viewport, stated
+    // !important inline (a host's rule for its own div must not undo it).
+    // That alone is not enough in a page of nested panes: an ancestor with a
+    // z-index of its own (Dojo's .dijitBorderContainerPane has 2, its
+    // splitters 10) is a stacking context, and the viewer could rise no
+    // higher than that pane does -- the host's header or a splitter bar
+    // would be drawn across it. So every such ancestor is raised as well
+    // (and a fixed or sticky one, a stacking context without a z-index),
+    // for as long as this lasts; each property is put back as it was. The viewer's own
+    // pieces that live on the page's body (the node menu, the suggestions,
+    // the tooltip, the alignment bar, a modeless dialog) are raised above
+    // the container by the sheet, through a class on the page's root.
+    //
+    // What it cannot get past, and says so (a note in the diagnostics) and
+    // steps back from: an ancestor with a transform, filter or the like,
+    // which makes "fixed" mean fixed to IT; and anything of the host's still
+    // on top after all that.
+    const FILL_WINDOW_ON_TIP = 'Fill the browser window';
+    const FILL_WINDOW_OFF_TIP = 'Back to the page (Esc)';
+    const FILL_WINDOW_REFUSED_TIP = 'This page does not let the viewer fill the window (About, Diagnostics says why)';
+    const FILL_WINDOW_Z = 2147480000;
+    const FILL_WINDOW_PAGE_CLASS = 'aptx-fill-window-page';
+    const FILL_WINDOW_STYLES = {'position': 'fixed', 'left': '0', 'top': '0', 'right': '0', 'bottom': '0',
+        'width': 'auto', 'height': 'auto', 'min-width': '0', 'min-height': '0', 'max-width': 'none', 'max-height': 'none',
+        'margin': '0', 'z-index': String(FILL_WINDOW_Z), 'box-sizing': 'border-box', 'transform': 'none'};
+    let _fillWindow = null;          // while the viewer fills the window: what to put back
+    let _fillWindowRefused = false;  // this page would not have it (said once; the button says so)
+    let _containerObserver = null;   // the container's size, which a host changes without a word
+
+    function fillsWindow() {
+        return _fillWindow !== null;
+    }
+
+    // One inline property, stated !important, its former value kept: what a
+    // host's script writes on the same element meanwhile (Dojo lays its panes
+    // out again on a resize) is its own, and stays when this is taken back.
+    function fillWindowSet(saved, el, name, value) {
+        saved.push({el: el, name: name, value: el.style.getPropertyValue(name), priority: el.style.getPropertyPriority(name),
+            bare: el.getAttribute('style') === null});
+        el.style.setProperty(name, value, 'important');
+    }
+
+    function fillWindowApply(saved) {
+        for (let key in FILL_WINDOW_STYLES) {
+            fillWindowSet(saved, _container, key, FILL_WINDOW_STYLES[key]);
+        }
+        fillWindowSet(saved, _container, 'background', _state.backgroundColorDefault);
+        // every ancestor that is a stacking context a z-index can lift: one
+        // with a z-index, and a fixed or sticky one, which is one without.
+        // (A merely positioned one is none, and is left as it is.)
+        for (let e = _container.parentElement; e && e !== document.documentElement; e = e.parentElement) {
+            let cs = getComputedStyle(e);
+            if (cs.zIndex !== 'auto' || cs.position === 'fixed' || cs.position === 'sticky') {
+                fillWindowSet(saved, e, 'z-index', String(FILL_WINDOW_Z));
+            }
+        }
+    }
+
+    // The page gets back what was changed on it, and only that. No redraw:
+    // destroy() and a launch elsewhere come through here with a viewer that
+    // is about to go.
+    function fillWindowRestore() {
+        let saved = _fillWindow;
+        if (!saved) {
+            return;
+        }
+        _fillWindow = null;
+        for (let i = saved.set.length - 1; i >= 0; --i) {
+            let r = saved.set[i];
+            if (r.value === '') {
+                r.el.style.removeProperty(r.name);
+            } else {
+                r.el.style.setProperty(r.name, r.value, r.priority);
+            }
+            if (r.bare && r.el.getAttribute('style') === '') {
+                r.el.removeAttribute('style');   // it had none, it has none again
+            }
+        }
+        document.documentElement.classList.remove(FILL_WINDOW_PAGE_CLASS);
+    }
+
+    function setFillWindow(on) {
+        if (!_container || (on === true) === fillsWindow()) {
+            return fillsWindow();
+        }
+        if (on === true) {
+            let saved = {container: _container, set: []};
+            fillWindowApply(saved.set);
+            document.documentElement.classList.add(FILL_WINDOW_PAGE_CLASS);
+            _fillWindow = saved;
+            let fault = fillWindowFault();
+            if (fault) {
+                fillWindowRestore();
+                _fillWindowRefused = true;
+                say('note', 'warn', NAME + ': NOTE: the viewer cannot fill this page\'s window: ' + fault);
+                syncFillWindowButton();
+                return false;
+            }
+        } else {
+            fillWindowRestore();
+        }
+        // A zoom made for the one room says nothing about the other: the
+        // tree is fitted to the room it has now, both ways.
+        containerResized();
+        if (_baseSvg && _root) {
+            zoomToFit();
+        }
+        keepPanelInContainer();
+        syncFillWindowButton();
+        return fillsWindow();
+    }
+
+    // The window, as a fixed element sees it. In a page without a doctype
+    // (quirks mode) the root element's own box is the page's, not the
+    // window's, and the body's is the one to ask.
+    function viewportSize() {
+        let el = (document.compatMode === 'BackCompat' && document.body) ? document.body : document.documentElement;
+        return {w: el.clientWidth, h: el.clientHeight};
+    }
+
+    // Does the container, put over the window, really cover it, on top of
+    // the page? Says what is wrong, or null. A small thing of the page's
+    // left on top (a chat button in a corner, of the highest z-index there
+    // is) is not a fault: the middle must be the viewer's, and most of the
+    // rest.
+    function fillWindowFault() {
+        let r = _container.getBoundingClientRect();
+        let v = viewportSize();
+        if (Math.abs(r.left) > 1 || Math.abs(r.top) > 1 || Math.abs(r.width - v.w) > 1 || Math.abs(r.height - v.h) > 1) {
+            return 'an element around it changes what "fixed" means (a transform, a filter or the like): it would cover '
+                + Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)
+                + ' of a window of ' + v.w + 'x' + v.h;
+        }
+        if (typeof document.elementFromPoint !== 'function') {
+            return null;
+        }
+        let points = [[0.5, 0.5], [0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98], [0.5, 0.02], [0.5, 0.98], [0.02, 0.5], [0.98, 0.5]];
+        let covered = [];
+        for (let i = 0; i < points.length; ++i) {
+            let el = document.elementFromPoint(Math.round(points[i][0] * (v.w - 1)), Math.round(points[i][1] * (v.h - 1)));
+            if (el && !_container.contains(el) && !el.closest(HOST_PROOF_ROOTS.join(', '))) {
+                covered.push({middle: i === 0, el: el});
+            }
+        }
+        if (covered.length > 2 || (covered.length > 0 && covered[0].middle)) {
+            let el = covered[0].el;
+            return 'an element of the page stays on top of it (' + el.tagName.toLowerCase()
+                + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : '')
+                + ', at ' + covered.length + ' of ' + points.length + ' places looked at)';
+        }
+        return null;
+    }
+
+    // The panel is placed in the container's coordinates: a panel dragged
+    // to the far side of the window must still be in reach when the
+    // container is the host's small div again.
+    function keepPanelInContainer() {
+        let panel = _container && _container.querySelector(':scope > .aptx-panel');
+        if (!panel) {
+            return;
+        }
+        let left = Math.max(0, Math.min(panel.offsetLeft, _container.clientWidth - panel.offsetWidth));
+        let top = Math.max(0, Math.min(panel.offsetTop, _container.clientHeight - panel.offsetHeight));
+        if (left !== panel.offsetLeft) {
+            panel.style.left = left + 'px';
+        }
+        if (top !== panel.offsetTop) {
+            panel.style.top = top + 'px';
+        }
+    }
+
+    // The button is there while it can do something: the container is
+    // smaller than the window, or fills it by this button's doing.
+    function fillWindowUseful() {
+        if (fillsWindow()) {
+            return true;
+        }
+        if (!_container) {
+            return false;
+        }
+        let r = _container.getBoundingClientRect();
+        let v = viewportSize();
+        return r.width < v.w - 8 || r.height < v.h - 8;
+    }
+
+    function syncFillWindowButton() {
+        let btn = _container && _container.querySelector(':scope > .aptx-panel .aptx-window-btn');
+        if (!btn) {
+            return;
+        }
+        let on = fillsWindow();
+        btn.style.display = fillWindowUseful() ? '' : 'none';
+        btn.disabled = _fillWindowRefused && !on;
+        btn.title = on ? FILL_WINDOW_OFF_TIP : (_fillWindowRefused ? FILL_WINDOW_REFUSED_TIP : FILL_WINDOW_ON_TIP);
+        btn.setAttribute('aria-label', btn.title);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.innerHTML = makeGlyph(on ? 'leave_window' : 'fill_window');
+    }
+
+    // The container's size changes without the window's: a host drags its
+    // splitter (the button comes or goes), or hides or removes the pane the
+    // viewer is in without calling destroy() -- an SPA's Back button. A
+    // viewer over the window that is no longer on the page must not leave
+    // the page's panes raised over its header for good.
+    function watchContainer() {
+        if (_containerObserver) {
+            _containerObserver.disconnect();
+            _containerObserver = null;
+        }
+        if (!_container || typeof ResizeObserver === 'undefined') {
+            return;
+        }
+        let watched = _container;
+        _containerObserver = new ResizeObserver(function () {
+            if (_fillWindow && _fillWindow.container === watched
+                && (!watched.isConnected || watched.getClientRects().length === 0)) {
+                fillWindowRestore();
+            }
+            if (watched === _container) {
+                syncFillWindowButton();
+            }
+        });
+        _containerObserver.observe(watched);
+    }
+
     function intitializeDisplaySize() {
-        if (_settings.enableDynamicSizing) {
+        if (_settings.enableDynamicSizing || _fillWindow) {
             let size = displaySizeFromContainer();
             if (size) {
                 _displayWidth = size.w;
@@ -44636,6 +46177,11 @@ function (root, d3, forester, phyloXml) {
     function destroyViewer() {
         ++_launchSeq;   // a first draw still waiting for its frame must not run
         hideBusy();
+        fillWindowRestore();    // the page gets its container and its panes back
+        if (_containerObserver) {
+            _containerObserver.disconnect();
+            _containerObserver = null;
+        }
         if (_container) {
             d3.select(_container).selectAll('svg').remove();
             _container.querySelectorAll('.aptx-panel').forEach(function (p) {
@@ -44771,7 +46317,7 @@ function (root, d3, forester, phyloXml) {
                 + ' trailing arguments were removed. The separate settings bag merged into the one'
                 + ' config object; "nodeVisualizations" and "specialVisualizations" are gone for good'
                 + ' (visualizations are derived automatically from the tree itself); "nodeLabels"'
-                + ' is retired (the Metadata checkbox offers the tree\'s own fields).');
+                + ' is gone too (the Metadata checkbox offers the tree\'s own fields).');
         }
         if (phylo === undefined || phylo === null) {
             throw new Error(ERROR + 'input tree is undefined or null');
@@ -44789,6 +46335,9 @@ function (root, d3, forester, phyloXml) {
                     + ' is empty or illegally formatted');
             }
         });
+        // the rest of the checks, the config's and the container's: past
+        // this line the launch is not refused (see checkLaunch)
+        let checked = checkLaunch(container, config);
         // A tip-dated BEAST tree states its node ages as unitless `height`s --
         // time before the youngest tip -- which say nothing about WHEN. Where
         // the tip labels carry sampling dates and they agree on the date of
@@ -44807,20 +46356,6 @@ function (root, d3, forester, phyloXml) {
             forester.captureDivergence(t);
         });
         forester.convertLoadedHeightsToDates(trees);
-        // the two view keys are checked up here with the other arguments,
-        // before anything is touched (and where Node can test it)
-        if (config && config.view !== undefined && config.view !== null && typeof config.view !== 'object') {
-            throw new Error(ERROR + '"view" must be a view state object (getViewState / decodeViewState) or null');
-        }
-        if (config && config.onViewChange !== undefined && config.onViewChange !== null && typeof config.onViewChange !== 'function') {
-            throw new Error(ERROR + '"onViewChange" must be a function (state, encoded) or null');
-        }
-        // checked up here with the others so an embedder's typo fails at the
-        // call rather than three frames deep, and so Node can test it
-        if (config && config.panelDensity !== undefined
-            && config.panelDensity !== 'comfortable' && config.panelDensity !== 'compact') {
-            throw new Error(ERROR + '"panelDensity" must be "comfortable" or "compact"');
-        }
         // a view names the tree it was made on; a fresh launch reports no
         // view until one changes (settleViewNotification)
         _lastViewEncoded = undefined;
@@ -44829,20 +46364,23 @@ function (root, d3, forester, phyloXml) {
         _treeViews = new Map();
         let view = config && config.view;
         let start = (view && Number.isInteger(view.tree) && view.tree > 0 && view.tree < trees.length) ? view.tree : 0;
-        return launchInto(container, trees, start, config);
+        return launchInto(container, trees, start, config, checked);
     }
 
     // The launch proper, for one tree of the list: launch() validates and
     // starts at the first, showTree() re-enters here for another.
-    function launchInto(container, trees, index, config) {
+    function launchInto(container, trees, index, config, checked) {
         let phylo = trees[index];
-        // what is said from here on is said about THIS tree (see _diagnostics)
-        _diagnostics = [];
-        let cfg = readConfig(config);
-        requireForester();
-        requireD3();
-        let containerEl = resolveContainer(container);
+        // the launch's checks (launchChecked ran them before it touched the
+        // trees; another tree of the list runs them here, under the config
+        // they once passed)
+        let passed = checked || checkLaunch(container, config);
+        let cfg = passed.cfg;
+        let containerEl = passed.containerEl;
 
+        if (_fillWindow && _fillWindow.container !== containerEl) {
+            fillWindowRestore();    // the container being left gets its place in the page back
+        }
         let previousContainer = _container; // for the different-container teardown below
         _treeData = phylo;
         _trees = trees;
@@ -44850,6 +46388,9 @@ function (root, d3, forester, phyloXml) {
         _figureMatrix = null;   // read by initializeState, behind the working card
         _labelFields = null;
         _launchConfig = config;
+        if (previousContainer !== containerEl) {
+            _fillWindowRefused = false;   // another place in the page, or another page
+        }
         _container = containerEl;
         assignViewIds(phylo);
         _zoomListener = d3.zoom()
@@ -44873,15 +46414,14 @@ function (root, d3, forester, phyloXml) {
         _heatmapModel = null;   // the columns and the scale belong to THIS tree
         _heatmapColor = null;
         _heatmapGeom = null;
-        // ---- synchronous: everything that can throw, and the cheap setup --
+        // ---- synchronous: the cheap setup ---------------------------------
         //
-        // initializeSettings validates values and throws on a bad one, so it
-        // stays here. It reads nothing initializeState produces, so it can
-        // run first -- which lets initializeState, the visualization
-        // candidates and the panel move BEHIND the working card on a big tree:
-        // together they were ~2.7 s of synchronous label intelligence and
-        // candidate ranking over 13k tips before the card could even paint.
-        checkLayoutValue(cfg.state ? cfg.state.layout : undefined);
+        // Nothing here throws: checkLaunch has checked every value. The
+        // settings read nothing initializeState produces, so they come first
+        // -- which lets initializeState, the visualization candidates and the
+        // panel move BEHIND the working card on a big tree: together they
+        // were ~2.7 s of synchronous label intelligence and candidate ranking
+        // over 13k tips before the card could even paint.
         initializeSettings(cfg.settings);
 
         // From here the page is this launch's: nothing below is expected to
@@ -44949,22 +46489,21 @@ function (root, d3, forester, phyloXml) {
                 // misses a node is a miss, not a request to magnify the tree.
                 .on('dblclick.zoom', null);
 
-            if (_settings.enableDynamicSizing) {
-                d3.select(window)
-                    .on('resize.archaeopteryx', function () {
-                        let size = displaySizeFromContainer();
-                        if (!size) {
-                            return;
+            // Also without dynamic sizing: a viewer of a fixed size that
+            // fills the window (see setFillWindow) follows the window too.
+            d3.select(window)
+                .on('resize.archaeopteryx', function () {
+                    if (_fillWindow) {
+                        // a host's layout code may have sized its div again
+                        for (let key in FILL_WINDOW_STYLES) {
+                            _fillWindow.container.style.setProperty(key, FILL_WINDOW_STYLES[key], 'important');
                         }
-                        _displayWidth = size.w;
-                        _displayHeight = size.h;
-                        sizeTreeSvg(_baseSvg, size.w, size.h);
-                        rebuildOverview();
-                        if ((_settings.zoomToFitUponWindowResize === true) && (_zoomed_x_or_y === false) && (Math.abs(currentZoomScale() - 1.0) < 0.001)) {
-                            zoomToFit();
-                        }
-                    });
-            }
+                    }
+                    if (_settings.enableDynamicSizing || _fillWindow) {
+                        containerResized();
+                    }
+                    syncFillWindowButton();
+                });
 
             _treeFn = d3.cluster()
                 .size([_displayHeight, _displayWidth]);
@@ -45048,6 +46587,10 @@ function (root, d3, forester, phyloXml) {
     // alone: the settings that say nothing about what is in the tree. So
     // stepping through ten trees of one file in the circular layout keeps
     // the circular layout, while each tree still labels itself its own way.
+    // Except what the tree's own figure names (layout=, displaytype=,
+    // labeldirection=): a figure wins over inherited geometry as it wins
+    // over the load-time guesses, so a tree saved circular opens circular
+    // after a rectangular one, as it opens in its own tab on the desktop.
     const VIEW_CARRY_KEYS = ['layout', 'display', 'font', 'node', 'branch', 'rotation', 'horizontalLabels'];
 
     // The tree on screen, as it stands, filed under the tree OBJECT: indices
@@ -45071,9 +46614,12 @@ function (root, d3, forester, phyloXml) {
             return remembered;
         }
         let current = _root_const ? getViewState() : {};
+        let figure = forester.readFigure(tree);
+        let named = {layout: !!(figure && figure.layout), display: !!(figure && figure.display),
+            horizontalLabels: !!(figure && figure.labelDirection)};
         let carried = {};
         VIEW_CARRY_KEYS.forEach(function (k) {
-            if (current[k] !== undefined) {
+            if (current[k] !== undefined && !named[k]) {
                 carried[k] = current[k];
             }
         });
@@ -45218,7 +46764,7 @@ function (root, d3, forester, phyloXml) {
     }
 
 
-    // The accession the "Access DB" menu entry would look up, or null when this
+    // The accession the "Open Sequence DB" menu entry would look up, or null when this
     // node carries nothing a database link can be built from.
     function databaseAccessionFor(d) {
         let value = null;
@@ -45318,7 +46864,7 @@ function (root, d3, forester, phyloXml) {
                 update();
             }
 
-            function accessDatabase(node) {
+            function openSequenceDatabase(node) {
                 let url = null;
                 let accessionValue = null;
                 if (node.properties && node.properties.length > 0) {
@@ -45551,7 +47097,8 @@ function (root, d3, forester, phyloXml) {
             }
             if (_settings.enableManualNodeSelection) {
                 items.push({label: 'Select/Deselect Node', action: function () { selectDeselectNode(d); }});
-                items.push({label: 'Select/Deselect All Ext Nodes', action: function () { selectDeselectNodeExtNodes(d); }});
+                // "Tips" is the desktop's word for this entry too (its 0.11.191 node menu).
+                items.push({label: 'Select/Deselect Tips', action: function () { selectDeselectNodeExtNodes(d); }});
             }
             if (d.parent) {
                 items.push({separator: true});
@@ -45564,9 +47111,23 @@ function (root, d3, forester, phyloXml) {
             }
             if (_settings.enableAccessToDatabases === true) {
                 let acc = databaseAccessionFor(d);
-                if (acc) {
+                // "Open PDB", the desktop's entry (its 0.11.202): every PDB
+                // entry the node names, one opened outright, several listed
+                // to choose from (the desktop opens a submenu; a menu here
+                // has none, and a dialog holds a tip's 311 entries as well).
+                let pdb = forester.pdbEntries(d);
+                if (acc || pdb.length > 0) {
                     items.push({separator: true});
-                    items.push({label: 'Access DB [' + acc + ']', action: function () { accessDatabase(d); }});
+                }
+                if (acc) {
+                    items.push({label: 'Open Sequence DB [' + acc + ']', action: function () { openSequenceDatabase(d); }});
+                }
+                if (pdb.length === 1) {
+                    items.push({label: 'Open PDB [' + pdb[0].text + ']', title: pdb[0].url,
+                        action: function () { openExternal(pdb[0].url); }});
+                } else if (pdb.length > 1) {
+                    items.push({label: 'Open PDB\u2026', detail: pdb.length + ' entries',
+                        action: function () { showPdbEntries(d, pdb); }});
                 }
             }
             if ((_settings.enableSubtreeDeletion === true) && !_in_subtree
@@ -45620,6 +47181,9 @@ function (root, d3, forester, phyloXml) {
             _domain.palette = null;   // the tree changed: the domain names are dealt their colours again
         }
         if (edited) {
+            rankTreeEdited();         // the ranks offered and the clades are read off the tree again
+        }
+        if (edited) {
             _labelFields = null;      // the fields the labels can show, too
             _heatmapModel = null;     // ... and the heat map's columns and scale are derived from it again
             _heatmapColor = null;
@@ -45663,7 +47227,7 @@ function (root, d3, forester, phyloXml) {
         // once flung the whole tree off-screen after three X+ presses).
         return {
             horizontal: Math.max(1, _displayWidth - calcMaxTreeLengthForDisplay() - _msaReserve
-                - _domainReserve - _geneReserve - _heatmapReserve),
+                - _domainReserve - _geneReserve - _rankReserve - _heatmapReserve),
             vertical: Math.max(40, _displayHeight - (2 * TOP_AND_BOTTOM_BORDER_HEIGHT)
                 - bottomOverlayReserve() - topOverlayReserve())
         };
@@ -47017,7 +48581,7 @@ function (root, d3, forester, phyloXml) {
         // A faint dashed guide from each tip across to its row, as the
         // alignment track draws -- skipped when the domain or gene tracks are
         // in between, where it would run straight through their boxes.
-        if (_domainReserve === 0 && _geneReserve === 0) {
+        if (_domainReserve === 0 && _geneReserve === 0 && _rankReserve === 0) {
             let guideFont = _state.externalNodeFontSize + 'px ' + _state.defaultFont;
             let guideGap = _state.nodeLabelGap;
             let guideEnd = originX - 3;
@@ -47783,7 +49347,10 @@ function (root, d3, forester, phyloXml) {
     // on the path to the new root has its parent turned into a child, so its
     // flag would go on hiding a different set of tips -- with a midpoint
     // inside a collapsed clade, the whole rest of the tree. Such a clade
-    // opens; every other clade keeps its tips and stays collapsed.
+    // opens; every other clade keeps its tips and stays collapsed. Every
+    // re-rooting comes through here (the node menu, MAD, midpoint, a shared
+    // view's), so the clades by rank are read off the new tree here too:
+    // they kept the old tree's until a deletion (found 2026-12-03).
     function rerootKeepingCollapse(reroot) {
         let flagged = [];
         forester.preOrderTraversalAll(_root_const || _root, function (n) {
@@ -47792,6 +49359,7 @@ function (root, d3, forester, phyloXml) {
             }
         });
         reroot();
+        rankTreeEdited();
         let opened = false;
         flagged.forEach(function (f) {
             let now = f.node.children ? forester.getAllExternalNodes(f.node) : [];
@@ -47909,7 +49477,9 @@ function (root, d3, forester, phyloXml) {
     function collapsedColor(d) {
         let vis = currentColorVis();
         if (!vis || !_state.showVisualizations) {
-            return _state.branchColorDefault;
+            // no Color-by on the tips: the clade's colour under Colorize
+            // subtrees, else the default
+            return rankBranchColor(d) || _state.branchColorDefault;
         }
         let counts = Object.create(null);
         let best = null;
@@ -48181,6 +49751,12 @@ function (root, d3, forester, phyloXml) {
             s.geneAnchor = geneAnchor() || 'none';
             s.geneFamily = geneFamilyNamespace() || 'auto';
         }
+        if (rankAvailable()) {
+            s.rank = cladeRank();   // the rank in effect, so a link reproduces the figure
+            s.rankColor = _state.colorizeByRank === true;
+            s.rankMarks = _state.annotateByRank === true;
+            s.rankStyle = _state.cladeMarkStyle;
+        }
         if (_basicTreeProperties.branchLengths === true) {
             s.scaleAxis = _state.showScaleAxis === true;
             s.scaleGrid = _state.showScaleGrid === true;
@@ -48292,10 +49868,10 @@ function (root, d3, forester, phyloXml) {
             setFontSizes(Number(s.font));
         }
         if (isFinite(s.node)) {
-            _state.nodeSizeDefault = Math.min(NODE_SIZE_MAX, Math.max(NODE_SIZE_MIN, Number(s.node)));
+            _state.nodeSizeDefault = clamp(Number(s.node), NODE_SIZE_MIN, NODE_SIZE_MAX);
         }
         if (isFinite(s.branch)) {
-            _state.branchWidthDefault = Math.min(BRANCH_WIDTH_MAX, Math.max(BRANCH_WIDTH_MIN, Number(s.branch)));
+            _state.branchWidthDefault = clamp(Number(s.branch), BRANCH_WIDTH_MIN, BRANCH_WIDTH_MAX);
         }
         if (Number.isInteger(s.rotation)) {
             _radialRotation = (s.rotation * RADIAL_ROTATION_STEP) % (2 * Math.PI);
@@ -48355,6 +49931,18 @@ function (root, d3, forester, phyloXml) {
         }
         if (typeof s.geneAnchor === 'string' && s.geneAnchor.length > 0) {
             _state.geneAnchor = s.geneAnchor;
+        }
+        if (typeof s.rank === 'string' && rankOffered(forester.rankKey(s.rank))) {
+            _state.cladeRank = forester.rankKey(s.rank);   // folded, as the config's is
+        }
+        if (typeof s.rankColor === 'boolean') {
+            _state.colorizeByRank = s.rankColor;
+        }
+        if (typeof s.rankMarks === 'boolean') {
+            _state.annotateByRank = s.rankMarks;
+        }
+        if (RANK_MARK_STYLES.indexOf(s.rankStyle) >= 0) {
+            _state.cladeMarkStyle = s.rankStyle;
         }
         // timeAxis / timeGrid: the names before the axis also measured
         // distance, still read so that older links keep their axis
@@ -48450,6 +50038,7 @@ function (root, d3, forester, phyloXml) {
         setValue(DOMAIN_LABELS_SELECT, _state.domainLabels);
         syncDomainControls();
         syncGeneControls();
+        syncRankControls();
         setSliderValue(FONT_SIZE_SLIDER, _state.externalNodeFontSize);
         setSliderValue(NODE_SIZE_SLIDER, _state.nodeSizeDefault);
         setSliderValue(BRANCH_WIDTH_SLIDER, _state.branchWidthDefault);
@@ -48522,11 +50111,11 @@ function (root, d3, forester, phyloXml) {
     // The heat map's four keys and the alignment logo went in exactly that
     // way, while the README promised a link reproduced the figure.
     const VIEW_TEXT_KEYS = ['layout', 'display', 'order', 'root', 'colorBy', 'shapeBy', 'domainLabels', 'combine',
-        'heatmapOrder', 'scale', 'geneAnchor', 'geneFamily', 'geneLabels'];
+        'heatmapOrder', 'scale', 'geneAnchor', 'geneFamily', 'geneLabels', 'rank', 'rankStyle'];
     const VIEW_INT_KEYS = ['tree', 'subtree', 'rotation', 'domainEvalue'];
     const VIEW_NUMBER_KEYS = ['font', 'node', 'branch'];
     const VIEW_BOOL_KEYS = ['horizontalLabels', 'msa', 'msaLogo', 'heatmap', 'domains', 'domainGlow', 'genes',
-        'scaleAxis', 'scaleGrid', 'scaleBar', 'timeAxis', 'timeGrid', 'matchCase', 'inverse'];
+        'rankColor', 'rankMarks', 'scaleAxis', 'scaleGrid', 'scaleBar', 'timeAxis', 'timeGrid', 'matchCase', 'inverse'];
     // Lists of strings, comma-joined. A property ref carries ':' but never a
     // comma, and encodeViewValue leaves both readable in a hash.
     const VIEW_LIST_KEYS = ['heatmapManual', 'labelFields'];
@@ -49177,7 +50766,7 @@ function (root, d3, forester, phyloXml) {
         let rows = SHORTCUTS.map(function (sc) {
             return [shortcutLabel(sc), sc.what];
         }).concat([
-            [['Esc'], 'Back to the whole tree, the launch view'],
+            [['Esc'], 'Back to the whole tree, the launch view (while the viewer fills the window: back to the page)'],
             [['O'], 'Move the overview to the next corner'],
             [['PageUp'], 'Larger font'],
             [['PageDown'], 'Smaller font']
@@ -50648,15 +52237,10 @@ function (root, d3, forester, phyloXml) {
         if (summary.legend.length === 0 || !size) {
             return;
         }
-        const FS = Math.max(11, _state.externalNodeFontSize || 11);
-        const PAD = 9;
-        const ROW = FS + 6;
+        const m = legendMetrics();
+        const FS = m.fs, PAD = m.pad, ROW = m.row, GAP = m.gap;
+        const rowFont = m.rowFont, titleFont = m.titleFont, ink = m.ink, frame = m.frame;
         const SWATCH = 10;
-        const GAP = 6;
-        const rowFont = FS + 'px ' + FONT_DEFAULTS;
-        const titleFont = '600 ' + (FS + 1) + 'px ' + FONT_DEFAULTS;
-        const ink = _state.labelColorDefault;
-        const frame = _state.branchColorDefault;
         let title = 'Protein domains (E ≤ 1e' + _state.domainEvalueExponent + ')';
         let rows = summary.legend.map(function (r) {
             return {
@@ -51136,27 +52720,35 @@ function (root, d3, forester, phyloXml) {
             return;
         }
         let existing = _svgGroup.select('g.aptx-genes');
-        // A region goes WITH ITS NAME, and is left out when the crowding rule
-        // took the name (the domain track's rule, for the same reason)
-        let tips = (genesShown() && _root) ? displayedTips().filter(function (d) {
-            if (d._labelDropped) {
-                return false;
-            }
+        // The rows are LAID over all the tips shown, so the scale and the
+        // anchor's place hold while names thin out (the desktop's rule, his
+        // word 2026-12-07; through 3.28.0 they were laid over the named tips
+        // and jumped with the crowding rule). A region is DRAWN with its
+        // name, and left out when the crowding rule took the name (the
+        // domain track's rule, for the same reason).
+        let shown = (genesShown() && _root) ? displayedTips().filter(function (d) {
             return _state.unrootedDisplay ? (d.ux !== undefined) : (d.x !== undefined);
         }) : [];
-        if (tips.length > 0 && !radialDisplay()) {
-            tips.sort(function (p, q) {
+        if (shown.length > 0 && !radialDisplay()) {
+            shown.sort(function (p, q) {
                 return p.x - q.x;
             });
         }
-        let regions = tips.map(geneRegion);
-        let ns = tips.length > 0 ? geneFamilyNamespace() : null;
-        let anchor = tips.length > 0 ? geneAnchor() : null;
-        let laid = tips.length > 0 ? forester.geneTrackRows(regions, anchor, ns) : null;
+        let ns = shown.length > 0 ? geneFamilyNamespace() : null;
+        let anchor = shown.length > 0 ? geneAnchor() : null;
+        let laid = shown.length > 0 ? forester.geneTrackRows(shown.map(geneRegion), anchor, ns) : null;
+        let tips = [];
+        let laidRows = [];   // the laid row of each tip drawn
+        shown.forEach(function (d, i) {
+            if (!d._labelDropped) {
+                tips.push(d);
+                laidRows.push(laid.rows[i]);
+            }
+        });
         let W = tips.length > 0 ? geneTrackWidth() : 0;
         let f = (laid && laid.extent && laid.extent.max > laid.extent.min)
             ? (W / (laid.extent.max - laid.extent.min)) * DOMAIN_SCALE_HEADROOM : 0;
-        if (!laid || !(f > 0) || !isFinite(f)) {
+        if (!laid || tips.length === 0 || !(f > 0) || !isFinite(f)) {
             existing.remove();
             geneHoverOut();   // the arrow under the pointer just stopped existing
             return;
@@ -51231,7 +52823,7 @@ function (root, d3, forester, phyloXml) {
         let names = [];
         let lowest = -Infinity;
         rows.forEach(function (row, i) {
-            let lr = laid.rows[i];
+            let lr = laidRows[i];
             if (!lr) {
                 return;
             }
@@ -51369,15 +52961,10 @@ function (root, d3, forester, phyloXml) {
         if ((summary.legend.length === 0 && summary.singletons === 0 && summary.unfamilied === 0) || !size) {
             return;
         }
-        const FS = Math.max(11, _state.externalNodeFontSize || 11);
-        const PAD = 9;
-        const ROW = FS + 6;
+        const m = legendMetrics();
+        const FS = m.fs, PAD = m.pad, ROW = m.row, GAP = m.gap;
+        const rowFont = m.rowFont, titleFont = m.titleFont, ink = m.ink, frame = m.frame;
         const SWATCH = 10;
-        const GAP = 6;
-        const rowFont = FS + 'px ' + FONT_DEFAULTS;
-        const titleFont = '600 ' + (FS + 1) + 'px ' + FONT_DEFAULTS;
-        const ink = _state.labelColorDefault;
-        const frame = _state.branchColorDefault;
         let title = 'Gene families' + (ns ? ' (' + ns + ')' : '');
         let rows = summary.legend.map(function (r) {
             let what = r.product || r.symbol || r.family;
@@ -51586,6 +53173,789 @@ function (root, d3, forester, phyloXml) {
     function geneLabelsChanged() {
         _state.geneLabels = getValue(GENE_LABELS_SELECT);
         scheduleUpdate(null, 0, true);
+    }
+
+    // ===================== Clades by rank =====================
+    // "Colorize subtrees" and "Annotate clades" by a taxonomic rank: the
+    // desktop's Tools > Colorize Subtrees via Taxonomic Rank and Annotate
+    // Clades by Rank, on the file's own annotations and nothing else
+    // (forester.rankClades says which, and how a clade is cut). The clades
+    // are decided on the TREE, never per view, like a Color-by value: a
+    // subtree view keeps the colours its clades had. Christian, 2026-10-19:
+    // "build it", on the plan in TODO.md.
+    //
+    //   - Colorize subtrees paints each clade's BRANCHES, the branch into the
+    //     clade's root included, in the clade's colour. A tip the file does
+    //     not place keeps its own branch in the default colour: the viewer
+    //     claims nothing about it. Labels and dots stay the Color-by's, so
+    //     genus branches under host-coloured tips is one figure, as on the
+    //     desktop. The file's branch colours step aside while it is on.
+    //   - Annotate clades draws a MARK per clade, in one of two styles (his
+    //     "i also want the shaded boxes from the desktop", 2026-10-19). Bars:
+    //     in rectangular a bar beside the tips, past every other strip, with
+    //     the taxon's name where the clade is tall enough to carry it (a
+    //     tooltip otherwise); in circular an arc outside the labels, the name
+    //     riding the spoke; in unrooted the name at the mouth of the clade's
+    //     wedge (the desktop draws no mark in unrooted). Shaded boxes: a
+    //     translucent box UNDER the tree from the clade's root to the marks'
+    //     column (the desktop's box); in circular an annular sector from the
+    //     root's radius out to the arc's edge; in unrooted a sector of the
+    //     clade's wedge from its root. The names stand where the bars' do.
+    //   - One legend card for both, the Color-by's kind: a count per taxon
+    //     over the tips on screen, a "no value" row for the unplaced ones, a
+    //     colour changed by clicking its swatch. The colours are the marks'
+    //     own palette (RANK_COLOR_PALETTE, the desktop's, dealt in name
+    //     order), apart from the Color-by's, so a genus box and a host dot
+    //     no longer come out in one and the same colour; a taxon the Color-by
+    //     legend also names wears the Color-by's colour, so one genus never
+    //     wears two
+    //     (the desktop's rule since its 0.11.198).
+
+    function rankAvailable() {
+        return !!(_rank && _rank.coverage.length > 0);
+    }
+
+    // Per launch: which ranks this tree offers, and the config's say.
+    function rankInit() {
+        _rank = {coverage: forester.rankCoverage(_treeData), cache: Object.create(null), dealt: Object.create(null), shared: null};
+        if (_state.cladeRank !== 'auto' && rankAvailable() && !rankOffered(_state.cladeRank)) {
+            // refused by name (strain, substrain, isolate, other, unknown),
+            // or a rank this tree has no tips at: two different things to say
+            say('problem', 'warn', WARNING + ': cladeRank "' + _state.cladeRank + (forester.rankKey(_state.cladeRank) === ''
+                ? '" is not a rank here (strain, substrain, isolate, other and unknown are not); using the automatic choice'
+                : '" names no rank this tree places tips at; using the automatic choice'));
+            _state.cladeRank = 'auto';
+        }
+    }
+
+    function rankOffered(rank) {
+        return !!(_rank && _rank.coverage.some(function (c) {
+            return c.rank === rank;
+        }));
+    }
+
+    // What a rank is called on the panel, the card and in a warning: the
+    // canonical spelling, or the file's own for a rank outside the list
+    // ("H5Clade", "PANGO_Lineage_L1"); the key itself when it is not offered.
+    function rankLabel(rank) {
+        let c = _rank ? _rank.coverage.find(function (x) {
+            return x.rank === rank;
+        }) : null;
+        return c ? c.label : (forester.rankLabel(rank) || rank);
+    }
+
+    // The rank in effect: the named one, else the automatic choice.
+    function cladeRank() {
+        if (!rankAvailable()) {
+            return null;
+        }
+        if (_state.cladeRank !== 'auto' && rankOffered(_state.cladeRank)) {
+            return _state.cladeRank;
+        }
+        return forester.defaultRank(_rank.coverage, LEGEND_MAX_ROWS);
+    }
+
+    // The tree's clades at the rank in effect, computed once per rank and
+    // kept until the tree is edited.
+    function rankClades() {
+        let rank = cladeRank();
+        if (!rank) {
+            return null;
+        }
+        if (!_rank.cache[rank]) {
+            let model = forester.rankClades(_treeData, rank);
+            _rank.cache[rank] = model;
+            if (_vis) {
+                rankDealColors(model);   // once per rank: every branch reads the memory
+            }
+            // an internal annotation its tips contradict is said, never
+            // corrected (Christian, 2026-10-19): the tips decide the clades
+            if (model.conflicts.length > 0) {
+                let c = model.conflicts[0];
+                let n = model.conflicts.length;
+                let nodeName = c.node.name ? ' "' + c.node.name + '"' : '';
+                let tipName = c.tip.name ? ' "' + c.tip.name + '"' : '';
+                say('note', 'warn', MESSAGE + n + ' internal node' + (n === 1 ? '' : 's') + ' annotated at ' + rankLabel(rank)
+                    + (n === 1 ? ' is' : ' are') + ' contradicted by the tips below (the node' + nodeName
+                    + ' says ' + c.taxon + ', its tip' + tipName + ' says ' + c.tipTaxon
+                    + '); the tips decide the clades, the annotation is not corrected');
+            }
+        }
+        return _rank.cache[rank];
+    }
+
+    // After a deletion or a re-rooting: the ranks offered and the clades are
+    // derived from the tree again (a rank can lose its last tip).
+    function rankTreeEdited() {
+        if (!_rank) {
+            return;
+        }
+        _rank.coverage = forester.rankCoverage(_treeData);
+        _rank.cache = Object.create(null);
+    }
+
+    function rankColorizeOn() {
+        return _state.colorizeByRank === true && rankAvailable();
+    }
+
+    function rankMarksOn() {
+        return _state.annotateByRank === true && rankAvailable();
+    }
+
+    function rankBoxes() {
+        return _state.cladeMarkStyle === 'boxes';
+    }
+
+    // The node a clade's mark starts from: the clade's root, or the view's
+    // top node when the root is above the view (the view is inside the clade).
+    function rankCladeOrigin(clade, top) {
+        for (let n = clade.node; n; n = n.parent) {
+            if (n === top) {
+                return clade.node;
+            }
+        }
+        return top;
+    }
+
+    // An annular sector from radius r0 to r1 over [a0, a1] (the arcs' frame);
+    // a full annulus, drawn with the even-odd rule, when the span closes.
+    function rankSectorPath(r0, r1, a0, a1) {
+        let circle = function (r) {
+            return 'M' + (-r) + ',0A' + r + ',' + r + ' 0 1,1 ' + r + ',0A' + r + ',' + r + ' 0 1,1 ' + (-r) + ',0';
+        };
+        if (a1 - a0 >= (2 * Math.PI) - 1e-6) {
+            return circle(r1) + circle(r0);
+        }
+        let large = (a1 - a0) > Math.PI ? 1 : 0;
+        let o0 = polarXY(a0, r1);
+        let o1 = polarXY(a1, r1);
+        let i0 = polarXY(a0, r0);
+        let i1 = polarXY(a1, r0);
+        return 'M' + o0[0] + ',' + o0[1] + 'A' + r1 + ',' + r1 + ' 0 ' + large + ',1 ' + o1[0] + ',' + o1[1]
+            + 'L' + i1[0] + ',' + i1[1] + 'A' + r0 + ',' + r0 + ' 0 ' + large + ',0 ' + i0[0] + ',' + i0[1] + 'Z';
+    }
+
+    function rankVisId() {
+        return 'rank:' + cladeRank();
+    }
+
+    // The clade colours: RANK_COLOR_PALETTE dealt over the WHOLE tree's taxa in
+    // name order (code-unit order, as the desktop sorts), once per rank, into
+    // the same memory the Color-by legends use, so a swatch click and
+    // "[reset colors]" work on them unchanged. A taxon the Color-by legend also
+    // names wears the Color-by's colour instead: rankColorOf reads that
+    // through, live, so the marks follow the Color-by menu.
+    function rankDealColors(model) {
+        let id = rankVisId();
+        if (_rank.dealt[id]) {
+            return;
+        }
+        let mem = _vis.colorMemory[id] || (_vis.colorMemory[id] = {});
+        model.taxa.map(function (t) {
+            return t.name;
+        }).sort().forEach(function (name, i) {
+            if (!(name in mem)) {
+                mem[name] = extendedPaletteColor(i, RANK_COLOR_PALETTE);
+            }
+        });
+        _rank.dealt[id] = true;
+    }
+
+    // The colour a taxon's marks and branches wear: the user's pick from the
+    // legend's swatch when there is one; else, when the Color-by legend names
+    // the taxon, the Color-by's colour, so one genus never wears two; else the
+    // rank palette's. The desktop's rule since its 0.11.198.
+    function rankColorOf(taxon) {
+        let id = rankVisId();
+        let mem = _vis && _vis.colorMemory[id];
+        if (!mem || !(taxon in mem)) {
+            return null;
+        }
+        let o = _vis.colorOverrides[id];
+        if (o && taxon in o) {
+            return mem[taxon];
+        }
+        return rankSharedColor(taxon) || mem[taxon];
+    }
+
+    // The Color-by's colour for a taxon's name, or null: looked up in the
+    // categorical Color-by on screen, the spelling exactly first, else case
+    // aside -- among several such values the one on most tips. The case index
+    // is rebuilt only when the Color-by, the view or the colour memory has
+    // changed (_vis.gen counts those), so a branch costs two lookups; the
+    // colours themselves are read live, so a swatch pick on the Color-by legend
+    // reaches the marks.
+    function rankSharedColor(taxon) {
+        let cv = colorVisActive() ? currentColorVis() : null;
+        if (!cv || colorModeOf(cv) !== 'category' || !_vis.colorMemory[cv.id]) {
+            return null;
+        }
+        let theirs = _vis.colorMemory[cv.id];
+        let k = visMemoryKey(cv, taxon);
+        if (k in theirs) {
+            return theirs[k];
+        }
+        let c = _rank.shared;
+        if (!c || c.vis !== cv || c.gen !== _vis.gen) {
+            let byLower = Object.create(null);
+            Object.keys(theirs).forEach(function (key) {
+                let lk = key.toLowerCase();
+                let have = byLower[lk];
+                if (have === undefined || (cv.counts[key] || 0) > (cv.counts[have] || 0)) {
+                    byLower[lk] = key;
+                }
+            });
+            c = _rank.shared = {vis: cv, gen: _vis.gen, byLower: byLower};
+        }
+        let alt = c.byLower[taxon.toLowerCase()];
+        return alt !== undefined ? theirs[alt] : null;
+    }
+
+    // The colour a node's branch wears under Colorize subtrees: its clade's,
+    // or null -- for a node in no clade, for a tip the file does not place,
+    // and while the switch is off.
+    function rankBranchColor(node) {
+        if (!rankColorizeOn() || !node) {
+            return null;
+        }
+        let model = rankClades();
+        let clade = model ? model.cladeOf.get(node) : null;
+        if (!clade || (!node.children && !model.tipTaxon.has(node))) {
+            return null;
+        }
+        return rankColorOf(clade.taxon);
+    }
+
+    // The legend's view of the rank: the Color-by legend's shape of record
+    // (drawLegendCard reads it as a categorical colour field), summarized
+    // over the tips on screen like summarizeView does.
+    function rankVis() {
+        let model = rankClades();
+        if (!model) {
+            return null;
+        }
+        rankDealColors(model);
+        let counts = Object.create(null);
+        let total = 0;
+        let placed = 0;
+        (function walk(n) {
+            if (!n.children) {
+                total++;
+                let t = model.tipTaxon.get(n);
+                if (t !== undefined) {
+                    placed++;
+                    counts[t] = (counts[t] || 0) + 1;
+                }
+            } else if (!isCollapsed(n)) {
+                for (let i = 0; i < n.children.length; ++i) {
+                    walk(n.children[i]);
+                }
+            }
+        })(_root);
+        let rank = rankLabel(model.rank);
+        let vis = {
+            id: rankVisId(), kind: 'rank', ref: null,
+            label: rank.charAt(0).toUpperCase() + rank.substring(1) + ' clades',
+            numeric: false, colorMode: 'category', switchable: false, shape: false,
+            values: model.taxa.map(function (t) {
+                return t.name;
+            }).filter(function (name) {
+                return counts[name] > 0;
+            }),
+            counts: counts, total: total, coverage: placed
+        };
+        // the legend wears what the marks wear (a shared name the Color-by's
+        // colour): its scale reads rankColorOf, never the Color-by's palette
+        vis.categoryOnScreen = new Set(vis.values);
+        vis.categoryScale = d3.scaleOrdinal().domain(vis.values).range(vis.values.map(rankColorOf));
+        return vis;
+    }
+
+    function rankLegendShown() {
+        return (rankColorizeOn() || rankMarksOn()) && rankClades() !== null && rankClades().clades.length > 0;
+    }
+
+    // ---- the marks ----
+
+    function rankMarkFont() {
+        return _state.externalNodeFontSize + 'px ' + _state.defaultFont;
+    }
+
+    function rankMarkText(taxon) {
+        return clipTextToWidth(taxon, rankMarkFont(), RANK_LABEL_MAX_PX);
+    }
+
+    // The widest taxon name of the rank, as drawn: what the marks' column
+    // reserves beside the bar.
+    function rankWidestLabel() {
+        let model = rankClades();
+        let widest = 0;
+        if (model) {
+            let font = rankMarkFont();
+            model.taxa.forEach(function (t) {
+                widest = Math.max(widest, legendTextWidth(rankMarkText(t.name), font));
+            });
+        }
+        return widest;
+    }
+
+    // A collapsed clade's label as drawn (drawCollapsedClades places it
+    // itself, so nodeLabelGeometry does not know it): the rectangle
+    // nodeLabelGeometry gives a tip's label, in the same coordinates.
+    // Rectangular and circular (nothing collapses in unrooted); null before
+    // the layout.
+    function collapsedLabelGeometry(d) {
+        if (_state.unrootedDisplay || d.x === undefined || d.y === undefined) {
+            return null;
+        }
+        let fontPx = _state.externalNodeFontSize;
+        let w = legendTextWidth(collapsedLabel(d), (collapsedFullyMarked(d) ? '600 ' : '') + fontPx + 'px ' + FONT_DEFAULTS);
+        let fm = branchFontMetrics(fontPx);
+        let gap = _state.nodeLabelGap;
+        if (!_state.circularDisplay) {
+            let column = (_state.phylogram && _state.alignPhylogram) ? _w : collapsedReach(d)[1];
+            return {x: column + gap, y: (d.x + (0.3 * fontPx)) - fm.ascent, w: w, h: fm.height, angle: 0};
+        }
+        if (!_radial) {
+            return null;
+        }
+        let flip = labelFlip(d);
+        let dy = 0.32 * fontPx;
+        if (_radialLabelsHorizontal) {
+            // upright, out at its point on the ring
+            let base = polarXY(radialAngle(d.x), _radial.maxRad);
+            return {x: base[0] + (flip ? -gap - w : gap), y: (base[1] + dy) - fm.ascent, w: w, h: fm.height, angle: 0};
+        }
+        // along the spoke from the ring, outward on both halves, as a tip's
+        let theta = spokeAngle(d);
+        let at = radialXY(d.x, d.y);
+        let along = gap + (_radial.maxRad - radialRadius(d.y));
+        let off = flip ? -dy : dy;
+        let top = flip ? (off - fm.descent) : (off - fm.ascent);
+        let cos = Math.cos(theta), sin = Math.sin(theta);
+        return {x: at[0] + (cos * along) - (sin * top), y: at[1] + (sin * along) + (cos * top),
+            w: w, h: fm.height, angle: theta};
+    }
+
+    // Where the labels on screen end, which the marks' column starts past.
+    // The layout sizes the label column by a character count with a fixed
+    // headroom (tipLabelSpace: 80 px and more past the longest label), and
+    // marks placed past THAT stood far from the labels (Christian,
+    // 2026-10-19). The desktop measures its labels and starts the bars
+    // CLADE_BAR_GAP past them (labelsRightEdge); so do we, over every row on
+    // screen -- a tip's label or a collapsed clade's, bold or styled as
+    // drawn. Rectangular: the farthest right edge in the tree's x, at least
+    // the label column's start. Circular: the farthest corner's distance
+    // past the ring, at least the label gap.
+    function rankLabelsEnd() {
+        let circular = _state.circularDisplay;
+        let end = circular ? _state.nodeLabelGap : _w + _state.nodeLabelGap;
+        forEachDisplayed(function (n) {
+            if (n.children && !isCollapsed(n)) {
+                return;
+            }
+            let quad = nodeLabelQuad(isCollapsed(n) ? collapsedLabelGeometry(n) : nodeLabelGeometry(n));
+            if (!quad) {
+                return;
+            }
+            for (let i = 0; i < quad.length; ++i) {
+                let reach = circular ? Math.hypot(quad[i][0], quad[i][1]) - _radial.maxRad : quad[i][0];
+                if (isFinite(reach)) {
+                    end = Math.max(end, reach);
+                }
+            }
+        });
+        return end;
+    }
+
+    // The widest label a row of the view could draw, in px, over every tip
+    // and collapsed clade on screen whether auto-hide shows its label or
+    // not: the labels end (rankLabelsEnd) at most this far past the label
+    // column's start, whatever the zoom.
+    function rankLabelBound() {
+        let widest = 0;
+        forEachDisplayed(function (d) {
+            let text = null;
+            let font = null;
+            if (isCollapsed(d)) {
+                text = collapsedLabel(d);
+                font = (collapsedFullyMarked(d) ? '600 ' : '') + _state.externalNodeFontSize + 'px ' + FONT_DEFAULTS;
+            } else if (!d.children) {
+                text = makeNodeLabel(d);
+                let style = nodeStyle(d);
+                let bold = getFoundColor(d) || (style && (style.fontStyle === 'bold' || style.fontStyle === 'bold_italic'));
+                font = (bold ? 'bold ' : '') + nodeLabelFontSize(d) + 'px ' + FONT_DEFAULTS;
+            }
+            if (text) {
+                widest = Math.max(widest, legendTextWidth(text, font));
+            }
+        });
+        return widest;
+    }
+
+    // What the marks' column adds to the layout: the gap, the bar, the
+    // widest name and the end gap, LESS the headroom the label column's
+    // estimate (tipLabelSpace) already stands past the widest label -- the
+    // marks start past the labels as drawn, so that headroom is theirs and
+    // the tree keeps the rest. When a track lies between, the marks start
+    // past the track and the column needs its whole width. `labelStart` is
+    // what the layout budgets before the labels besides tipLabelSpace: the
+    // label gap in rectangular (calcMaxTreeLengthForDisplay), nothing in
+    // circular (fitRadialExtent), so in circular the gap is the labels' own.
+    function rankColumnBudget(gap, tracks, labelStart) {
+        let column = gap + RANK_BAR_WIDTH + RANK_LABEL_GAP + rankWidestLabel() + DOMAIN_TRACK_END_GAP;
+        if (tracks > 0) {
+            return column;
+        }
+        return Math.max(0, column + rankLabelBound() + labelStart - tipLabelSpace());
+    }
+
+    // The rectangular layout reserves the marks' column past the other
+    // strips, as the tracks do; the radial layouts fit it into the ring.
+    function rankReserve() {
+        if (!rankMarksOn() || radialDisplay()) {
+            return 0;
+        }
+        return rankColumnBudget(RANK_BAR_GAP, _domainReserve + _geneReserve, 0);
+    }
+
+    function rankRadialExtent() {
+        if (!rankMarksOn() || !radialDisplay()) {
+            return 0;
+        }
+        return rankColumnBudget(RANK_RADIAL_GAP, domainRadialExtent() + geneRadialExtent() + heatmapRadialExtent(),
+            _state.nodeLabelGap);
+    }
+
+    // One mark per clade with rows on screen: a row is a tip, or a collapsed
+    // clade standing for its tips. [the marks, the names], kept between
+    // redraws and moved to the end of the tree group.
+    function drawRankMarks() {
+        if (!_svgGroup) {
+            return;
+        }
+        let existing = _svgGroup.select('g.aptx-rankmarks');
+        let model = (rankMarksOn() && _root) ? rankClades() : null;
+        let groups = new Map();   // clade -> its rows on screen
+        if (model) {
+            forEachDisplayed(function (n) {
+                if (n.children && !isCollapsed(n)) {
+                    return;
+                }
+                if (_state.unrootedDisplay ? (n.ux === undefined) : (n.x === undefined)) {
+                    return;
+                }
+                let clade = model.cladeOf.get(n);
+                if (!clade) {
+                    return;
+                }
+                let rows = groups.get(clade);
+                if (!rows) {
+                    rows = [];
+                    groups.set(clade, rows);
+                }
+                rows.push(n);
+            });
+        }
+        if (groups.size === 0) {
+            existing.remove();
+            return;
+        }
+        rankDealColors(model);
+        let g = existing.node();
+        if (!g) {
+            g = document.createElementNS(d3.namespaces.svg, 'g');
+            g.setAttribute('class', 'aptx-rankmarks');
+            g.style.pointerEvents = 'none';
+            ['g', 'g'].forEach(function (tag) {
+                g.appendChild(document.createElementNS(d3.namespaces.svg, tag));
+            });
+        }
+        // bars and names over the tree; shaded boxes under it, so the
+        // branches and labels stay legible through them
+        let treeGroup = _svgGroup.node();
+        if (rankBoxes()) {
+            treeGroup.insertBefore(g, treeGroup.firstChild);
+        } else {
+            treeGroup.appendChild(g);
+        }
+        let markLayer = d3.select(g.children[0]);
+        let nameLayer = d3.select(g.children[1]);
+        markLayer.selectAll('*').remove();
+        nameLayer.selectAll('*').remove();
+        const font = rankMarkFont();
+        const FS = _state.externalNodeFontSize;
+        const ink = _state.labelColorDefault;
+        let name = function (sel, taxon) {
+            return sel.style('font', font).style('fill', ink).text(rankMarkText(taxon));
+        };
+        if (_state.circularDisplay) {
+            drawRankArcs(groups, markLayer, nameLayer, name);
+        } else if (_state.unrootedDisplay) {
+            drawRankWedgeNames(groups, markLayer, nameLayer, name);
+        } else {
+            // a bar runs from midway above its first row to midway below its
+            // last, so neighbouring bars meet exactly; the outermost rows get
+            // half the rows' pitch, so a one-row bar is one row tall
+            let ys = [];
+            groups.forEach(function (rows) {
+                rows.forEach(function (n) {
+                    ys.push(n.x);
+                });
+            });
+            ys.sort(function (a, b) {
+                return a - b;
+            });
+            let pitch = ys.length > 1 ? (ys[ys.length - 1] - ys[0]) / (ys.length - 1) : FS;
+            let above = new Map();   // a row's y -> the bar edge above it
+            let below = new Map();   // ... and below it
+            ys.forEach(function (y, i) {
+                above.set(y, i > 0 ? (ys[i - 1] + y) / 2 : y - (pitch / 2));
+                below.set(y, i < ys.length - 1 ? (y + ys[i + 1]) / 2 : y + (pitch / 2));
+            });
+            // past the labels as drawn; when a track lies between, past the
+            // track's column (which the layout placed past the label estimate)
+            let x = ((_domainReserve === 0 && _geneReserve === 0) ? rankLabelsEnd()
+                : _w + _state.nodeLabelGap + tipLabelSpace() + _domainReserve + _geneReserve) + RANK_BAR_GAP;
+            let top = _root.children[0];
+            groups.forEach(function (rows, clade) {
+                let y0 = Infinity;
+                let y1 = -Infinity;
+                rows.forEach(function (n) {
+                    y0 = Math.min(y0, above.get(n.x));
+                    y1 = Math.max(y1, below.get(n.x));
+                });
+                let color = rankColorOf(clade.taxon);
+                let bar;
+                if (rankBoxes()) {
+                    // from the clade's root to the end of the marks' column
+                    let left = rankCladeOrigin(clade, top).y;
+                    bar = markLayer.append('rect')
+                        .attr('x', left).attr('y', y0)
+                        .attr('width', Math.max(1, (x + RANK_BAR_WIDTH) - left)).attr('height', Math.max(1, y1 - y0))
+                        .style('fill', color)
+                        .style('fill-opacity', RANK_BOX_OPACITY);
+                } else {
+                    bar = markLayer.append('rect')
+                        .attr('x', x).attr('y', y0)
+                        .attr('width', RANK_BAR_WIDTH).attr('height', Math.max(1, y1 - y0))
+                        .style('fill', color);
+                }
+                bar.append('title').text(clade.taxon + ' (' + rows.length + (rows.length === 1 ? ' row)' : ' rows)'));
+                if (y1 - y0 >= FS) {
+                    name(nameLayer.append('text')
+                        .attr('x', x + RANK_BAR_WIDTH + RANK_LABEL_GAP)
+                        .attr('y', (y0 + y1) / 2)
+                        .style('dominant-baseline', 'middle'), clade.taxon);
+                }
+            });
+        }
+    }
+
+    // Circular: an arc per clade just outside the labels and the rings,
+    // over the clade's rows plus half a row at each end; the name along the
+    // spoke at the arc's middle, flipped on the left half like a tip label.
+    function drawRankArcs(groups, markLayer, nameLayer, name) {
+        // just outside the labels as drawn; outside the rings when a track
+        // lies between (those start past the label estimate)
+        let rings = domainRadialExtent() + geneRadialExtent() + heatmapRadialExtent();
+        let r = _radial.maxRad + (rings === 0 ? rankLabelsEnd() : tipLabelSpace() + rings)
+            + RANK_RADIAL_GAP + (RANK_BAR_WIDTH / 2);
+        let half = Math.PI / Math.max(1, displayedLeafCount());
+        let top = _root.children[0];
+        groups.forEach(function (rows, clade) {
+            let a0 = Infinity;
+            let a1 = -Infinity;
+            rows.forEach(function (n) {
+                let a = radialAngle(n.x);
+                a0 = Math.min(a0, a);
+                a1 = Math.max(a1, a);
+            });
+            a0 -= half;
+            a1 += half;
+            let color = rankColorOf(clade.taxon);
+            let title = clade.taxon + ' (' + rows.length + (rows.length === 1 ? ' row)' : ' rows)');
+            if (rankBoxes()) {
+                // the desktop's circular box: an annular sector from the
+                // clade root's radius out to the arc's outer edge
+                let rIn = radialRadius(rankCladeOrigin(clade, top).y);
+                markLayer.append('path')
+                    .attr('d', rankSectorPath(rIn, r + (RANK_BAR_WIDTH / 2), a0, a1))
+                    .style('fill', color)
+                    .style('fill-opacity', RANK_BOX_OPACITY)
+                    .style('fill-rule', 'evenodd')
+                    .style('stroke', 'none')
+                    .append('title').text(title);
+            } else {
+                let d;
+                if (a1 - a0 >= (2 * Math.PI) - 1e-6) {
+                    d = 'M' + (-r) + ',0A' + r + ',' + r + ' 0 1,1 ' + r + ',0A' + r + ',' + r + ' 0 1,1 ' + (-r) + ',0';
+                } else {
+                    let p0 = polarXY(a0, r);
+                    let p1 = polarXY(a1, r);
+                    d = 'M' + p0[0] + ',' + p0[1] + 'A' + r + ',' + r + ' 0 ' + ((a1 - a0) > Math.PI ? 1 : 0) + ',1 '
+                        + p1[0] + ',' + p1[1];
+                }
+                markLayer.append('path')
+                    .attr('d', d)
+                    .style('fill', 'none')
+                    .style('stroke', color)
+                    .style('stroke-width', RANK_BAR_WIDTH)
+                    .append('title').text(title);
+            }
+            let mid = (a0 + a1) / 2;
+            let p = polarXY(mid, r + (RANK_BAR_WIDTH / 2) + RANK_LABEL_GAP);
+            let deg = (mid - (Math.PI / 2)) * 180 / Math.PI;
+            let m = (mid - (Math.PI / 2)) % (2 * Math.PI);
+            if (m < 0) {
+                m += 2 * Math.PI;
+            }
+            let flip = m > (Math.PI / 2) && m < (1.5 * Math.PI);
+            name(nameLayer.append('text')
+                .attr('transform', 'translate(' + p[0] + ',' + p[1] + ') rotate(' + (flip ? deg + 180 : deg) + ')')
+                .style('text-anchor', flip ? 'end' : 'start')
+                .style('dominant-baseline', 'middle'), clade.taxon);
+        });
+    }
+
+    // Unrooted: the name at the mouth of the clade's wedge -- past its
+    // farthest row AND that row's own label, along the spoke of the clade's
+    // root (the view's top node when the root is above the view), with a
+    // swatch of the colour before it. The wedge is the one the equal-angle
+    // layout gave that root: arcs subdivide by tip count all the way down,
+    // so a node's wedge is a full turn times its tips over the fan's, about
+    // its spoke (forester.equalAngleLayout). Never built from where the
+    // tips landed: 22 genomes of one species on zero-length branches sit ON
+    // their clade's root, and a sector built from the tips' positions
+    // covered the two that had moved (Christian, 2026-10-20). The desktop
+    // draws nothing here.
+    function drawRankWedgeNames(groups, markLayer, nameLayer, name) {
+        let top = _root.children[0];
+        let reach = domainRadialExtent() + geneRadialExtent() + RANK_RADIAL_GAP + RANK_LABEL_GAP;
+        let labelReach = function (n) {
+            // the row's label as drawn, along its spoke: the gap and the text,
+            // bold or styled as drawn (nothing collapses in this layout)
+            let g = n.children ? null : nodeLabelGeometry(n);
+            return g ? _state.nodeLabelGap + g.w : 0;
+        };
+        let total = Math.max(1, displayedLeafCount());
+        groups.forEach(function (rows, clade) {
+            let origin = rankCladeOrigin(clade, top);
+            if (origin.ux === undefined) {
+                origin = top;
+            }
+            // the clade's share of the full turn: its rows over the fan's
+            // tips when its root is the origin; everything on view when the
+            // origin is the view's top node (the clade holds all of it)
+            let share = origin === clade.node ? Math.min(1, rows.length / total) : 1;
+            let mean = origin.uangle || 0;
+            let dx = Math.cos(mean);
+            let dy = Math.sin(mean);
+            let far = 0;
+            rows.forEach(function (n) {
+                let vx = n.ux - origin.ux;
+                let vy = n.uy - origin.uy;
+                far = Math.max(far, Math.sqrt((vx * vx) + (vy * vy)) + labelReach(n));
+            });
+            let px = origin.ux + (dx * (far + reach));
+            let py = origin.uy + (dy * (far + reach));
+            let color = rankColorOf(clade.taxon);
+            let title = clade.taxon + ' (' + rows.length + (rows.length === 1 ? ' row)' : ' rows)');
+            let right = dx >= 0;
+            let sw = RANK_BAR_WIDTH;
+            if (rankBoxes()) {
+                // the clade's wedge from its root, out to just inside the
+                // name; a disc when the clade is the whole fan
+                let R = far + reach - RANK_LABEL_GAP;
+                let d;
+                if (share >= 1 - 1e-9) {
+                    d = 'M' + (origin.ux - R) + ',' + origin.uy + 'A' + R + ',' + R + ' 0 1,1 ' + (origin.ux + R) + ',' + origin.uy
+                        + 'A' + R + ',' + R + ' 0 1,1 ' + (origin.ux - R) + ',' + origin.uy + 'Z';
+                } else {
+                    let a0 = mean - (Math.PI * share);
+                    let a1 = mean + (Math.PI * share);
+                    let q0 = [origin.ux + (R * Math.cos(a0)), origin.uy + (R * Math.sin(a0))];
+                    let q1 = [origin.ux + (R * Math.cos(a1)), origin.uy + (R * Math.sin(a1))];
+                    d = 'M' + origin.ux + ',' + origin.uy + 'L' + q0[0] + ',' + q0[1]
+                        + 'A' + R + ',' + R + ' 0 ' + (share > 0.5 ? 1 : 0) + ',1 ' + q1[0] + ',' + q1[1] + 'Z';
+                }
+                markLayer.append('path')
+                    .attr('d', d)
+                    .style('fill', color)
+                    .style('fill-opacity', RANK_BOX_OPACITY)
+                    .style('stroke', 'none')
+                    .append('title').text(title);
+            } else {
+                markLayer.append('rect')
+                    .attr('x', right ? px : px - sw).attr('y', py - (sw / 2))
+                    .attr('width', sw).attr('height', sw)
+                    .attr('rx', 2)
+                    .style('fill', color)
+                    .append('title').text(title);
+            }
+            name(nameLayer.append('text')
+                .attr('x', right ? px + sw + RANK_LABEL_GAP : px - sw - RANK_LABEL_GAP)
+                .attr('y', py)
+                .style('text-anchor', right ? 'start' : 'end')
+                .style('dominant-baseline', 'middle'), clade.taxon);
+        });
+    }
+
+    // ---- the controls: the section is shown when the tree offers a rank;
+    // the select lists the ranks with their reach, the two boxes the switches
+    function syncRankControls() {
+        let fs = byId(RANK_CONTROLS);
+        if (!fs) {
+            return;
+        }
+        let on = rankAvailable();
+        fs.style.display = on ? '' : 'none';
+        if (!on) {
+            return;
+        }
+        let sel = byId(RANK_SELECT);
+        if (sel) {
+            // the entry names the rank and its taxa, what fits the panel's
+            // select; the tips it places are its tooltip (and the legend's
+            // "no value" row counts the rest)
+            let options = _rank.coverage.map(function (c) {
+                return {value: c.rank,
+                    text: c.label + ' (' + countNumber(c.taxa) + (c.taxa === 1 ? ' taxon)' : ' taxa)'),
+                    title: c.label + ': ' + countNumber(c.placed) + ' of ' + countNumber(c.tips)
+                        + ' tips placed, in ' + countNumber(c.taxa) + (c.taxa === 1 ? ' taxon' : ' taxa')};
+            });
+            fillSelect(sel, options, cladeRank());
+        }
+        setCheckboxValue(RANK_COLOR_CB, _state.colorizeByRank === true);
+        setCheckboxValue(RANK_MARKS_CB, _state.annotateByRank === true);
+        setValue(RANK_STYLE_SELECT, _state.cladeMarkStyle);
+    }
+
+    function rankStyleChanged() {
+        let v = getValue(RANK_STYLE_SELECT);
+        if (RANK_MARK_STYLES.indexOf(v) >= 0 && v !== _state.cladeMarkStyle) {
+            _state.cladeMarkStyle = v;
+            scheduleUpdate(null, 0);
+        }
+    }
+
+    function rankSelectChanged() {
+        let v = getValue(RANK_SELECT);
+        if (typeof v === 'string' && v.length > 0 && v !== cladeRank()) {
+            _state.cladeRank = v;
+            scheduleUpdate(null, 0);
+        }
+        syncRankControls();
+    }
+
+    function rankColorCbClicked() {
+        _state.colorizeByRank = getCheckboxValue(RANK_COLOR_CB);
+        scheduleUpdate(null, 0);
+    }
+
+    function rankMarksCbClicked() {
+        _state.annotateByRank = getCheckboxValue(RANK_MARKS_CB);
+        scheduleUpdate(null, 0);
     }
 
     // ===================== Time axis =====================
@@ -52360,7 +54730,8 @@ function (root, d3, forester, phyloXml) {
             return;
         }
         let labelSpace = (_maxLabelLength * _state.externalNodeFontSize * LABEL_SIZE_CALC_FACTOR) + LABEL_SIZE_CALC_ADDITION;
-        let outer = maxRad + labelSpace + domainRadialExtent() + geneRadialExtent() + heatmapRadialExtent();
+        let outer = maxRad + labelSpace + domainRadialExtent() + geneRadialExtent() + heatmapRadialExtent()
+            + rankRadialExtent();
         let W = +_baseSvg.attr('width'), H = +_baseSvg.attr('height');
         let scale = 0.9 * (Math.min(W, H) / (2 * outer));
         if (!isFinite(scale) || scale <= 0) {
@@ -52369,6 +54740,14 @@ function (root, d3, forester, phyloXml) {
         _baseSvg.call(_zoomListener.transform, d3.zoomIdentity.translate(W / 2, H / 2).scale(scale));
     }
 
+    // "Fit and center tree, expand vertically": the height every label needs,
+    // and the tree placed as a fit places it -- the root at its offset, the
+    // top at the top border; in the radial layouts, fitted to the window.
+    // setZoomScale keeps the pan, and the pan after a few Y+ presses is the
+    // one keepViewportCentred chose for a tree several times taller than
+    // this one: left in place, it put the whole expanded tree above the
+    // display (Christian, 2026-10-18, demo.html?tree=auspice: Y+, then
+    // expand, and "the tree disappears").
     function zoomToExpandY() {
         if (_root) {
             calcMaxExtLabel();
@@ -52383,6 +54762,13 @@ function (root, d3, forester, phyloXml) {
                 _displayHeight = min;
             }
             update(null, 0);
+            if (_state.circularDisplay) {
+                fitCircular();
+            } else if (_state.unrootedDisplay) {
+                fitUnrooted();
+            } else {
+                centerNode(_root, _settings.rootOffset, TOP_AND_BOTTOM_BORDER_HEIGHT);
+            }
         }
     }
 
@@ -54110,7 +56496,11 @@ function (root, d3, forester, phyloXml) {
     }
 
     function clampFontSize(v) {
-        return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, v));
+        return clamp(v, FONT_SIZE_MIN, FONT_SIZE_MAX);
+    }
+
+    function clamp(v, lo, hi) {
+        return Math.min(hi, Math.max(lo, v));
     }
 
     function setFontSizes(size) {
@@ -54285,6 +56675,9 @@ function (root, d3, forester, phyloXml) {
             return; // called before the tree exists; launch applies it later
         }
         changeBaseBackgoundColor(_state.backgroundColorDefault);
+        if (_fillWindow) {
+            _fillWindow.container.style.setProperty('background', _state.backgroundColorDefault, 'important');
+        }
         applyOverviewTheme();
         scheduleUpdate(null, 0);
     }
@@ -54358,7 +56751,8 @@ function (root, d3, forester, phyloXml) {
     const PANEL_SECTIONS_KEY = 'aptx-panel-sections';
     // Download too (Christian, 2026-09-28): four rows, and not something a
     // session uses often.
-    const PANEL_SECTIONS_CLOSED_BY_DEFAULT = ['View & Tools', 'Sizes', 'Domain Architectures', 'Genome regions', 'Download'];
+    const PANEL_SECTIONS_CLOSED_BY_DEFAULT = ['View & Tools', 'Sizes', 'Domain Architectures', 'Genome regions',
+        'Clades by rank', 'Download'];
 
     function loadPanelSections() {
         if (_panelSections) {
@@ -54512,6 +56906,13 @@ function (root, d3, forester, phyloXml) {
             + glyphPoly([x2, y2,
                 x2 - Math.cos(a - 0.62) * head, y2 - Math.sin(a - 0.62) * head,
                 x2 - Math.cos(a + 0.62) * head, y2 - Math.sin(a + 0.62) * head]);
+    }
+
+    // Fill the window / back to the page: two arrows on the rising diagonal,
+    // pointing out to the corners, or in from them.
+    function glyphWindowArrows(out) {
+        return out ? glyphArrow(58, 42, 92, 8, 26) + glyphArrow(42, 58, 8, 92, 26)
+            : glyphArrow(94, 6, 60, 40, 26) + glyphArrow(6, 94, 40, 60, 26);
     }
 
     // The display-type glyphs (the former P / A / C): a mini root-left tree PLUS
@@ -54788,13 +57189,18 @@ function (root, d3, forester, phyloXml) {
             case 'tree_next': sw = 9; cap = 'round'; body = glyphChevron(true); break;
             case 'info': sw = 7; cap = 'round'; body = glyphInfo(); break;
             case 'cheat_sheet': sw = 7; cap = 'round'; body = glyphCheatSheet(); break;
+            case 'fill_window': sw = 8; body = glyphWindowArrows(true); break;
+            case 'leave_window': sw = 8; body = glyphWindowArrows(false); break;
             case 'sun': body = glyphSun(); break;
             case 'moon': body = glyphMoon(); break;
             default: throw new Error('unknown control-panel glyph: ' + kind);
         }
         // written as an svg file would be, its paint in attributes; paintInline
-        // makes inline styles of it, which no rule of a page outranks
-        return paintInline('<svg class="aptx-glyph" viewBox="0 0 ' + w + ' 100" aria-hidden="true" focusable="false"'
+        // makes inline styles of it, which no rule of a page outranks. The
+        // kind travels on the element (data-glyph): the generated control
+        // reference (test/make_control_reference.js) names each icon's file
+        // by it, and nothing else reads it.
+        return paintInline('<svg class="aptx-glyph" data-glyph="' + kind + '" viewBox="0 0 ' + w + ' 100" aria-hidden="true" focusable="false"'
             + ' fill="none" stroke="currentColor" stroke-width="' + sw + '"'
             + ' stroke-linecap="' + cap + '" stroke-linejoin="' + join + '">' + body + '</svg>');
     }
@@ -55169,6 +57575,13 @@ function (root, d3, forester, phyloXml) {
             + '.aptx-dialog-close:hover { background:var(--p-accent-weak); color:var(--p-accent-ink);'
             + '  border-color:var(--p-accent); }'
             + '.aptx-dialog-body { padding:10px 13px 12px; overflow:auto; }'
+            // a strip under the body, which stays put while the body scrolls,
+            // and a button in it that reads as a link (as the program name does)
+            + '.aptx-dialog-foot { display:flex; align-items:center; padding:7px 13px 8px;'
+            + '  border-top:1px solid var(--p-line); }'
+            + '.aptx-dialog-link { margin:0; padding:0; border:0; background:none; font:inherit;'
+            + '  color:var(--p-accent-ink); cursor:pointer; }'
+            + '.aptx-dialog-link:hover { text-decoration:underline; }'
             // a dialog that scrolls gets the panel's own scrollbar: the
             // browser's default track is white in the dark theme too
             + '.aptx-dialog-body::-webkit-scrollbar { width:9px; height:9px; }'
@@ -55203,6 +57616,10 @@ function (root, d3, forester, phyloXml) {
             + '.aptx-dialog-line + .aptx-dialog-line { border-top:1px solid var(--p-line); }'
             + '.aptx-dialog-key { flex:0 0 42%; color:var(--p-muted); }'
             + '.aptx-dialog-val { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }'
+            + '.aptx-dialog-lead { margin:0 0 8px; color:var(--p-muted); }'
+            + '.aptx-dialog-href,.aptx-dialog-href:link,.aptx-dialog-href:visited { color:var(--p-accent-ink);'
+            + ' text-decoration:none; overflow-wrap:anywhere; }'
+            + '.aptx-dialog-href:hover,.aptx-dialog-href:focus-visible { text-decoration:underline; }'
             // the shortcuts cheat sheet: key chips in the key column
             + '.aptx-props .aptx-props-head { font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--p-muted); margin:12px 0 3px; }'
             + '.aptx-props > div:first-child { margin-top:0; }'
@@ -55314,11 +57731,22 @@ function (root, d3, forester, phyloXml) {
             + '  box-shadow:0 8px 20px -8px rgba(23,34,46,0.4),0 2px 5px -2px rgba(23,34,46,0.2);'
             + '  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;'
             + '  font-size:11px; line-height:1.45; text-align:left; }'
-            + '.aptx-tip .aptx-dialog-head { margin:7px 0 2px; }'
+            // ONE GRID for the whole readout, so every value starts on one x.
+            // Each row used to be a flex line of its own, its label 96 px or
+            // wider: "Confidence [SH_like]" is wider, and pushed its own value
+            // 15 px to the right of the three above it (Christian, 2026-10-12,
+            // with a screenshot). The label column is as wide as its widest
+            // label; past HOVER_KEY_MAX a label wraps, or one long metadata
+            // name would leave every value a sliver. A row's two cells are
+            // the grid's items (the row itself is display:contents), so the
+            // row's 1 px above and below is theirs now.
+            + '.aptx-tip { display:grid; grid-template-columns:fit-content(' + HOVER_KEY_MAX + 'px) minmax(0,1fr);'
+            + '  column-gap:8px; }'
+            + '.aptx-tip .aptx-dialog-head { grid-column:1 / -1; margin:7px 0 2px; }'
             + '.aptx-tip .aptx-dialog-head:first-child { margin-top:0; }'
-            + '.aptx-tip .aptx-dialog-line { padding:1px 0; }'
-            + '.aptx-tip .aptx-dialog-line + .aptx-dialog-line { border-top:0; }'
-            + '.aptx-tip .aptx-dialog-key { flex:0 0 auto; min-width:96px; }'
+            + '.aptx-tip .aptx-dialog-line { display:contents; }'
+            + '.aptx-tip .aptx-dialog-key,.aptx-tip .aptx-dialog-val { padding:1px 0; }'
+            + '.aptx-tip .aptx-dialog-key { min-width:96px; overflow-wrap:anywhere; }'
             // WRAPS. The title's longest word cannot break, so on a narrow
             // panel the buttons had nowhere to go and overflowed the padding:
             // with four of them they ended 2.4 px past the panel's own right
@@ -55430,7 +57858,8 @@ function (root, d3, forester, phyloXml) {
             + '  border-color:var(--p-accent); color:#fff; }'
             + '.aptx-panel .aptx-actions { margin-left:auto; display:flex; align-items:center; gap:5px; }'
             + '.aptx-panel .aptx-theme-btn, .aptx-panel .aptx-info-btn { flex:none; width:20px; height:20px; display:grid; place-items:center; padding:0; border:1px solid var(--p-line-strong); border-radius:6px; background:var(--p-surface2); color:var(--p-muted); cursor:pointer; font-size:12px; line-height:1; }'
-            + '.aptx-panel .aptx-theme-btn:hover { background:var(--p-accent-weak); color:var(--p-accent-ink); border-color:var(--p-accent); }'
+            // every header button answers the pointer alike (a greyed one does not)
+            + '.aptx-panel .aptx-theme-btn:hover, .aptx-panel .aptx-info-btn:hover:not(:disabled) { background:var(--p-accent-weak); color:var(--p-accent-ink); border-color:var(--p-accent); }'
             + '.aptx-panel input[type=range] { -webkit-appearance:none; appearance:none; display:block; width:100%; height:15px; margin:2px 0 9px; padding:0; background:transparent; cursor:pointer; }'
             + '.aptx-panel input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:999px; background:var(--p-line-strong); }'
             + '.aptx-panel input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:13px; height:13px; margin-top:-4.5px; border-radius:50%; background:var(--p-accent); border:2px solid var(--p-bg); box-shadow:var(--p-shadow-sm); }'
@@ -55443,6 +57872,11 @@ function (root, d3, forester, phyloXml) {
             // drawn glyph. The glyph inherits the button's colour (currentColor)
             // and a disabled button fades the whole svg with the button chrome.
             + '.aptx-panel .aptx-gbtn { display:inline-flex; align-items:center; justify-content:center; min-width:32px; padding:0 7px; vertical-align:middle; }'
+            // while the viewer fills the window (setFillWindow), its pieces on
+            // the page's body go above its container, in their usual order
+            + 'html.' + FILL_WINDOW_PAGE_CLASS + ' .aptx-tip, html.' + FILL_WINDOW_PAGE_CLASS + ' .aptx-msa-nav { z-index:' + (FILL_WINDOW_Z + 2) + '; }'
+            + 'html.' + FILL_WINDOW_PAGE_CLASS + ' dialog.aptx-dialog { z-index:' + (FILL_WINDOW_Z + 1) + '; }'
+            + 'html.' + FILL_WINDOW_PAGE_CLASS + ' .aptx-node-menu, html.' + FILL_WINDOW_PAGE_CLASS + ' .aptx-suggest { z-index:' + (FILL_WINDOW_Z + 3) + '; }'
             + '.aptx-msa-nav { position:fixed; bottom:10px; left:55%; transform:translateX(-50%); z-index:20;'
             + '  display:none; align-items:center; gap:6px; padding:6px 10px; border-radius:10px;'
             + '  border:1px solid var(--p-line-strong); background:var(--p-bg); color:var(--p-ink);'
@@ -55601,9 +58035,13 @@ function (root, d3, forester, phyloXml) {
             // theme was applied. The two share their styling through the CSS
             // selector instead, which is all the class was wanted for.
             infoBtn.className = 'aptx-info-btn';
+            // ... and the About box, in the words of the link that leads
+            // there from the dialog: whoever looks for "about" under the "i"
+            // is told it is here before clicking (Christian, 2026-10-12).
+            // The shortcut stays with what it opens.
             infoBtn.title = 'Tree properties and statistics ('
-                + (IS_MAC ? '\u2318I' : 'Ctrl+I') + ')';
-            infoBtn.setAttribute('aria-label', 'Tree properties and statistics');
+                + (IS_MAC ? '\u2318I' : 'Ctrl+I') + '), and About ' + NAME;
+            infoBtn.setAttribute('aria-label', 'Tree properties and statistics, and About ' + NAME);
             infoBtn.innerHTML = makeGlyph('info');
             infoBtn.addEventListener('click', function (e) {
                 e.stopPropagation();
@@ -55622,6 +58060,23 @@ function (root, d3, forester, phyloXml) {
                 showCheatSheetDialog();
             });
             actions.appendChild(sheetBtn);
+
+            // The viewer over the whole browser window, and back (main
+            // panel only; see setFillWindow). Its glyph, words and whether
+            // it shows at all are syncFillWindowButton's. A host that has
+            // no use for it leaves it out (enableFillWindow: false).
+            if (_settings.enableFillWindow !== false && header.querySelector('.' + PROGNAMELINK)) {
+                let windowBtn = document.createElement('button');
+                windowBtn.type = 'button';
+                windowBtn.className = 'aptx-info-btn aptx-window-btn';
+                windowBtn.title = FILL_WINDOW_ON_TIP;
+                windowBtn.innerHTML = makeGlyph('fill_window');
+                windowBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    setFillWindow(!fillsWindow());
+                });
+                actions.appendChild(windowBtn);
+            }
 
             let progName = header.querySelector('.' + PROGNAMELINK);
             if (progName) {
@@ -55946,6 +58401,18 @@ function (root, d3, forester, phyloXml) {
                         text += '-- comment: ' + s.accession.comment + '<br>';
                     }
                 }
+                // The cross-references (<cross_references>, each an accession
+                // with a source), which this dialog never listed: the node
+                // menu's "Open PDB" reads the PDB ones, so the reader should
+                // see them here, every source alike.
+                (s.cross_references || []).forEach(function (x) {
+                    if (x && x.value) {
+                        text += '- Cross-reference' + (x.source ? ' [' + x.source + ']' : '') + ': ' + x.value + '<br>';
+                        if (x.comment) {
+                            text += '-- comment: ' + x.comment + '<br>';
+                        }
+                    }
+                });
                 if (s.symbol) {
                     text += '- Symbol: ' + s.symbol + '<br>';
                 }
@@ -55989,10 +58456,12 @@ function (root, d3, forester, phyloXml) {
                         let name = dom.name || '(unnamed)';
                         let span = (dom.from !== undefined && dom.to !== undefined)
                             ? dom.from + '-' + dom.to : '';
-                        // the confidence on a domain is its e-value; an
-                        // explicit 0 is a real score, so test for undefined
-                        let ev = (dom.confidence !== undefined && dom.confidence !== null)
-                            ? ' (E=' + dom.confidence + ')' : '';
+                        // the confidence on a domain is its E-value, written
+                        // as the domain box's readout writes it: an explicit
+                        // 0 is a real score, a missing or negative one (the
+                        // desktop saves "none" as -1.0) is no E-value
+                        let evText = forester.domainEvalueText(dom.confidence);
+                        let ev = evText === null ? '' : ' (E=' + evText + ')';
                         text += '-- ' + name + ': ' + span + ev + '<br>';
                     });
                 }
@@ -56219,6 +58688,32 @@ function (root, d3, forester, phyloXml) {
         shell.dialog.showModal();
     }
 
+    // The PDB entries a node names, when it names several: one link per
+    // entry, named as the file writes it, its RCSB PDB page as the tooltip,
+    // each opening in a new tab. Built as elements: names and identifiers
+    // are file data and never become markup.
+    function showPdbEntries(node, entries) {
+        let shell = makeDialogShell(PDB_ENTRIES, 'Open PDB', 340);
+        let lead = document.createElement('div');
+        lead.className = 'aptx-dialog-lead';
+        lead.textContent = (node && node.name ? node.name + ': ' : '') + entries.length + ' PDB entries';
+        shell.body.appendChild(lead);
+        entries.forEach(function (e) {
+            let line = document.createElement('div');
+            line.className = 'aptx-dialog-line';
+            let a = document.createElement('a');
+            a.className = 'aptx-dialog-href';
+            a.href = e.url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.title = e.url;
+            a.textContent = e.text;
+            line.appendChild(a);
+            shell.body.appendChild(line);
+        });
+        shell.body.style.maxHeight = '60vh';   // the body scrolls past it
+        shell.dialog.showModal();
+    }
     // ===================== Tree properties =====================
     // What the tree IS and what it carries: the desktop's View > Tree
     // Properties, read-only (Christian, 2026-09-23 -- the editable half waits
@@ -56308,7 +58803,9 @@ function (root, d3, forester, phyloXml) {
         shell.body.style.overflowY = 'auto';
         let st = forester.treeStatistics(_root);
         let bp = forester.collectBasicTreeProperties(_root);
-        let time = forester.timeAxisInfo(_root);
+        // the TREE's, as st and bp are (both climb to its root): a subtree
+        // view of an undated clade must not report its tree's dates as "yes"
+        let time = forester.timeAxisInfo(forester.getTreeRoot(_root));
         let phy = _treeData || {};
 
         // --- what the tree says it is ---------------------------------
@@ -56455,21 +58952,44 @@ function (root, d3, forester, phyloXml) {
         }
 
         // --- time -----------------------------------------------------
-        if (time && (time.type || time.dated)) {
+        // every tree with a date reports it: what the dates MEAN (their
+        // unit), on a divergence tree with dated tips as much as on a
+        // chronogram; whether the tree is a TIME tree (most ancestors dated:
+        // its lengths are time, it gets the time axis) is said on the nodes
+        // row
+        if (time && st.nodesWithDate > 0) {
             box = treePropSection(shell.body, 'Time');
-            treePropRow(box, 'Dates', time.type === 'geologic'
-                ? 'geologic ages' : (time.type === 'calendar' ? 'calendar years' : 'yes'));
+            treePropRow(box, 'Dates', time.dateUnit === 'geologic'
+                ? 'geologic ages' : (time.dateUnit === 'calendar' ? 'calendar years' : 'yes'));
             treePropRow(box, 'Dated nodes', statOf(st.nodesWithDate, st.nodes, 'nodes')
-                + (time.dated ? ' (a dated tree)' : ''));
-            if (time.type === 'geologic' && time.rootAge > 0) {
+                + (time.dated ? ' (a time tree)' : ''));
+            if (time.dateUnit === 'geologic' && time.rootAge > 0) {
                 treePropRow(box, 'Oldest node', statNumber(time.rootAge, 4) + ' Ma');
             }
-            if (time.type === 'calendar' && time.presentDate > 0) {
+            if (time.dateUnit === 'calendar' && time.presentDate > 0) {
                 treePropRow(box, 'Most recent tip', statNumber(time.presentDate, 4));
             }
             treePropRow(box, 'Confidence intervals',
                 (time.hasInternalIntervals || time.hasExternalIntervals) ? 'yes' : null);
         }
+
+        // A second way to the About box, which was reached by a click on the
+        // program name alone -- and a name does not look like a button to
+        // everyone, while the "i" is where "about this program" is looked for
+        // (Christian, 2026-10-12). Under the body rather than at its end: the
+        // body scrolls, and this must not.
+        let foot = document.createElement('div');
+        foot.className = 'aptx-dialog-foot';
+        let about = document.createElement('button');
+        about.type = 'button';
+        about.className = 'aptx-dialog-link';
+        about.textContent = 'About ' + NAME;
+        about.addEventListener('click', function () {
+            shell.dialog.close();
+            showAboutDialog();
+        });
+        foot.appendChild(about);
+        shell.dialog.appendChild(foot);
 
         shell.dialog.showModal();
     }
@@ -56500,16 +59020,21 @@ function (root, d3, forester, phyloXml) {
 
     // phyloxml states no version, so a small tree goes through it and what
     // comes back is read for what an OLDER release is known to do. Each of
-    // these is a named fault, and each published release before 1.1.7 shows
-    // at least one (measured on 1.0.2, 1.1.3, 1.1.4, 1.1.5 and 1.1.6):
+    // these is a named fault, and each published release before 1.1.9 shows
+    // at least one (measured on 1.0.2, 1.1.3, 1.1.4, 1.1.5, 1.1.6 and 1.1.7;
+    // 1.1.8 shows the last):
     //   * it drops the domain architecture, or a <phylogeny>'s own property
     //     (before 1.1.5 / 1.1.3): a saved tree LOSES data;
     //   * it writes a style colour as it came, or the style property before
-    //     the node's other properties (before 1.1.7): the saved file differs
-    //     from the desktop program's.
-    // Whether the output is byte for byte what 1.1.7 writes is looked at too,
-    // but a difference there alone is only a NOTE. package.json admits any
-    // 1.1.x from 1.1.7 up, a release of this viewer cannot be corrected
+    //     the node's other properties (before 1.1.7), or a domain without
+    //     an E-value as one of 0, the best possible (1.1.5 to 1.1.7, where
+    //     the desktop writes -1.0 and 1.1.8 -1): the saved file differs
+    //     from the desktop program's;
+    //   * it READS a <sequence> whose children are out of the schema's order
+    //     (before 1.1.9): a tree here, an error in the desktop program.
+    // Whether the output is byte for byte what 1.1.8 and 1.1.9 write is looked
+    // at too, but a difference there alone is only a NOTE. package.json admits
+    // any 1.1.x from 1.1.9 up, a release of this viewer cannot be corrected
     // after it is published, and a newer phyloxml that lays a file out
     // differently must not light a dot on every page that has it. (A first
     // version demanded the bytes and called every difference "an older
@@ -56517,7 +59042,7 @@ function (root, d3, forester, phyloXml) {
     const PHYLOXML_PROBE_IN = '<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade>'
         + '<clade><name>a</name><branch_length>1</branch_length>'
         + '<sequence><domain_architecture length="9"><domain from="1" to="5" confidence="0.1">D</domain>'
-        + '</domain_architecture></sequence>'
+        + '<domain from="6" to="9">N</domain></domain_architecture></sequence>'
         + '<property ref="style:font_color" datatype="xsd:token" applies_to="node">#CE1616</property>'
         + '<property ref="x:y" datatype="xsd:string" applies_to="node">v</property></clade>'
         + '<clade><name>b</name><branch_length>2</branch_length></clade></clade>'
@@ -56532,6 +59057,7 @@ function (root, d3, forester, phyloXml) {
         '      <sequence>',
         '        <domain_architecture length="9">',
         '          <domain from="1" to="5" confidence="0.1">D</domain>',
+        '          <domain from="6" to="9" confidence="-1">N</domain>',
         '        </domain_architecture>',
         '      </sequence>',
         '      <property ref="x:y" datatype="xsd:string" applies_to="node">v</property>',
@@ -56545,7 +59071,12 @@ function (root, d3, forester, phyloXml) {
         '  <property ref="p:q" datatype="xsd:string" applies_to="phylogeny">w</property>',
         '</phylogeny>',
         '</phyloxml>'].join('\n');
-    const PHYLOXML_EXPECTED = '1.1.7';
+    // A <sequence> with its children out of the schema's order (the
+    // accession before the symbol): phyloxml 1.1.9 refuses the file, as the
+    // desktop's validating reader does; a release before it reads it.
+    const PHYLOXML_PROBE_ORDER = '<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade><name>a</name>'
+        + '<sequence><accession source="x">A1</accession><symbol>s</symbol></sequence></clade></phylogeny></phyloxml>';
+    const PHYLOXML_EXPECTED = '1.1.9';
     const D3_TESTED_MINOR = 9;       // package.json: d3 ^7.9.0
     const JSPDF_TESTED_MAJOR = 4;    // package.json: jspdf ^4.2.1
 
@@ -56553,14 +59084,15 @@ function (root, d3, forester, phyloXml) {
     // dot asks often, and the answer cannot change.
     //   threw / stage   reading ('read') or writing ('write') failed, with the message
     //   lost            what a saved tree no longer has
-    //   old             what is written as releases before 1.1.7 wrote it
-    //   same            the output is byte for byte 1.1.7's
+    //   old             what is written as releases before 1.1.8 wrote it
+    //   lax             true when a <sequence> out of the schema's order is read (before 1.1.9)
+    //   same            the output is byte for byte 1.1.8's (1.1.9 writes the same)
     let _phyloXmlProbe = null;
     function probePhyloXml(px) {
         if (_phyloXmlProbe && _phyloXmlProbe.lib === px) {
             return _phyloXmlProbe.result;
         }
-        let result = {threw: null, stage: null, lost: [], old: [], same: false};
+        let result = {threw: null, stage: null, lost: [], old: [], lax: false, same: false};
         let message = function (e) {
             return String(e && e.message ? e.message : e);
         };
@@ -56584,6 +59116,10 @@ function (root, d3, forester, phyloXml) {
             result.same = written === PHYLOXML_PROBE_OUT;
             if (!/<domain from="1" to="5"[^>]*>D<\/domain>/.test(written)) {
                 result.lost.push('protein domains');
+            } else if (/<domain from="6" to="9" confidence="0">N<\/domain>/.test(written)) {
+                // 1.1.5 to 1.1.7: a domain without an E-value saved as the
+                // best possible one; the desktop saves -1.0, 1.1.8 -1
+                result.old.push('a domain without an E-value as E-value 0');
             }
             if (written.indexOf('ref="p:q"') < 0) {
                 result.lost.push('a tree\'s own properties');
@@ -56600,6 +59136,19 @@ function (root, d3, forester, phyloXml) {
                 }
                 if (written.indexOf('ref="x:y"') > style) {
                     result.old.push('a node\'s style before its other properties');
+                }
+            }
+        }
+        if (!result.threw) {
+            try {
+                px.parse(PHYLOXML_PROBE_ORDER, {trim: true, normalize: true});
+                result.lax = true;
+            } catch (e) {
+                // refused, as it should be -- for THAT reason: a copy that
+                // cannot read the little file at all has proven nothing
+                if (!/must come before/.test(message(e))) {
+                    result.threw = message(e);
+                    result.stage = 'read';
                 }
             }
         }
@@ -56709,11 +59258,16 @@ function (root, d3, forester, phyloXml) {
                     + ', so a saved tree differs from the desktop program\'s file (phyloxml ' + PHYLOXML_EXPECTED
                     + ' does not)'};
             }
+            if (probe.lax) {
+                return {loaded: true, status: 'problem', detail: 'an older copy: it reads a file whose <sequence> elements are'
+                    + ' out of phyloXML\'s order, which the desktop program refuses (phyloxml ' + PHYLOXML_EXPECTED
+                    + ' refuses it too)'};
+            }
             if (!probe.same) {
                 return {loaded: true, status: 'note', detail: 'writes a small tree differently from phyloxml '
                     + PHYLOXML_EXPECTED + ', losing nothing: a newer release, or an altered copy'};
             }
-            return {loaded: true, status: 'ok', detail: 'writes phyloXML as ' + PHYLOXML_EXPECTED + ' does'};
+            return {loaded: true, status: 'ok', detail: 'reads and writes phyloXML as ' + PHYLOXML_EXPECTED + ' does'};
         }));
         libs.push(doctorLibrary('sax', 'required', function () {
             // A page hands sax over as a global. Anywhere else (Node, a
@@ -57398,6 +59952,8 @@ function (root, d3, forester, phyloXml) {
 
             c0.insertAdjacentHTML('beforeend',makeGeneControls());
 
+            c0.insertAdjacentHTML('beforeend',makeRankControls());
+
             c0.insertAdjacentHTML('beforeend',makeHeatmapControls());
 
             c0.insertAdjacentHTML('beforeend',makeZoomControl());
@@ -57412,6 +59968,8 @@ function (root, d3, forester, phyloXml) {
             }
 
             enhancePanel(c0);
+            syncFillWindowButton();   // on a page it already fills, no button
+            watchContainer();
 
             // After enhancePanel has wrapped the sections and the panel has its
             // final width, wire the tree name/description block's expand control.
@@ -57533,6 +60091,10 @@ function (root, d3, forester, phyloXml) {
         on(GENE_ANCHOR_SELECT, 'change', geneAnchorChanged);
         on(GENE_FAMILY_SELECT, 'change', geneFamilyChanged);
         on(GENE_LABELS_SELECT, 'change', geneLabelsChanged);
+        on(RANK_SELECT, 'change', rankSelectChanged);
+        on(RANK_COLOR_CB, 'click', rankColorCbClicked);
+        on(RANK_MARKS_CB, 'click', rankMarksCbClicked);
+        on(RANK_STYLE_SELECT, 'change', rankStyleChanged);
         on(SCALE_BAR_CB, 'click', scaleBarCbClicked);
         on(SCALE_AXIS_CB, 'click', scaleAxisCbClicked);
         on(SCALE_GRID_CB, 'click', scaleGridCbClicked);
@@ -57705,6 +60267,11 @@ function (root, d3, forester, phyloXml) {
             if (e.keyCode === VK_ESC || e.keyCode === VK_HOME) {
                 if (_menuConsumedEsc) {
                     _menuConsumedEsc = false; // that Esc only closed the popup
+                } else if (e.keyCode === VK_ESC && fillsWindow() && !document.querySelector('dialog.aptx-dialog:modal')) {
+                    // over the whole window, Esc is the way out of it and
+                    // nothing more: the view is not reset (Home still does,
+                    // and so does the next Esc, back on the page)
+                    setFillWindow(false);
                 } else {
                     escPressed();
                 }
@@ -58240,6 +60807,36 @@ function (root, d3, forester, phyloXml) {
             return h;
         }
 
+        // Clades by rank, shown when the tree offers a rank at all
+        // (syncRankControls, which also fills the select from the tree): the
+        // rank, and the two switches, Colorize subtrees and Annotate clades.
+        function makeRankControls() {
+            let h = '<fieldset id="' + RANK_CONTROLS + '" style="display:none">';
+            h = h.concat('<legend>Clades by rank</legend>');
+            h = h.concat('<div class="aptx-domrow"><label class="aptx-domlabel" for="' + RANK_SELECT + '">Rank</label>');
+            h = h.concat('<select name="' + RANK_SELECT + '" id="' + RANK_SELECT
+                + '" title="the taxonomic rank the clades are cut at, with how many taxa the tree names there and'
+                + ' how many tips it places: by a tip\'s own taxonomy at that rank, a field named for the rank'
+                + ' (Genus, family...), or the nearest ancestor annotated at it. A tip the file does not place'
+                + ' does not vote"></select></div>');
+            // each switch on a row of its own: side by side, the two names
+            // were clipped to "Colorize subt..." (seen with a real mouse)
+            h = h.concat('<div class="aptx-checkgrid">'
+                + makeCheckboxItem('Colorize subtrees', RANK_COLOR_CB, 'to paint the branches of every clade of one taxon at the chosen rank in that taxon\'s colour (a tip the file does not place keeps its branch grey); the colours are listed in a legend', true)
+                + makeCheckboxItem('Annotate clades', RANK_MARKS_CB, 'to mark every clade of one taxon at the chosen rank with its taxon\'s name and a bar beside the tips or a shaded box over the clade (the Marks choice below)', true)
+                + '</div>');
+            h = h.concat('<div class="aptx-domrow"><label class="aptx-domlabel" for="' + RANK_STYLE_SELECT + '">Marks</label>');
+            h = h.concat('<select name="' + RANK_STYLE_SELECT + '" id="' + RANK_STYLE_SELECT
+                + '" title="how Annotate clades marks a clade: a bar beside the tips (an arc in the circular layout, a'
+                + ' swatch at the mouth of the wedge in the unrooted one), or a shaded box under the tree from the'
+                + ' clade\'s root to the tips (a sector in the radial layouts)">');
+            h = h.concat('<option value="bars">Bars</option>');
+            h = h.concat('<option value="boxes">Shaded boxes</option>');
+            h = h.concat('</select></div>');
+            h = h.concat('</fieldset>');
+            return h;
+        }
+
         // Shown only while the Heat Map toggle is on (syncHeatmapControls).
         // The desktop's View > Order Matrix Columns, minus its Manual mode --
         // that one means "the order you dragged the rows into", and there is
@@ -58487,6 +61084,7 @@ function (root, d3, forester, phyloXml) {
         setCheckboxValue(HEATMAP_CB, _state.showHeatmap);
         syncDomainControls();
         syncGeneControls();
+        syncRankControls();
         syncHeatmapControls();
         setCheckboxValue(SCALE_AXIS_CB, _state.showScaleAxis);
         setCheckboxValue(SCALE_GRID_CB, _state.showScaleGrid);
@@ -58887,6 +61485,12 @@ function (root, d3, forester, phyloXml) {
     // size anyone should meet short of tens of thousands of tips.
     const FULL_SIZE_ROW_PITCH = 1.3;
     const FULL_SIZE_MAX_EXTENT = 200000;
+    // The most a radial full-size drawing grows to, per side: a PNG at 2x
+    // still paints, a PDF page fits. Unrooted names on short branches part
+    // a little at every size (bcl2: 69 hidden at 800 px, 14 at 45,000), and
+    // the drawing that chased them was painted at 0.43x, the branches and
+    // names gone, the shaded boxes alone left (Christian, 2026-10-20).
+    const FULL_SIZE_RADIAL_MAX_SIDE = 6000;
     const FULL_SIZE_MARGIN = 20;
     const FULL_SIZE_LEGEND_GAP = 24;
 
@@ -58922,7 +61526,7 @@ function (root, d3, forester, phyloXml) {
     // so a tree zoomed out to a sliver comes out at a readable width.
     function growToFullSize(userHides) {
         let pitch = Math.max(4, _state.externalNodeFontSize || 0) * FULL_SIZE_ROW_PITCH;
-        let fit = _settings.enableDynamicSizing ? displaySizeFromContainer() : null;
+        let fit = (_settings.enableDynamicSizing || _fillWindow) ? displaySizeFromContainer() : null;
         let fitW = (fit && fit.w > 0) ? fit.w : _settings.displayWidth;
         let fitH = (fit && fit.h > 0) ? fit.h : _settings.displayHeight;
         let cap = function (v) {
@@ -58930,6 +61534,11 @@ function (root, d3, forester, phyloXml) {
         };
         _state.dynahide = true;
         if (radialDisplay()) {
+            // a ring or fan at most FULL_SIZE_RADIAL_MAX_SIDE across, however
+            // many names stay crowded: those are left out, as on screen
+            cap = function (v) {
+                return Math.min(FULL_SIZE_RADIAL_MAX_SIDE, v);
+            };
             let side = cap(Math.max(Math.min(_displayWidth, _displayHeight), Math.min(fitW, fitH)));
             _displayWidth = side;
             _displayHeight = side;
@@ -58952,15 +61561,17 @@ function (root, d3, forester, phyloXml) {
                 _displayHeight = _displayWidth;
                 update(null, 0);
             }
-            // Then grown while growing still frees names, and no further. In
-            // an unrooted fan names collide that no size will part: flu_h5's
-            // clusters sit on branches a thousand times shorter than the tree,
-            // and at 67,000 px across 176 of its 354 names were still refused
-            // (332 at 850 px, 322 at 2,300) -- chasing them only made a file
-            // too large to paint as a PNG. The drawing kept is the smallest
-            // that showed the fewest refusals.
+            // Then grown while growing still frees names, and no further --
+            // nor past FULL_SIZE_RADIAL_MAX_SIDE. In an unrooted fan names
+            // collide that no size will part: flu_h5's clusters sit on
+            // branches a thousand times shorter than the tree, and at 67,000
+            // px across 176 of its 354 names were still refused (332 at 850
+            // px, 322 at 2,300); bcl2's part by a few names a step all the way
+            // to 45,000 px -- chasing them only made a file too large to paint
+            // as a PNG. The drawing kept is the smallest that showed the
+            // fewest refusals within the bound.
             let best = {hidden: _radialNamesHidden, side: _displayWidth};
-            for (let i = 0; i < 12 && _radialNamesHidden > 0 && _displayWidth < FULL_SIZE_MAX_EXTENT; ++i) {
+            for (let i = 0; i < 12 && _radialNamesHidden > 0 && _displayWidth < FULL_SIZE_RADIAL_MAX_SIDE; ++i) {
                 _displayWidth = cap(_displayWidth * 1.4);
                 _displayHeight = _displayWidth;
                 update(null, 0);
@@ -59022,7 +61633,7 @@ function (root, d3, forester, phyloXml) {
     // colour and shape legends, the domain legend, the heat-map ring's scale.
     // On screen they sit where the window has room; in a full-size figure the
     // window is gone, so they are stacked beside the tree instead.
-    const WINDOW_LEGEND_CLASSES = [LEGEND_LABEL_COLOR, LEGEND_NODE_SHAPE, LEGEND_DOMAINS, LEGEND_GENES,
+    const WINDOW_LEGEND_CLASSES = [LEGEND_LABEL_COLOR, LEGEND_NODE_SHAPE, LEGEND_RANK, LEGEND_DOMAINS, LEGEND_GENES,
         'aptx-heatmap-ringlegend'];
     const FULL_SIZE_LEGEND_STACK_GAP = 12;
 
@@ -59683,4 +62294,4 @@ function (root, d3, forester, phyloXml) {
     root.d3 = legacyD3;
   }
 })(window);
-// bundle2 inputs: 0579410c47ff8894c2f2a320094cdf3f36f105c1671540a07a00aeca4d270c35
+// bundle2 inputs: fde1acb808c6a086fa3a45beeaf7b5488077819b09e87b2c573db0656f16ac42

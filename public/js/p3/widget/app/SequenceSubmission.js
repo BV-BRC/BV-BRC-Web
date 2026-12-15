@@ -60,12 +60,12 @@ define([
         if (!this.submitterrow.turnedOn) {
           this.submitterrow.turnedOn = true;
           this.submitterrow.style.display = 'block';
-          this.submittericon.className = 'fa icon-caret-left fa-1';
+          this.submittericon.className = 'fa icon-caret-down fa-1';
         }
         else {
           this.submitterrow.turnedOn = false;
           this.submitterrow.style.display = 'none';
-          this.submittericon.className = 'fa icon-caret-down fa-1';
+          this.submittericon.className = 'fa icon-caret-left fa-1';
         }
       }));
 
@@ -459,7 +459,7 @@ define([
               console.log('Error:', err);
               domClass.remove(_self.domNode, 'Working');
               domClass.add(_self.domNode, 'Error');
-              _self.errorMessage.innerHTML = err;
+              _self.errorMessage.textContent = _self.formatSubmitError(err);
             });
           } else {
             let contentText = '';

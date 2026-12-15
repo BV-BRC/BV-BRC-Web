@@ -2,13 +2,13 @@ define([
   'dojo/_base/declare', 'dojo/on', 'dojo/_base/Deferred',
   'dojo/dom-class', 'dojo/dom-construct', 'dijit/_WidgetBase',
   'dojo/request', 'dojo/_base/lang', 'dojo/dom-attr', 'dojo/query',
-  'dojo/dom-geometry', 'dojo/dom-style', './FacetFilter', '../util/PathJoin'
+  'dojo/dom-geometry', 'dojo/dom-style', './FacetFilter', '../util/PathJoin',
+  '../util/rqlValue'
 ], function (
   declare, on, Deferred,
   domClass, domConstruct, WidgetBase,
   xhr, lang, domAttr, Query,
-  domGeometry, domStyle, FacetFilter, PathJoin
-) {
+  domGeometry, domStyle, FacetFilter, PathJoin, rqlValue) {
 
   function parseFacetCounts(facets) {
     var out = {};
@@ -152,12 +152,12 @@ define([
       fields.forEach(function (field) {
         var data = f[field];
         if (data.length == 1) {
-          out.push('eq(' + field + ',' + data[0] + ')');
+          out.push('eq(' + field + ',' + rqlValue(data[0]) + ')');
         } else {
           var ored = [];
 
           data.forEach(function (d) {
-            ored.push('eq(' + field + ',' + d + ')');
+            ored.push('eq(' + field + ',' + rqlValue(d) + ')');
           });
 
           out.push('or(' + ored.join(',') + ')');
@@ -224,12 +224,12 @@ define([
       fields.forEach(function (field) {
         var data = this._filter[field];
         if (data.length == 1) {
-          out.push('eq(' + field + ',' + data[0] + ')');
+          out.push('eq(' + field + ',' + rqlValue(data[0]) + ')');
         } else {
           var ored = [];
 
           data.forEach(function (d) {
-            ored.push('eq(' + field + ',' + d + ')');
+            ored.push('eq(' + field + ',' + rqlValue(d) + ')');
           });
 
           out.push('or(' + ored.join(',') + ')');

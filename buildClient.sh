@@ -9,7 +9,39 @@
 #   1. Check out that SHA inside the archaeopteryx-js submodule
 #   2. Regenerate public/js/bundle/bundle2.js from it
 # ============================================================================
-ARCHAEOPTERYX_SHA="18df13b60b59ba35fc345c5232a5199916410462"
+ARCHAEOPTERYX_SHA="50f091d68971337c5ccc72000fcb740911e02819"
+
+# ============================================================================
+# Options
+#
+#   --skip-auspice   do not rebuild the Nextstrain (Auspice) viewer. It is slow
+#                    and independent of the Dojo build: its only inputs are
+#                    public/js/auspice-custom/ (index.html, extend/) and the
+#                    installed auspice package, its output is the gitignored
+#                    public/js/auspice-custom/dist/, and only the
+#                    /nextstrain-viewer route uses it. Skip it when you have
+#                    not touched any of those. (Same as SKIP_AUSPICE=1.)
+# ============================================================================
+usage() {
+    cat <<'USAGE'
+Usage: ./buildClient.sh [--skip-auspice]
+
+  --skip-auspice   Skip the slow Auspice (Nextstrain viewer) build. Safe when you have
+                   not changed public/js/auspice-custom/ or the auspice package; the
+                   existing public/js/auspice-custom/dist/ is left as it is.
+                   Environment equivalent: SKIP_AUSPICE=1
+  -h, --help       Show this help.
+USAGE
+}
+
+[ "$SKIP_AUSPICE" = "0" ] && SKIP_AUSPICE=""
+for arg in "$@"; do
+    case "$arg" in
+        --skip-auspice) SKIP_AUSPICE=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "buildClient.sh: unknown option: $arg" >&2; usage >&2; exit 2 ;;
+    esac
+done
 
 maxParam=""
 if [ -f /proc/cpuinfo ] ; then
@@ -42,10 +74,27 @@ cd public/js/
 
 echo "Finished Dojo build"
 
-# Build a custom Auspice frontend bundle
-cd auspice-custom || exit 1
-echo "Building Auspice frontend..."
-npx auspice build --extend ./extend/config.json
+# Build a custom Auspice frontend bundle (here: public/js)
+AUSPICE_OUT=auspice-custom/dist/index.html
+if [ -n "$SKIP_AUSPICE" ]; then
+    echo "Skipping the Auspice frontend build (--skip-auspice)."
+    if [ ! -f "$AUSPICE_OUT" ]; then
+        echo "WARNING: there is no earlier Auspice build ($AUSPICE_OUT)." >&2
+        echo "         /nextstrain-viewer will show its 'not built' page until you run: npm run build:nextstrain" >&2
+    else
+        # inputs that change the output: the custom files and the installed auspice package
+        STALE=`find auspice-custom/index.html auspice-custom/extend ../../node_modules/auspice/package.json -newer "$AUSPICE_OUT" -print 2>/dev/null | head -n 1`
+        if [ -n "$STALE" ]; then
+            echo "WARNING: $STALE is newer than the last Auspice build; the viewer may be out of date." >&2
+            echo "         Run ./buildClient.sh without --skip-auspice (or npm run build:nextstrain) to rebuild it." >&2
+        fi
+    fi
+else
+    cd auspice-custom || exit 1
+    echo "Building Auspice frontend..."
+    npx auspice build --extend ./extend/config.json
+    cd .. || exit 1
+fi
 
-cd ../../../ || exit 1
+cd ../.. || exit 1
 echo "Done"

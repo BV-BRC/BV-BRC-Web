@@ -27,7 +27,7 @@ define([
 
       var _self = this;
 
-      var url = PathJoin(this.apiServiceUrl, 'taxonomy', '?' + (this.query) + '&gt(genomes,1)&limit(1)'); // &facet((field,genome_id),(limit,35000))");
+      var url = PathJoin(this.apiServiceUrl, 'taxonomy', '?' + (this.query) + '&between(genomes,1,*)&limit(1)'); // &facet((field,genome_id),(limit,35000))");
 
       xhr.get(url, {
         headers: {
@@ -80,7 +80,7 @@ define([
 
       switch (active) {
         default:
-          activeTab.set('state', lang.mixin({}, this.state, { search: this.state.search + '&gt(genomes,1)' }));
+          activeTab.set('state', lang.mixin({}, this.state, { search: this.state.search + '&between(genomes,1,*)' }));
           break;
       }
     },

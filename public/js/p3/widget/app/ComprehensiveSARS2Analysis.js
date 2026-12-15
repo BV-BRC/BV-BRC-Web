@@ -355,9 +355,10 @@ define([
                     var lrec = { _type: 'srr_accession', title: title };
                     var chkPassed = this.ingestAttachPoints(['srr_accession'], lrec);
                     if (chkPassed) {
-                      var infoLabels = {
+                      var infoLabels = lang.mixin({
                         title: { label: 'Title', value: 1 }
-                      };
+                      }, this.sraInfoLabels);
+                      lang.mixin(lrec, this.sraMetadata(xmlParser.parse(xml_resp)));
                       this.addLibraryRow(lrec, infoLabels, 'srrdata');
                     }
                     this.srr_accession_validation_message.innerHTML = '';
@@ -397,7 +398,7 @@ define([
 
     onAddPair: function () {
       if (this.read1.searchBox.get('value') == this.read2.searchBox.get('value')) {
-        var msg = 'READ FILE 1 and READ FILE 2 cannot be the same.';
+        var msg = 'Read file 1 and Read file 2 cannot be the same.';
         new Dialog({ title: 'Notice', content: msg }).show();
         return;
       }
@@ -657,7 +658,8 @@ define([
 
     onStartWithChange: function () {
       if (this.startWithRead.checked == true) {
-        this.readTable.style.display = 'block';
+        // '' restores the table's own display; 'block' collapses its cells.
+        this.readTable.style.display = '';
         this.assemblyStrategy.style.display = 'block';
         this.primersStrategy.style.display = 'block';
         // this.assembly_additional_parameters_block.style.display = 'block';
