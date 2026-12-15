@@ -40,7 +40,7 @@ define([
 
       var loading = Loading(container, 'fetching alignment data...');
       WorkspaceManager.getObject(path).then(function (res) {
-        var rawData = JSON.parse(res.data);
+        var rawData = (typeof res.data === 'string') ? JSON.parse(res.data) : res.data;
         var lcbs = Array.isArray(rawData) ? rawData : (rawData.lcbs || []);
         var contigLayout = (!Array.isArray(rawData) && rawData.contig_layout) ? rawData.contig_layout :
           ((lcbs.length && lcbs[0].length && lcbs[0][0]._contig_layout) ? lcbs[0][0]._contig_layout : null);

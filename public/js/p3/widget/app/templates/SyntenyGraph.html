@@ -3,13 +3,18 @@
         <div class="appTemplate">
             <div class="appTitle">
                 <span class="breadcrumb">Services</span>
-                <h1 class="appHeader">Synteny Graph (Panaconda)</h1>
+                <h1 class="appHeader">${applicationLabel}
+                    <div name="overview" class="infobox iconbox infobutton dialoginfo">
+                        <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
+                    </div>
+                </h1>
                 <p>Construct a pan-genome synteny graph from selected genomes or genome groups using context-guided protein family collinearity.
-                Panaconda resolves repetitive gene families into syntenic contexts to uncover discrete comparative genomic and assembly phenomena:
+                The service resolves repetitive gene families into syntenic contexts to uncover discrete comparative genomic and assembly phenomena:
                 <b>Superbubbles</b> (bounded allelic/accessory cassettes), <b>Copy Number Variants</b> (tandem expansions &amp; dispersed paralogs),
-                <b>Alternative Paths</b> (genomic islands &amp; HGT insertions), <b>Structural Rearrangements</b> (translocations &amp; inversions),
+                <b>Accessory Islands</b> (genomic islands &amp; HGT insertions), <b>Structural Rearrangements</b> (translocations &amp; inversions),
                 and <b>Repeat-Induced Assembly Breaks &amp; Candidate Scaffolds</b>.
-                <br><i>Tip: Select closely related genomes (e.g., within the same species or genus, up to ~400 well-conserved strains) for optimal syntenic resolution and interactive visualization. Job results include an interactive <code>.gexf</code> graph and 5 companion <code>.tsv</code> phenomenon reports.</i>
+                For further explanation, please see the ${applicationLabel} Service <a href="${docsServiceURL}${applicationHelp}" target="_blank">Quick Reference Guide</a>.
+                <br><i>Tip: Select closely related genomes (e.g., within the same species or genus, up to ~400 well-conserved strains) for optimal syntenic resolution and interactive visualization. Job results include an interactive <code>.gexf</code> synteny graph, a Mauve-compatible whole-genome block alignment (<code>_alignment.json</code>), and companion <code>.tsv</code> phenomenon reports.</i>
                 </p>
             </div>
         <div class="formFieldsContainer">
@@ -46,13 +51,14 @@
                             <div class="appRow">
                                 <label class="paramlabel" style="font-weight: bold;">Select a Genome</label><br>
                                 <div data-dojo-type="p3/widget/GenomeNameSelector" name="comp_genome_id" class="readField"
-                                    data-dojo-attach-point="comp_genome_id" required="false"></div>
+                                    maxHeight="200" data-dojo-attach-point="comp_genome_id" required="false"
+                                    data-dojo-props="placeHolder:'e.g. M. tuberculosis CDC1551',includeBacterial:true"></div>
                             </div>
                             <div class="appRow">
                                 <label class="paramlabel" style="font-weight: bold;">Genome Group</label><br>
                                 <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="user_genome_group"
                                     style="width:300px" required="false" data-dojo-attach-point="user_genome_group"
-                                    data-dojo-props="type:['genome_group'],multi:false,promptMessage:'Select a genome group from your workspace',placeHolder:'Genome group'"></div>
+                                    data-dojo-props="type:['genome_group'],multi:false,promptMessage:'Select a genome group from your workspace for comparison',missingMessage:'Genome group is optional.',placeHolder:'Optional'"></div>
                             </div>
                         </div>
                     </td>
@@ -86,7 +92,7 @@
                     </div>
                 </div>
                 <div class="appRow">
-                    <label class="paramlabel" title="Scope over which paralogous gene occurrences are separated into distinct syntenic nodes">Paralog Resolution Context</label><br>
+                    <label class="paramlabel" title="Scope over which paralogous gene occurrences are separated into distinct syntenic nodes">Align Context</label><br>
                     <select data-dojo-type="dijit/form/Select" name="context" data-dojo-attach-point="context"
                         class="standardField" required="false"
                         data-dojo-props="intermediateChanges:true,trim:true">
@@ -115,7 +121,16 @@
                     </select>
                 </div>
                 <div class="appRow">
-                    <label class="paramlabel" title="Collinear gene k-mer window size (k=3..9) used to split paralogs by flanking syntenic context">Synteny Window (k-length)</label><br>
+                    <label class="paramlabel" title="Force-directed graph layout mode: Classic lays out all edges together; Decoupled separates replicon backbones and long-range jump chords during layout">Graph Layout</label><br>
+                    <select data-dojo-type="dijit/form/Select" name="layout_mode" data-dojo-attach-point="layout_mode"
+                        class="standardField" required="false"
+                        data-dojo-props="intermediateChanges:true,trim:true">
+                        <option value="classic">Classic (Coupled Graph)</option>
+                        <option value="decoupled">Decoupled (Replicon Backbone)</option>
+                    </select>
+                </div>
+                <div class="appRow">
+                    <label class="paramlabel" title="Collinear gene k-mer window size (k=3..9) used to split paralogs by flanking syntenic context">Seed Length (<span style="text-transform:none">k</span>)</label><br>
                     <div name="ksize" data-dojo-type="dijit/form/NumberSpinner" data-dojo-attach-point="ksize"
                         class="insertspinner"
                         data-dojo-props="value:3, smallDelta:1, constraints:{min:3,max:9,places:0}"></div>
