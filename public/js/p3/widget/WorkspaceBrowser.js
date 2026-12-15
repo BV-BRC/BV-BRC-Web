@@ -753,6 +753,58 @@ define([
         Topic.publish('/navigate', { href: '/view/Gexf/?&path=' + encodePath(path) });
       }, false);
 
+      this.browserHeader.addAction('ViewSyntenyBoxView', 'fa icon-alignment-green fa-2x', {
+        label: '<span style="white-space:nowrap;">BOX-VIEW</span>',
+        multiple: false,
+        validTypes: ['SyntenyGraph'],
+        tooltip: 'View Synteny Block Alignment (Box-View)'
+      }, function (selection) {
+        var sel = selection[0];
+        if (!sel) return;
+        var alignName = null;
+        if (sel.autoMeta && Array.isArray(sel.autoMeta.output_files)) {
+          sel.autoMeta.output_files.some(function (fileData) {
+            var fpath = Array.isArray(fileData) ? fileData[0] : fileData;
+            if (typeof fpath === 'string' && /alignment\.json$/i.test(fpath)) {
+              alignName = fpath.split('/').pop();
+              return true;
+            }
+            return false;
+          });
+        }
+        if (!alignName && self.activePanel && Array.isArray(self.activePanel._resultObjects)) {
+          self.activePanel._resultObjects.some(function (obj) {
+            if (obj && obj.name && /alignment\.json$/i.test(obj.name)) {
+              alignName = obj.name;
+              return true;
+            }
+            return false;
+          });
+        }
+        var hiddenDir = PathJoin(sel.path, '.' + sel.name);
+        if (alignName) {
+          Topic.publish('/navigate', { href: '/view/GenomeAlignment' + encodePath(PathJoin(hiddenDir, alignName)) });
+          return;
+        }
+        when(WorkspaceManager.getFolderContents(hiddenDir, true, false), function (objs) {
+          var found = null;
+          if (Array.isArray(objs)) {
+            objs.some(function (obj) {
+              if (obj && obj.name && /alignment\.json$/i.test(obj.name)) {
+                found = obj.name;
+                return true;
+              }
+              return false;
+            });
+          }
+          var targetPath = PathJoin(hiddenDir, found || 'ps_graph_alignment.json');
+          Topic.publish('/navigate', { href: '/view/GenomeAlignment' + encodePath(targetPath) });
+        }, function () {
+          var fallbackPath = PathJoin(hiddenDir, 'ps_graph_alignment.json');
+          Topic.publish('/navigate', { href: '/view/GenomeAlignment' + encodePath(fallbackPath) });
+        });
+      }, false);
+
       this.browserHeader.addAction('SelectDownloadSeqComparison', 'fa icon-download fa-2x', {
         label: 'DWNLD',
         multiple: false,

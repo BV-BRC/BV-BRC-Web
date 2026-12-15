@@ -116,36 +116,57 @@ define([
 
     _setIncludeOtherPublicAttr: function (val) {
       this.includeOtherPublic = val;
+      if (this.otherPublicCB && this.otherPublicCB.get('checked') !== Boolean(val)) {
+        this.otherPublicCB.set('checked', Boolean(val), false);
+      }
       this._setQueryFilter();
     },
 
     _setIncludePrivateAttr: function (val) {
       this.includePrivate = val;
+      if (this.privateCB && this.privateCB.get('checked') !== Boolean(val)) {
+        this.privateCB.set('checked', Boolean(val), false);
+      }
       this._setQueryFilter();
     },
 
     _setReferenceOnlyAttr: function (val) {
       this.referenceOnly = val;
+      if (this.referenceCB && this.referenceCB.get('checked') !== Boolean(val)) {
+        this.referenceCB.set('checked', Boolean(val), false);
+      }
       this._setQueryFilter();
     },
 
     _setRepresentativeOnlyAttr: function (val) {
       this.representativeOnly = val;
+      if (this.representativeCB && this.representativeCB.get('checked') !== Boolean(val)) {
+        this.representativeCB.set('checked', Boolean(val), false);
+      }
       this._setQueryFilter();
     },
 
     _setIncludeBacterialAttr: function (val) {
       this.includeBacterial = val;
+      if (this.bactCB && this.bactCB.get('checked') !== Boolean(val)) {
+        this.bactCB.set('checked', Boolean(val), false);
+      }
       this._setQueryFilter();
     },
 
     _setIncludeViralAttr: function (val) {
       this.includeViral = val;
+      if (this.viralCB && this.viralCB.get('checked') !== Boolean(val)) {
+        this.viralCB.set('checked', Boolean(val), false);
+      }
       this._setQueryFilter();
     },
 
     _setIncludeEukaryotesAttr: function (val) {
       this.includeEukaryotes = val;
+      if (this.hostCB && this.hostCB.get('checked') !== Boolean(val)) {
+        this.hostCB.set('checked', Boolean(val), false);
+      }
       this._setQueryFilter();
     },
 
@@ -236,7 +257,7 @@ define([
       // reference genomes
       var referenceDiv = domConstr.create('div', {});
       domConstr.place(referenceDiv, dfc, 'last');
-      var referenceCB = new Checkbox({ checked: false, style: { 'margin-left': '10px' } });
+      var referenceCB = this.referenceCB = new Checkbox({ checked: Boolean(this.referenceOnly), style: { 'margin-left': '10px' } });
       referenceCB.on('change', lang.hitch(this, function (val) {
         // console.log("Toggle Reference Genomes to " + val);
         this.set('referenceOnly', val);
@@ -247,7 +268,7 @@ define([
       // representative genomes
       var representativeDiv = domConstr.create('div', {});
       domConstr.place(representativeDiv, dfc, 'last');
-      var representativeCB = new Checkbox({ checked: false, style: { 'margin-left': '10px' } });
+      var representativeCB = this.representativeCB = new Checkbox({ checked: Boolean(this.representativeOnly), style: { 'margin-left': '10px' } });
       representativeCB.on('change', lang.hitch(this, function (val) {
         // console.log("Toggle Representative Genomes to " + val);
         this.set('representativeOnly', val);
@@ -259,7 +280,7 @@ define([
       var otherPublicDiv = domConstr.create('div', {});
       domConstr.place(otherPublicDiv, dfc, 'last');
 
-      var otherPublicCB = new Checkbox({ checked: false, style: { 'margin-left': '10px' } });
+      var otherPublicCB = this.otherPublicCB = new Checkbox({ checked: Boolean(this.includeOtherPublic), style: { 'margin-left': '10px' } });
       otherPublicCB.on('change', lang.hitch(this, function (val) {
         // console.log("Toggle Other Public Genomes to " + val);
         this.set('includeOtherPublic', val);
@@ -272,7 +293,7 @@ define([
       var privateDiv = domConstr.create('div', {});
       domConstr.place(privateDiv, dfc, 'last');
 
-      var privateCB = new Checkbox({ checked: false, style: { 'margin-left': '10px' } });
+      var privateCB = this.privateCB = new Checkbox({ checked: Boolean(this.includePrivate), style: { 'margin-left': '10px' } });
       privateCB.on('change', lang.hitch(this, function (val) {
         // console.log("Toggle Private Genomes to " + val);
         this.set('includePrivate', val);
@@ -285,7 +306,7 @@ define([
 
       var bactDiv = domConstr.create('div', {});
       domConstr.place(bactDiv, dfc, 'last');
-      var bactCB = new Checkbox({ checked: false, style: { 'margin-left': '10px' } });
+      var bactCB = this.bactCB = new Checkbox({ checked: Boolean(this.includeBacterial), style: { 'margin-left': '10px' } });
       bactCB.on('change', lang.hitch(this, function (val) {
         this.set('includeBacterial', val);
       }));
@@ -294,7 +315,7 @@ define([
 
       var viralDiv = domConstr.create('div', {});
       domConstr.place(viralDiv, dfc, 'last');
-      var viralCB = new Checkbox({ checked: false, style: { 'margin-left': '10px' } });
+      var viralCB = this.viralCB = new Checkbox({ checked: Boolean(this.includeViral), style: { 'margin-left': '10px' } });
       viralCB.on('change', lang.hitch(this, function (val) {
         this.set('includeViral', val);
       }));
@@ -303,7 +324,7 @@ define([
 
       var hostDiv = domConstr.create('div', {});
       domConstr.place(hostDiv, dfc, 'last');
-      var hostCB = new Checkbox({ checked: false, style: { 'margin-left': '10px' } });
+      var hostCB = this.hostCB = new Checkbox({ checked: Boolean(this.includeEukaryotes), style: { 'margin-left': '10px' } });
       hostCB.on('change', lang.hitch(this, function (val) {
         this.set('includeEukaryotes', val);
       }));

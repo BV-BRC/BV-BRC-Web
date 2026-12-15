@@ -66,14 +66,14 @@
                 </div>
                 <div class="appRow" style="margin:0 0 0 0">
                     <div class="appRowSegment" style="text-align:left;margin:0 0 0 0">
-                        <label class="paramlabel" title="Collinear gene k-mer window size (k=3..9) used to split paralogs by flanking syntenic context">Synteny Window (k-length)</label><br>
+                        <label class="paramlabel" title="Collinear gene k-mer window size (k=3..9) used to split paralogs by flanking syntenic context">Seed Length (<span style="text-transform:none">k</span>)</label><br>
                         <div class="insertspinner" name="ksize"
                                 data-dojo-type="dijit/form/NumberSpinner"
                                 data-dojo-attach-point="ksize"
                                 data-dojo-props="value:3, smallDelta:1, constraints:{min:3,max:9,places:0}"></div>
                     </div>
                     <div class="appRowSegment" style="text-align:left;margin:0 0 0 0">
-                        <label class="paramlabel" title="Scope over which paralogous gene occurrences are separated into distinct syntenic nodes">Paralog Resolution Context</label><br>
+                        <label class="paramlabel" title="Scope over which paralogous gene occurrences are separated into distinct syntenic nodes">Align Context</label><br>
                         <select data-dojo-type="dijit/form/Select" name="context" data-dojo-attach-point="context"
                                 style="width:160px" required="false"
                                 data-dojo-props="intermediateChanges:true,trim:true">
@@ -83,7 +83,7 @@
                         </select>
                     </div>
                     <div class="appRowSegment" style="text-align:left;margin:0 0 0 0">
-                        <label class="paramlabel" title="Force-directed graph layout mode: Classic lays out all edges together; Decoupled separates replicon backbones and long-range jump chords during layout">Graph Layout Style</label><br>
+                        <label class="paramlabel" title="Force-directed graph layout mode: Classic lays out all edges together; Decoupled separates replicon backbones and long-range jump chords during layout">Graph Layout</label><br>
                         <select data-dojo-type="dijit/form/Select" name="layout_mode" data-dojo-attach-point="layout_mode"
                                 style="width:240px" required="false"
                                 data-dojo-props="intermediateChanges:true,trim:true">
@@ -97,7 +97,7 @@
                     <div style="width:85%;display:inline-block;"
                             data-dojo-type="p3/widget/GenomeNameSelector" name="comp_genome_id" maxHeight=200
                             required="false" data-dojo-attach-point="comp_genome_id"
-                            data-dojo-props="placeHolder:'e.g. M. tuberculosis CDC1551'"></div>
+                            data-dojo-props="placeHolder:'e.g. M. tuberculosis CDC1551',includeBacterial:true"></div>
                     <div style="width:10%;display:inline-block;"><i
                             data-dojo-attach-event="click:onAddGenome"
                             class="fa icon-plus-circle fa-lg"></i></div>
