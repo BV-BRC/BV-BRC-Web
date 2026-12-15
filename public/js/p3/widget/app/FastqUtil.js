@@ -69,7 +69,7 @@ define([
       this.numAlign = 0;
       this.numHostRemoval = 0;
       this.defaultAligner = 'bowtie2';
-      this.defaultSpecies = 'Human';
+      this.defaultSpecies = 'Human - Hostile Standard';
       this.num_action = 0;
     },
 
@@ -99,19 +99,19 @@ define([
       }));
       // for initial rollout use two conditions. this will change when contrasts are specified and the condition table comes back
       var trim = {
-        id: 'trim', condition: 'trim', label: 'Trim', icon: this.getConditionIcon()
+        id: 'trim', condition: 'Trim', label: 'Trim', icon: this.getConditionIcon()
       };
       var fastqc = {
-        id: 'fastqc', condition: 'fastqc', label: 'FastQC', icon: this.getConditionIcon()
+        id: 'fastqc', condition: 'FastQC', label: 'FastQC', icon: this.getConditionIcon()
       };
       var align = {
-        id: 'align', condition: 'align', label: 'Align', icon: this.getConditionIcon()
+        id: 'align', condition: 'Align', label: 'Align', icon: this.getConditionIcon()
       };
       var filter = {
-        id: 'paired_filter', condition: 'paired_filter', label: 'Paired_Filter', icon: this.getConditionIcon()
+        id: 'paired_filter', condition: 'Paired_Filter', label: 'Paired_Filter', icon: this.getConditionIcon()
       };
       var scrub = {
-        id: 'host_removal', condition: 'host_removal', label: 'Host_Removal', icon: this.getConditionIcon()
+        id: 'host_removal', condition: 'Host_Removal', label: 'Host_Removal', icon: this.getConditionIcon()
       };
       // temporary until contrasts table added
       this.updateConditionStore(trim, false);
