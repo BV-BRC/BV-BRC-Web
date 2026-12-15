@@ -75,12 +75,10 @@
                     <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
                   </div>
                 </div>
-                <div class="appRow">
-                  <div style="width:100%;display:inline-block;">
-                    <div class="appsublabel" style="display:inline-block;">Send to Selected Libraries</div>  <i data-dojo-attach-point="submit_selected_libs_validation_message"></i>
-                    <div style="width:40%; display:inline-block;"></div>
-                    <i data-dojo-attach-event="click:onAddReads" class="fa icon-arrow-circle-o-right fa-lg"></i>
-                  </div>
+                <div class="appRow addLibraryRow">
+                  <span class="appsublabel addLibraryLabel">Send to Selected Libraries</span>
+                  <span class="addLibraryMessage" data-dojo-attach-point="submit_selected_libs_validation_message"></span>
+                  <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddReads" class="app-btn primaryButton" title="Add to Selected Libraries">Add</button>
                 </div>
               </div>
 
@@ -94,12 +92,12 @@
                 </select>
               </div>
 
-              <!-- One sample ID for the paired or single reads being sent; the
-                   code's paired_sample_id and single_sample_id both point at
-                   this box. -->
+              <!-- One sample ID for the paired, single or SRA reads being sent;
+                   the code's paired_sample_id, single_sample_id and
+                   srr_sample_id all point at this box. -->
               <div class="appRow">
                 <label class="paramlabel" style="font-weight: bold;">Sample Identifier</label>
-                <div class="appsublabel">Filled in from the read file name.</div>
+                <div class="appsublabel">Filled in from the read file name or SRA accession.</div>
                 <input name="sample_id_reads" class="readField"
                         data-dojo-attach-point="sample_id_reads"
                         data-dojo-type="dijit/form/ValidationTextBox"
@@ -130,7 +128,7 @@
                 <label class="paramlabel" style="font-weight: bold;">SRA Run Accession</label>  <i data-dojo-attach-point="srr_accession_validation_message"></i>
               </div>
               <div class="appRow">
-                <div data-dojo-type="dijit/form/ValidationTextBox" data-dojo-attach-event="onChange:updateSRR" class="readField" data-dojo-attach-point="srr_accession" required="false" data-dojo-props="intermediateChanges:true, missingMessage:'You must provide an accession', trim:true, placeHolder:'SRR'"></div>
+                <div data-dojo-type="dijit/form/ValidationTextBox" data-dojo-attach-event="change:setSrrId" class="readField" data-dojo-attach-point="srr_accession" required="false" data-dojo-props="intermediateChanges:true, missingMessage:'You must provide an accession', trim:true, placeHolder:'SRR'"></div>
               </div>
             </div>
           </td>
@@ -142,7 +140,7 @@
                   <i class="fa icon-question-circle fa"></i>
                 </div>
                 <br>
-                <div class="appsublabel">Place read files here using the arrow button.</div>
+                <div class="appsublabel">Place read files here using the Add button.</div>
               </div>
               <div class="appRow libraryTableRow" style="width:100%; margin-top:10px; text-align: center;">
                 <table class="librarytable" frame="box" data-dojo-attach-point="libsTable" style="margin:0 10px; width:calc(100% - 20px);">

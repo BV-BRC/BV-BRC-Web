@@ -1138,6 +1138,76 @@ div.appsublabel {
 .serviceForm .fieldWithAction > .fieldAction {
     flex: 0 0 auto;
 }
+/* The "Add" button under the input box's title sends the filled-in read to
+   Selected Libraries, or genome/group/file to Selected Genomes. It is shaped
+   as an arrow pointing at that box, at the right of the row, 24px tall (the
+   round arrow icon it replaced was 20px). "Nothing to add" and other messages
+   wrap onto their own line below the label and button. */
+.serviceForm .addLibraryRow {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 4px 0;
+}
+/* "Send to Selected Libraries/Genomes" at the left, as with the old arrow. */
+.serviceForm .addLibraryRow .addLibraryLabel {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    margin: 0;
+}
+.serviceForm .addLibraryRow .addLibraryMessage {
+    order: 3;
+    flex: 0 0 100%;
+}
+.serviceForm .addLibraryRow .addLibraryMessage:empty {
+    display: none;
+}
+.serviceForm .addLibraryRow .dijitButton {
+    margin: 0 20px 0 0; /* set in a little from the box's right edge */
+    flex: 0 0 auto;
+}
+/* Submit's colours (primaryButton), cut to an arrow with a mask so every
+   corner is soft: the left corners are the form's 3px, and the right 18px
+   is an SVG point (6px of body, then a 12px point) with its tip and the two
+   joints where it meets the body rounded. The mask cuts the button's own
+   background, so the shape follows hover and disabled. */
+.serviceForm .addLibraryRow .dijitReset.dijitButton.primaryButton .dijitButtonNode {
+    min-width: 0;
+    height: 24px;
+    padding: 0 19px 0 10px;
+    border: 0;
+    border-radius: 3px 0 0 3px;
+    box-shadow: none;
+    font-size: 13px;
+    line-height: 24px;
+    -webkit-mask: linear-gradient(#000, #000) left / calc(100% - 17px) 100% no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24'%3E%3Cpath d='M0 0H4.34Q6 0 7.17 1.17L15.88 9.88Q18 12 15.88 14.12L7.17 22.83Q6 24 4.34 24H0Z'/%3E%3C/svg%3E") right / 18px 24px no-repeat;
+    mask: linear-gradient(#000, #000) left / calc(100% - 17px) 100% no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24'%3E%3Cpath d='M0 0H4.34Q6 0 7.17 1.17L15.88 9.88Q18 12 15.88 14.12L7.17 22.83Q6 24 4.34 24H0Z'/%3E%3C/svg%3E") right / 18px 24px no-repeat;
+}
+.serviceForm .addLibraryRow .dijitButtonText {
+    padding: 0;
+    line-height: 24px;
+}
+/* Box (?) help icons: a fixed 14px, one step smaller than the 16px (i) icons,
+   so they are one size on every form (they took the form's text size, which
+   is smaller on Taxonomic Classification and SARS-CoV-2 Wastewater). Aligned
+   from the baseline like the (i) icons, which centres them on the title's
+   capital letters ("middle" centred them on the lowercase, slightly low). */
+.serviceForm .appBox .infobox:has(> i.icon-question-circle) {
+    vertical-align: baseline;
+}
+.serviceForm .appBox .infobox i.icon-question-circle {
+    font-size: 14px;
+}
+/* A disabled file picker (the read kinds not being added) greys its
+   folder icon, which does nothing until the picker is enabled again. */
+.serviceForm .WorkspaceObjectSelector.disabled .icon-folder-open {
+    opacity: 0.35;
+    cursor: default;
+}
 /* Below 700px the side-by-side boxes (Input File / Selected Libraries,
    Input Genomes / Selected Genomes) stack in one column, each the full
    width, 10px apart. */
