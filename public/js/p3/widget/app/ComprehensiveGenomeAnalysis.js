@@ -317,32 +317,8 @@ define([
       this.checkParameterRequiredFields();
     },
 
-    // The Input File box's one arrow: adds whatever is filled in, each kind
-    // with its own checks. The fields keep their values after adding, so
-    // anything already in Selected Libraries is skipped, not reported as a
-    // duplicate.
-    onAddReads: function () {
-      var isNew = lang.hitch(this, function (type) {
-        return !this.libraryStore.get(this.makeLibraryID(type));
-      });
-      var pair = (this.read1.searchBox.get('value') || this.read2.searchBox.get('value')) && isNew('paired');
-      var single = this.single_end_libsWidget.searchBox.get('value') && isNew('single');
-      var srr = this.srr_accession.get('value') && isNew('srr_accession');
-      if (!pair && !single && !srr) {
-        this.submit_selected_libs_validation_message.innerHTML = ' <br> Nothing new to add.<br>Hint: Fill in a read file or SRA run accession that is not already in Selected Libraries.';
-        return;
-      }
-      this.submit_selected_libs_validation_message.innerHTML = '';
-      if (pair) {
-        this.onAddPair();
-      }
-      if (single) {
-        this.onAddSingle();
-      }
-      if (srr) {
-        this.onAddSRR();
-      }
-    },
+    // The Input File box's "Add" button is AppBase.onAddReads, which clears
+    // each input once it is added so the other read kinds unlock.
 
     onAddPair: function () {
       if (this.read1.searchBox.get('value') == this.read2.searchBox.get('value')) {

@@ -61,13 +61,10 @@
 
               <!-- Reads Input Section -->
               <div data-dojo-attach-point="reads_input_section" style="display:none">
-                <!-- submit to selected libraries arrow button, as on SARS-CoV-2 Wastewater Analysis -->
-                <div class="appRow">
-                  <div style="width:100%;display:inline-block;">
-                    <div class="appsublabel" style="display:inline-block;">Send to Selected Libraries</div>  <i data-dojo-attach-point="submit_selected_libs_validation_message"></i>
-                    <div style="width:40%; display:inline-block;"></div>
-                    <i data-dojo-attach-event="click:onAddReads" class="fa icon-arrow-circle-o-right fa-lg"></i>
-                  </div>
+                <div class="appRow addLibraryRow">
+                  <span class="appsublabel addLibraryLabel">Send to Selected Libraries</span>
+                  <span class="addLibraryMessage" data-dojo-attach-point="submit_selected_libs_validation_message"></span>
+                  <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddReads" class="app-btn primaryButton" title="Add to Selected Libraries">Add</button>
                 </div>
                 <!-- Paired Read Library -->
                 <div class="appRow">
@@ -185,7 +182,7 @@
                   <i class="fa icon-question-circle fa"></i>
                 </div>
                 <br>
-                <div class="appsublabel">Place read files here using the arrow button.</div>
+                <div class="appsublabel">Place read files here using the Add button.</div>
               </div>
               <div class="appRow libraryTableRow" style="width:100%; margin-top:10px; text-align: center;">
                 <table class="librarytable" frame="box" data-dojo-attach-point="libsTable"

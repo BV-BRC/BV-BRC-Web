@@ -100,8 +100,8 @@ define([
       }));
       // One Condition dropdown serves paired, single and SRA reads alike.
       this.condition_paired = this.condition_single = this.condition_srr = this.condition_reads;
-      // Likewise one Sample Identifier serves paired and single reads.
-      this.paired_sample_id = this.single_sample_id = this.sample_id_reads;
+      // Likewise one Sample Identifier serves paired, single and SRA reads.
+      this.paired_sample_id = this.single_sample_id = this.srr_sample_id = this.sample_id_reads;
       // Conditions Off/On at the top of the form sets exp_design, which the
       // rest of the code reads.
       [this.conditionsOff, this.conditionsOn].forEach(lang.hitch(this, function (radio) {
@@ -267,9 +267,6 @@ define([
       else {
         var tdinfo = domConstruct.create('td', { innerHTML: '' }, tr);
       }
-    },
-
-    updateSRR: function () {
     },
 
     addLibraryRow: function (lrec, infoLabels, mode) {
@@ -1090,7 +1087,9 @@ define([
         srrAttrs.forEach(function (attr) {
           toAdd[attr] = libRecord[attr];
           if (attr === 'srr_accession') {
-            toAdd['sample_id'] = libRecord[attr];
+            // The Sample Identifier given when the run was added, else the
+            // accession (runs added before the box served SRA, re-runs).
+            toAdd['sample_id'] = libRecord.sample_id || libRecord[attr];
           }
         });
         this.sra_libs.push(toAdd);

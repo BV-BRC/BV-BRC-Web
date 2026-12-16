@@ -300,10 +300,6 @@ define([
       }
     },
 
-    setSrrId: function () {
-      this.fillSampleId(this.srr_sample_id, this.srr_accession.get('displayedValue'));
-    },
-
     setSingleId: function () {
       this.fillSampleId(this.single_sample_id, this.single_end_libsWidget.searchBox.get('displayedValue'));
     },
