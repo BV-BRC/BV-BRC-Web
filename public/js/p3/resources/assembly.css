@@ -607,27 +607,33 @@ div.appsublabel {
 /* A standard field with a button after it (Add, plus icon). The button
    sits where a workspace picker's row ends, past its folder icon, so the
    buttons line up whether they follow a picker or a plain dropdown. */
-.App .fieldWithAction {
+.App .fieldWithAction,
+.serviceForm .fieldWithAction {
     display: flex;
     align-items: center;
 }
-.App .fieldWithAction > .standardField {
+.App .fieldWithAction > .standardField,
+.serviceForm .fieldWithAction > .standardField {
     flex: 0 0 auto;
 }
 /* The picker row ends at its folder icon instead of running on to 600px. */
-.App .fieldWithAction > .standardField.WorkspaceObjectSelector {
+.App .fieldWithAction > .standardField.WorkspaceObjectSelector,
+.serviceForm .fieldWithAction > .standardField.WorkspaceObjectSelector {
     width: auto;
 }
 /* Its search box is capped at the picker's width less 40px, but here the
    picker takes its width from the search box, which left the box 2px short
    of the standard edge (Genome Alignment, Docking). */
-.App .fieldWithAction > .standardField.WorkspaceObjectSelector .search-box {
+.App .fieldWithAction > .standardField.WorkspaceObjectSelector .search-box,
+.serviceForm .fieldWithAction > .standardField.WorkspaceObjectSelector .search-box {
     max-width: none;
 }
-.App .fieldWithAction > .standardField:not(.WorkspaceObjectSelector) {
+.App .fieldWithAction > .standardField:not(.WorkspaceObjectSelector),
+.serviceForm .fieldWithAction > .standardField:not(.WorkspaceObjectSelector) {
     margin-right: 19px; /* where a picker row ends (sort-icon indent plus folder icon), less the field width */
 }
-.App .fieldWithAction > .fieldAction {
+.App .fieldWithAction > .fieldAction,
+.serviceForm .fieldWithAction > .fieldAction {
     margin-left: 6px;
 }
 /* A text box with a symbol on each side (Primer Design's region rows:
@@ -725,9 +731,6 @@ div.appsublabel {
 .MetaCATS .formFieldsContainer > table.assemblyblocks {
     margin-top: 0;
 }
-.GeneTree .formFieldsContainer > table.assemblyblocks:first-of-type {
-    margin-top: 6px;
-}
 /* Meta-CATS Group names: the name box and the Change group button share one
    standard-width row (529px: the 527px fields plus their borders), so the
    row ends with Metadata and the feature group picker's search box. */
@@ -772,6 +775,202 @@ div.appsublabel {
     border-color: transparent;
     clip-path: inset(0 round 6px);
 }
+/* Lists outside a Selected box (the trees' Metadata Table, Fastq Utilities'
+   Pipeline, RNA-Seq's Conditions and Contrasts, BLAST's genome list,
+   Bacterial Genome Tree's in/out groups; not the Selected boxes, which
+   draw their own frame) and Meta-CATS' Groups Grid: the
+   same 6px corners and border colour as the Selected lists. A table only
+   rounds with separate borders; its rows are clipped to the corners. The
+   frame is an outline, which is painted above the rows: a border sits
+   under them, and the rows covered its curved corners. */
+.serviceForm .appBox:not(.libraryBox) table.librarytable {
+    border-collapse: separate;
+    border-spacing: 0;
+    border-color: transparent;
+    border-radius: 6px;
+    outline: 1px solid #cfd4da;
+    outline-offset: -1px;
+    clip-path: inset(0 round 6px);
+}
+/* The grid isn't clipped (its column menu opens inside it), so its grey
+   header and footer round their own outer corners. */
+.serviceForm .appBox .dgrid {
+    border-color: #cfd4da;
+    border-radius: 6px;
+}
+.serviceForm .appBox .dgrid > .dgrid-header-row {
+    border-top-left-radius: 5px;
+}
+.serviceForm .appBox .dgrid > .dgrid-header-scroll {
+    border-top-right-radius: 5px;
+}
+.serviceForm .appBox .dgrid > .dgrid-footer {
+    border-radius: 0 0 5px 5px;
+}
+/* Meta-CATS Groups Grid: the data columns share the width equally, one line
+   per cell (long values end in "..."), and the header leaves room at its end
+   for the column menu's + (it sat on top of "Genome ID"). The form class
+   keeps these ahead of the site-wide grid widths. */
+.serviceForm.MetaCATS .dgrid .dgrid-cell.dgrid-selector { width: 32px; max-width: none; }
+.serviceForm.MetaCATS .dgrid .dgrid-cell:not(.dgrid-selector) { width: auto; }
+.serviceForm.MetaCATS .dgrid .dgrid-cell {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.serviceForm.MetaCATS .dgrid-header .dgrid-cell.field-genome_id {
+    padding-right: 22px;
+}
+/* ID Mapper: the ID list is the standard width, tall enough for a few
+   hundred IDs before it scrolls (the dijit Textarea otherwise grows from one
+   line). */
+.serviceForm.IDMapper textarea.idmapList {
+    width: 529px;
+    max-width: 100%;
+    height: 220px !important;
+    overflow-y: auto !important;
+    box-sizing: border-box;
+    font-family: monospace;
+    font-size: 12px;
+}
+.serviceForm.IDMapper .idmapExample,
+.serviceForm.IDMapper .idmapCount {
+    margin-top: 4px;
+}
+/* Genome Alignment's Selected Genomes: a frame with the same 6px corners and
+   border as the other lists; the table's own outer cell edges give way to it. */
+.serviceForm .selectedGenomesList > div {
+    border: 1px solid #cfd4da;
+    border-radius: 6px;
+    overflow: hidden;
+}
+.serviceForm .selectedGenomesList table.p3basic {
+    width: 100%;
+    margin-bottom: 0 !important;
+}
+.serviceForm .selectedGenomesList table.p3basic tr > :first-child { border-left: 0; }
+.serviceForm .selectedGenomesList table.p3basic tr > :last-child { border-right: 0; }
+.serviceForm .selectedGenomesList table.p3basic tr:first-child > th { border-top: 0; }
+.serviceForm .selectedGenomesList table.p3basic tbody tr:last-child > td { border-bottom: 0; }
+/* Bacterial Genome Tree: Number of Genes, Max Deleted Genes and Max
+   Duplicated Genes on one row. */
+.fieldPair.fieldTrio > * {
+    flex: 0 0 auto;
+}
+.fieldPair.fieldTrio {
+    gap: 32px;
+}
+/* Tree forms' Metadata Fields picker (MetadataFieldPicker.js), after the
+   download wizard's Description Fields: Available and Selected lists side
+   by side, with Submit-blue arrow buttons between them. The lists share
+   the other lists' 6px corners and border. */
+.metadataFieldPicker {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    max-width: 640px;
+}
+.metadataFieldPicker .mfpColumn {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.metadataFieldPicker .mfpFilter {
+    box-sizing: border-box;
+    width: 100%;
+    height: 28px;
+    margin-bottom: 6px;
+    padding: 4px 8px;
+    border: 1px solid #b5bcc7;
+    border-radius: 4px;
+    font-size: 13px;
+}
+.metadataFieldPicker .mfpList {
+    flex: 1 1 auto;
+    height: 240px;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid #cfd4da;
+    border-radius: 6px;
+}
+/* Selected has no filter box above it, so it runs the full height. */
+.metadataFieldPicker .mfpList.mfpSelected {
+    height: 274px;
+}
+.metadataFieldPicker .mfpHeading {
+    position: sticky;
+    top: 0;
+    padding: 4px 10px;
+    background: #eef3f7;
+    border-bottom: 1px solid #dde7ee;
+    font-size: 11px;
+    font-weight: bold;
+    color: #5a6b78;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.metadataFieldPicker .mfpItem {
+    padding: 6px 10px;
+    border-bottom: 1px solid #eee;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+}
+.metadataFieldPicker .mfpItem:hover {
+    background: #f5f7f9;
+}
+.metadataFieldPicker .mfpItem.mfpPicked {
+    background: #e3eef7;
+    color: #09456f;
+    font-weight: bold;
+}
+.metadataFieldPicker .mfpEmpty {
+    padding: 8px 10px;
+    font-size: 12px;
+    font-style: italic;
+    color: #78848c;
+}
+.metadataFieldPicker .mfpButtons {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding-top: 24px; /* centred on the lists, below the column labels */
+}
+/* Primer Design's blue box buttons, square, with CSS-drawn chevrons. */
+.metadataFieldPicker .mfpBtn {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid #09456f;
+    border-radius: 3px;
+    background: #34698e;
+    cursor: pointer;
+}
+.metadataFieldPicker .mfpBtn:hover:not(:disabled) {
+    background: #09456f;
+}
+.metadataFieldPicker .mfpBtn:disabled {
+    background: #a3bccd;
+    border-color: #a3bccd;
+    cursor: default;
+}
+.metadataFieldPicker .mfpBtn::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 7px;
+    height: 7px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+}
+.metadataFieldPicker .mfpRight::before { transform: translate(-70%, -50%) rotate(-45deg); }
+.metadataFieldPicker .mfpLeft::before { transform: translate(-30%, -50%) rotate(135deg); }
+.metadataFieldPicker .mfpUp::before { transform: translate(-50%, -30%) rotate(-135deg); }
+.metadataFieldPicker .mfpDown::before { transform: translate(-50%, -70%) rotate(45deg); }
 /* Text boxes, dropdowns and pickers */
 .serviceForm .appBox .dijitTextBox,
 .serviceForm .appBox .dijitSelect {
@@ -879,6 +1078,27 @@ div.appsublabel {
 .serviceForm .dijitReset.dijitButton.secondaryButton .dijitButtonText {
     color: inherit;
 }
+.serviceForm .dijitReset.dijitButton.secondaryButton.dijitButtonDisabled .dijitButtonNode {
+    background-color: #fff;
+    border-color: #dbe4ec;
+    color: #a3bccd;
+}
+/* Buttons inside a box (Meta-CATS' Change Group and Delete Rows, Primer
+   Design's region marks, Docking's previews): Submit's blue at the Add
+   buttons' 24px, only as wide as their label (the boxButton class). */
+.serviceForm .appBox .dijitReset.dijitButton.primaryButton.boxButton .dijitButtonNode,
+.serviceForm .appBox .dijitReset.dijitButton.secondaryButton .dijitButtonNode {
+    min-width: 0;
+    height: 24px;
+    padding: 0 10px;
+    font-size: 13px;
+    line-height: 22px;
+}
+.serviceForm .appBox .dijitReset.dijitButton.primaryButton.boxButton .dijitButtonText,
+.serviceForm .appBox .dijitReset.dijitButton.secondaryButton .dijitButtonText {
+    padding: 0;
+    line-height: 22px;
+}
 /* Checkboxes: drawn in CSS with rounded corners instead of the theme's
    square image. Checked boxes fill with the Submit blue and a white tick.
    A small gap separates each box from its label. */
@@ -956,8 +1176,7 @@ div.appsublabel {
   color: #2f3a45;
   margin: 2px 0 8px;
 }
-.serviceForm .appTitle p,
-.serviceForm .appTitle + .showHideSection > p:first-child { /* ID Mapper */
+.serviceForm .appTitle p {
   font-size: 14px;
   line-height: 1.5;
   color: #2f3a45;
@@ -1188,6 +1407,52 @@ div.appsublabel {
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24'%3E%3Cpath d='M0 0H4.34Q6 0 7.17 1.17L15.88 9.88Q18 12 15.88 14.12L7.17 22.83Q6 24 4.34 24H0Z'/%3E%3C/svg%3E") right / 18px 24px no-repeat;
 }
 .serviceForm .addLibraryRow .dijitButtonText {
+    padding: 0;
+    line-height: 24px;
+}
+/* "Add" buttons that add to a list beside the field (Genome Alignment's
+   genome and genome group, Protein Structure Prediction's molecule rows,
+   RNA-Seq's conditions and contrasts, the Fastq Utilities pipeline and
+   Meta-CATS feature groups):
+   Submit's colours and weight, the form's 3px corners and the arrow Add's
+   24px height. Genome Alignment's are dijit Buttons (primaryButton) and
+   Protein Structure's plain buttons, so both are styled here. */
+.serviceForm .dijitReset.dijitButton.primaryButton.addFieldButton .dijitButtonNode,
+.serviceForm button.addFieldButton {
+    min-width: 0;
+    height: 24px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 3px;
+    box-shadow: none;
+    background-color: #34698e;
+    background-image: none;
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: bold;
+    line-height: 24px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+.serviceForm .dijitButton.addFieldButton {
+    margin: 0 0 0 6px; /* 6px after its field, as fieldAction */
+    vertical-align: middle;
+}
+/* Inline after a field (no fieldWithAction flex row), the space between
+   them already gives 4px. */
+.serviceForm :not(.fieldWithAction) > .dijitButton.addFieldButton {
+    margin-left: 2px;
+}
+.serviceForm button.addFieldButton:hover,
+.serviceForm button.addFieldButton:active {
+    background-color: #09456f;
+}
+.serviceForm button.addFieldButton:disabled {
+    background-color: #a3bccd;
+    cursor: default;
+}
+.serviceForm .addFieldButton .dijitButtonText {
     padding: 0;
     line-height: 24px;
 }

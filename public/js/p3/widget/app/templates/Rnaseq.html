@@ -55,7 +55,7 @@
         <!-- Condition Name and the list below match the Contrasts list's width -->
         <div class="appRow" data-dojo-attach-point="advrow">
           <div data-dojo-type="dijit/form/ValidationTextBox" name="condition" data-dojo-attach-point="condition" style="width:525px; max-width:100%;" required="false" data-dojo-props="disabled: true, missingMessage:'Name of condition',trim:true,placeHolder:'Condition Name'"></div>
-          <i data-dojo-attach-event="click:onAddCondition" class="fa icon-plus-circle fa-lg" style="margin-left:6px"></i>
+          <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddCondition" class="app-btn primaryButton addFieldButton" title="Add condition">Add</button>
         </div>
         <div class="appRow">
           <table class="librarytable disabled standardField" frame="box" data-dojo-attach-point="condTable">
@@ -170,7 +170,7 @@
             <select data-dojo-type="dijit/form/FilteringSelect" name="contrast_cd2" data-dojo-attach-point="contrast_cd2" style="width:250px" required="false" data-dojo-props="labelType:'html',disabled: true,searchAttr:'label',intermediateChanges:true,trim:true,placeHolder:'Condition Name'">
             </select>
           </div>
-          <i data-dojo-attach-event="click:onAddContrast" class="fa icon-plus-circle fa-lg" style="margin-left:10px"></i>
+          <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddContrast" class="app-btn primaryButton addFieldButton" title="Add contrast">Add</button>
         </div>
         <div class="appRow">
           <table class="librarytable disabled standardField" frame="box" data-dojo-attach-point="contrastTable">

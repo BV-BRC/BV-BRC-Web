@@ -190,17 +190,34 @@
           </div>
         </div>
         <div data-dojo-attach-point="codonOtherInputs">
-          <div class="appRow">
-            <label class="paramlabel">Number of Genes</label><br>
-            <select data-dojo-attach-point="number_of_genes" class="smallInput"
-              data-dojo-type="dijit/form/Select" name="number_of_genes" required="false">
-              <option value="10">10</option>
-              <option value="20">20</option>
-              <option value="50">50</option>
-              <option value="100" selected="selected">100</option>
-              <option value="500">500</option>
-              <option value="1000">1000</option>
-            </select>
+          <!-- The three gene counts share a row. -->
+          <div class="appRow fieldPair fieldTrio">
+            <div>
+              <label class="paramlabel">Number of Genes</label><br>
+              <select data-dojo-attach-point="number_of_genes" class="smallInput"
+                data-dojo-type="dijit/form/Select" name="number_of_genes" required="false">
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+                <option value="100" selected="selected">100</option>
+                <option value="500">500</option>
+                <option value="1000">1000</option>
+              </select>
+            </div>
+            <div>
+              <label class="paramlabel" title="0 to 10: number of main genomes that may lack a gene in any PGFam">Max Deleted Genes</label><br>
+              <div name="max_genomes_missing" class="insertspinner"
+                data-dojo-type="dijit/form/NumberSpinner"
+                data-dojo-attach-point="max_genomes_missing"
+                data-dojo-props="value:0, smallDelta:1, constraints:{min:0,max:10,places:0}"></div>
+            </div>
+            <div>
+              <label class="paramlabel" title="0 to 10: extra gene copies allowed for main genomes in any PGFam">Max Duplicated Genes</label><br>
+              <div name="max_allowed_dups" class="insertspinner"
+                data-dojo-type="dijit/form/NumberSpinner"
+                data-dojo-attach-point="max_allowed_dups"
+                data-dojo-props="value:0, smallDelta:1, constraints:{min:0,max:10,places:0}"></div>
+            </div>
           </div>
           <div class="appRow">
             <label class="paramlabel">Sequences to Analyze</label><br>
@@ -213,20 +230,6 @@
             <label style="cursor:pointer;">
               <input type="radio" data-dojo-type="dijit/form/RadioButton" name="sequence_type" value="both" data-dojo-attach-point="sequence_type_both" checked /> Both
             </label>
-          </div>
-          <div class="appRow">
-            <label class="paramlabel" title="0 to 10: number of main genomes that may lack a gene in any PGFam">Max Deleted Genes</label><br>
-            <div name="max_genomes_missing" class="insertspinner"
-              data-dojo-type="dijit/form/NumberSpinner"
-              data-dojo-attach-point="max_genomes_missing"
-              data-dojo-props="value:0, smallDelta:1, constraints:{min:0,max:10,places:0}"></div>
-          </div>
-          <div class="appRow">
-            <label class="paramlabel" title="0 to 10: extra gene copies allowed for main genomes in any PGFam">Max Duplicated Genes</label><br>
-            <div name="max_allowed_dups" class="insertspinner"
-              data-dojo-type="dijit/form/NumberSpinner"
-              data-dojo-attach-point="max_allowed_dups"
-              data-dojo-props="value:0, smallDelta:1, constraints:{min:0,max:10,places:0}"></div>
           </div>
         </div>
         <div data-dojo-attach-point="PEPROtherInputs" style="display: none;">
@@ -257,51 +260,14 @@
         </div>
       </div>
       <div id="settingsBox" class="appBox appShadow" style="display:none;" data-dojo-attach-point="advancedOptions">
-        <table>
-          <tr>
-            <td>
-              <div class="headerrow">
-                <div style="width:85%;display:inline-block;">
-                  <label class="appBoxLabel">Metadata Table</label>
-                </div>
-                <br>
-                <div class="appsublabel">These fields will appear as options in the phyloxml visualization</div>
-              </div>
-            </td>
-            <td>
-
-            </td>
-            <td rowspan="2">
-              <div>
-                <label class="paramlabel">Metadata Table:</label>
-              </div>
-              <div class="left half">
-                <table class="librarytable" frame="box" data-dojo-attach-point="metadataTableBody" style='width:330px;'>
-                    <tbody data-dojo-attach-point="metadataTableBody"></tbody>
-                </table>
-              </div>
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <label class="paramlabel">Metadata Fields:</label>
-              <div name="metadata_selector" class="medInput" >
-                <select data-dojo-attach-point="metadata_selector"
-                  data-dojo-type="dijit/form/Select" name="metadata_selector" required="false" data-dojo-attach-event="onChange:checkMoreOptions">
-                </select>
-              </div>
-            </td>
-            <td>
-              <div>
-                <label class="paramlabel" style="visibility: hidden;">Add to Table</label>
-              </div>
-              <div style="width:17px; display:inline-block;">
-                <i data-dojo-attach-event="click:onAddMetadata" class="fa icon-arrow-circle-o-right fa-lg"></i>
-              </div>
-            </td>
-            <td></td>
-          </tr>
-        </table>
+        <div class="headerrow">
+          <label class="appBoxLabel">Metadata Fields</label>
+          <br>
+          <div class="appsublabel">These fields will appear as options in the phyloxml visualization. Pick a field and use the arrows, or double-click it.</div>
+        </div>
+        <div class="appRow">
+          <div data-dojo-type="p3/widget/app/MetadataFieldPicker" data-dojo-attach-point="metadataPicker"></div>
+        </div>
       </div>
     </div>
   <div class="appSubmissionArea">
