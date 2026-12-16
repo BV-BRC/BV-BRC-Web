@@ -860,6 +860,117 @@ div.appsublabel {
 .fieldPair.fieldTrio {
     gap: 32px;
 }
+/* Tree forms' Metadata Fields picker (MetadataFieldPicker.js), after the
+   download wizard's Description Fields: Available and Selected lists side
+   by side, with Submit-blue arrow buttons between them. The lists share
+   the other lists' 6px corners and border. */
+.metadataFieldPicker {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    max-width: 640px;
+}
+.metadataFieldPicker .mfpColumn {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.metadataFieldPicker .mfpFilter {
+    box-sizing: border-box;
+    width: 100%;
+    height: 28px;
+    margin-bottom: 6px;
+    padding: 4px 8px;
+    border: 1px solid #b5bcc7;
+    border-radius: 4px;
+    font-size: 13px;
+}
+.metadataFieldPicker .mfpList {
+    flex: 1 1 auto;
+    height: 240px;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid #cfd4da;
+    border-radius: 6px;
+}
+/* Selected has no filter box above it, so it runs the full height. */
+.metadataFieldPicker .mfpList.mfpSelected {
+    height: 274px;
+}
+.metadataFieldPicker .mfpHeading {
+    position: sticky;
+    top: 0;
+    padding: 4px 10px;
+    background: #eef3f7;
+    border-bottom: 1px solid #dde7ee;
+    font-size: 11px;
+    font-weight: bold;
+    color: #5a6b78;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.metadataFieldPicker .mfpItem {
+    padding: 6px 10px;
+    border-bottom: 1px solid #eee;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+}
+.metadataFieldPicker .mfpItem:hover {
+    background: #f5f7f9;
+}
+.metadataFieldPicker .mfpItem.mfpPicked {
+    background: #e3eef7;
+    color: #09456f;
+    font-weight: bold;
+}
+.metadataFieldPicker .mfpEmpty {
+    padding: 8px 10px;
+    font-size: 12px;
+    font-style: italic;
+    color: #78848c;
+}
+.metadataFieldPicker .mfpButtons {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding-top: 24px; /* centred on the lists, below the column labels */
+}
+/* Primer Design's blue box buttons, square, with CSS-drawn chevrons. */
+.metadataFieldPicker .mfpBtn {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid #09456f;
+    border-radius: 3px;
+    background: #34698e;
+    cursor: pointer;
+}
+.metadataFieldPicker .mfpBtn:hover:not(:disabled) {
+    background: #09456f;
+}
+.metadataFieldPicker .mfpBtn:disabled {
+    background: #a3bccd;
+    border-color: #a3bccd;
+    cursor: default;
+}
+.metadataFieldPicker .mfpBtn::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 7px;
+    height: 7px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+}
+.metadataFieldPicker .mfpRight::before { transform: translate(-70%, -50%) rotate(-45deg); }
+.metadataFieldPicker .mfpLeft::before { transform: translate(-30%, -50%) rotate(135deg); }
+.metadataFieldPicker .mfpUp::before { transform: translate(-50%, -30%) rotate(-135deg); }
+.metadataFieldPicker .mfpDown::before { transform: translate(-50%, -70%) rotate(45deg); }
 /* Text boxes, dropdowns and pickers */
 .serviceForm .appBox .dijitTextBox,
 .serviceForm .appBox .dijitSelect {
@@ -1280,11 +1391,8 @@ div.appsublabel {
    corner is soft: the left corners are the form's 3px, and the right 18px
    is an SVG point (6px of body, then a 12px point) with its tip and the two
    joints where it meets the body rounded. The mask cuts the button's own
-   background, so the shape follows hover and disabled. addArrowButton gives
-   the same arrow to an Add button outside that row (the tree forms'
-   Metadata Fields). */
-.serviceForm .addLibraryRow .dijitReset.dijitButton.primaryButton .dijitButtonNode,
-.serviceForm .dijitReset.dijitButton.primaryButton.addArrowButton .dijitButtonNode {
+   background, so the shape follows hover and disabled. */
+.serviceForm .addLibraryRow .dijitReset.dijitButton.primaryButton .dijitButtonNode {
     min-width: 0;
     height: 24px;
     padding: 0 19px 0 10px;
@@ -1298,8 +1406,7 @@ div.appsublabel {
     mask: linear-gradient(#000, #000) left / calc(100% - 17px) 100% no-repeat,
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24'%3E%3Cpath d='M0 0H4.34Q6 0 7.17 1.17L15.88 9.88Q18 12 15.88 14.12L7.17 22.83Q6 24 4.34 24H0Z'/%3E%3C/svg%3E") right / 18px 24px no-repeat;
 }
-.serviceForm .addLibraryRow .dijitButtonText,
-.serviceForm .addArrowButton .dijitButtonText {
+.serviceForm .addLibraryRow .dijitButtonText {
     padding: 0;
     line-height: 24px;
 }
@@ -1348,18 +1455,6 @@ div.appsublabel {
 .serviceForm .addFieldButton .dijitButtonText {
     padding: 0;
     line-height: 24px;
-}
-/* Tree forms' Metadata Fields Add button: level with the dropdown (the
-   cell's foot, as the dropdown sits under its label) and nudged left so it
-   sits halfway between the dropdown and the Metadata Table. A relative
-   offset, so the columns don't move. */
-.serviceForm td.metadataAddCell {
-    vertical-align: bottom;
-}
-.serviceForm td.metadataAddCell .addArrowButton {
-    position: relative;
-    top: -7px;
-    left: -13px;
 }
 /* Box (?) help icons: a fixed 14px, one step smaller than the 16px (i) icons,
    so they are one size on every form (they took the form's text size, which

@@ -209,46 +209,14 @@
         </div>
       </div>
       <div id="settingsBox" class="appBox appShadow" style="display:none;" data-dojo-attach-point="advancedOptions">
-        <table>
-          <tr>
-            <td>
-              <div class="headerrow">
-                <div style="width:85%;display:inline-block;">
-                  <label class="appBoxLabel">Metadata Table</label>
-                </div>
-                <br>
-                <div class="appsublabel">These fields will appear as options in the phyloxml visualization</div>
-              </div>
-            </td>
-            <td>
-
-            </td>
-            <td rowspan="2">
-              <div>
-                <label class="paramlabel">Metadata Table:</label>
-              </div>
-              <div class="left half">
-                <table class="librarytable" frame="box" data-dojo-attach-point="metadataTableBody" style='width:330px;'>
-                    <tbody data-dojo-attach-point="metadataTableBody"></tbody>
-                </table>
-              </div>
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <label class="paramlabel">Metadata Fields:</label>
-              <div name="metadata_selector" class="medInput">
-                <select data-dojo-attach-point="metadata_selector"
-                  data-dojo-type="dijit/form/Select" name="metadata_selector" required="false" data-dojo-attach-event="onChange:checkMoreOptions">
-                </select>
-              </div>
-            </td>
-            <td class="metadataAddCell">
-              <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddMetadata" class="app-btn primaryButton addArrowButton" title="Add to Metadata Table">Add</button>
-            </td>
-            <td></td>
-          </tr>
-        </table>
+        <div class="headerrow">
+          <label class="appBoxLabel">Metadata Fields</label>
+          <br>
+          <div class="appsublabel">These fields will appear as options in the phyloxml visualization. Pick a field and use the arrows, or double-click it.</div>
+        </div>
+        <div class="appRow">
+          <div data-dojo-type="p3/widget/app/MetadataFieldPicker" data-dojo-attach-point="metadataPicker"></div>
+        </div>
       </div>
     </div>
   </div>

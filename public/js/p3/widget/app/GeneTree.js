@@ -4,14 +4,14 @@ define([
   'dojo/text!./templates/GeneTree.html', './AppBase', 'dojo/dom-construct', 'dijit/registry',
   'dojo/_base/Deferred', 'dojo/aspect', 'dojo/_base/lang', 'dojo/domReady!', 'dijit/form/NumberTextBox',
   'dojo/query', 'dojo/dom', 'dijit/popup', 'dijit/Tooltip', 'dijit/Dialog', 'dijit/TooltipDialog', '../../DataAPI',
-  'dojo/NodeList-traverse', '../../WorkspaceManager', 'dojo/store/Memory', 'dojox/widget/Standby', 'dojo/when', '../AdvancedSearchFields'
+  'dojo/NodeList-traverse', '../../WorkspaceManager', 'dojo/store/Memory', 'dojox/widget/Standby', 'dojo/when', './MetadataFieldPicker'
 ], function (
   declare, WidgetBase, Topic, on,
   domClass,
   Template, AppBase, domConstruct, registry,
   Deferred, aspect, lang, domReady, NumberTextBox,
   query, dom, popup, Tooltip, Dialog, TooltipDialog, DataAPI,
-  children, WorkspaceManager, Memory, Standby, when, AdvancedSearchFields
+  children, WorkspaceManager, Memory, Standby, when, MetadataFieldPicker
 ) {
   return declare([AppBase], {
     baseClass: 'App GeneTree',
@@ -26,7 +26,6 @@ define([
     pageTitle: 'Gene Tree Service | BV-BRC',
     defaultPath: '',
     startingRows: 3,
-    metadataStartingRows: 5,
     maxGenomes: 5000,
     maxGenomeLength: 250000,
 
@@ -41,7 +40,6 @@ define([
       this.userGenomeList = [];
       this.numref = 0;
       this.fastaNamesAndTypes = [];
-      this.metadataDict = {};
     },
 
     startup: function () {
@@ -64,8 +62,7 @@ define([
       this.numref = 0;
       this.emptyTable(this.genomeTable, this.startingRows);
       this.numgenomes.startup();
-      this.startupMetadataTable();
-      this.startupAdvMetadata();
+      this.startupMetadataPicker();
       this.setTooltips();
       this._started = true;
       this.form_flag = false;
@@ -74,6 +71,28 @@ define([
       } catch (error) {
         console.error(error);
       }
+    },
+
+    // The Metadata Fields picker: this form's common fields and the fields
+    // selected to begin with (the picker also offers every genome field).
+    startupMetadataPicker: function () {
+      this.metadataPicker.configure([
+        { label: 'Genome Name', value: 'genome_name' },
+        { label: 'Genome Length', value: 'genome_length' },
+        { label: 'Feature Group', value: 'feature_group' },
+        { label: 'Species', value: 'species' },
+        { label: 'Strain', value: 'strain' },
+        { label: 'Accession', value: 'accession' },
+        { label: 'Subtype', value: 'subtype' },
+        { label: 'Lineage', value: 'lineage' },
+        { label: 'Host Group', value: 'host_group' },
+        { label: 'Host Common Name', value: 'host_common_name' },
+        { label: 'Collection Date', value: 'collection_date' },
+        { label: 'Collection Year', value: 'collection_year' },
+        { label: 'Geographic Group', value: 'geographic_group' },
+        { label: 'Isolation Country', value: 'isolation_country' },
+        { label: 'Geographic Location', value: 'geographic_location' }
+      ], ['genome_id', 'genome_name', 'species', 'strain', 'accession', 'subtype']);
     },
 
     toggleAdvanced: function (flag) {
@@ -88,88 +107,6 @@ define([
     },
 
     // disabled for now
-    onAddMetadata: function () {
-      var metadata_value = this.metadata_selector.getValue();
-      var metadata_field = this.metadata_selector.get('displayedValue');
-      if (Object.keys(this.metadataDict).includes(metadata_value)) {
-        return;
-      }
-
-      var tr = this.metadataTableBody.insertRow(0);
-      this.metadata_count++;
-      var td = domConstruct.create('td', { class: 'textcol', innerHTML: '' }, tr);
-      td.innerHTML = "<div class='libraryrow'>" + metadata_field + '</div>';
-      tr.value = metadata_value;
-      this.metadataDict[metadata_value] = metadata_field;
-      var td2 = domConstruct.create('td', { innerHTML: "<i class='fa icon-x fa-1x' />" }, tr);
-      var handle = on(td2, 'click', lang.hitch(this, function (evt) {
-        // console.log("Delete Row: groupType ="+groupType+" newGenomeIds = " + newGenomeIds);
-        domConstruct.destroy(tr);
-        this.metadata_count--;
-        delete this.metadataDict[tr.value];
-        if (this.metadata_count < this.metadataStartingRows) {
-          var ntr = this.metadataTableBody.insertRow(-1);
-          domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-          domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-          // domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-        }
-        handle.remove();
-      }));
-      if (this.metadata_count <= this.metadataStartingRows) {
-        this.metadataTableBody.deleteRow(-1);
-      }
-    },
-
-    startupMetadataTable: function () {
-      this.checkMoreOptions('initialize_options'); // initializes the list of options
-      var default_metadata_fields = ['Genome ID', 'Genome Name', 'Species', 'Strain', 'Accession', 'Subtype'].reverse();
-      var default_metadata_values = ['genome_id', 'genome_name', 'species', 'strain', 'accession', 'subtype'].reverse();
-      this.metadata_count = 0;
-      var default_index = 0;
-      default_metadata_fields.forEach(lang.hitch(this, function (metfield) {
-        var tr = this.metadataTableBody.insertRow(0);
-        this.metadata_count++;
-        var metadata_value = default_metadata_values[default_index];
-        this.metadataDict[metadata_value] = metfield;
-        tr.value = metadata_value;
-        var td = domConstruct.create('td', { 'met_val': metadata_value, class: 'textcol', innerHTML: '' }, tr);
-        td.innerHTML = "<div class='libraryrow'>" + metfield + '</div>';
-        var td2 = domConstruct.create('td', { innerHTML: "<i class='fa icon-x fa-1x' />" }, tr);
-        var handle = on(td2, 'click', lang.hitch(this, function (evt) {
-          // console.log("Delete Row: groupType ="+groupType+" newGenomeIds = " + newGenomeIds);
-          domConstruct.destroy(tr);
-          this.metadata_count--;
-          delete this.metadataDict[tr.value];
-          if (this.metadata_count < this.metadataStartingRows) {
-            var ntr = this.metadataTableBody.insertRow(-1);
-            domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-            domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-            // domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-          }
-          handle.remove();
-        }));
-        default_index++;
-      }));
-    },
-
-    startupAdvMetadata: function () {
-      this.advMetadata = [];
-      AdvancedSearchFields['genome'].forEach(lang.hitch(this, function (obj) {
-        var disable_field = obj['field'].includes('---');
-        var newOpt = {
-          label: obj['field'],
-          value: obj['field'],
-          selected: false,
-          disabled: disable_field
-        }
-        this.advMetadata.push(newOpt);
-      }));
-      this.advMetadata.push({
-        label: '... Fewer Options ...',
-        value: 'less_options',
-        selected: false
-      });
-    },
 
     openJobsList: function () {
       Topic.publish('/navigate', { href: '/job/' });
@@ -195,69 +132,6 @@ define([
         duplicate = 1;
       }
       return duplicate;
-    },
-
-    checkMoreOptions: function (sel) {
-      if (sel === 'more_options') {
-        this.metadata_selector.set('options', this.advMetadata).reset();
-        this.metadata_selector.toggleDropDown();
-      }
-      if (sel === 'less_options' || sel === 'initialize_options') {
-        var newOpts = [
-          {
-            label: 'Genome Name', value: 'genome_name', selected: false
-          },
-          {
-            label: 'Genome Length', value: 'genome_length', selected: false
-          },
-          {
-            label: 'Feature Group', value: 'feature_group', selected: false
-          },
-          {
-            label: 'Species', value: 'species', selected: false
-          },
-          {
-            label: 'Strain', value: 'strain', selected: false
-          },
-          {
-            label: 'Accession', value: 'accession', selected: false
-          },
-          {
-            label: 'Subtype', value: 'subtype', selected: false
-          },
-          {
-            label: 'Lineage', value: 'lineage', selected: false
-          },
-          {
-            label: 'Host Group', value: 'host_group', selected: false
-          },
-          {
-            label: 'Host Common Name', value: 'host_common_name', selected: false
-          },
-          {
-            label: 'Collection Date', value: 'collection_date', selected: false
-          },
-          {
-            label: 'Collection Year', value: 'collection_year', selected: false
-          },
-          {
-            label: 'Geographic Group', value: 'geographic_group', selected: false
-          },
-          {
-            label: 'Isolation Country', value: 'isolation_country', selected: false
-          },
-          {
-            label: 'Geographic Location', value: 'geographic_location', selected: false
-          },
-          {
-            label: '... More Options ...', value: 'more_options', selected: false
-          }
-        ];
-        this.metadata_selector.set('options', newOpts).reset();
-        if (sel === 'less_options') {
-          this.metadata_selector.toggleDropDown();
-        }
-      }
     },
 
     ingestAttachPoints: function (input_pts, target, req) {
@@ -977,10 +851,7 @@ define([
       });
 
       // get metadata fields
-      seqcomp_values.metadata_fields = [];
-      if (this.metadata_count > 0) {
-        seqcomp_values.metadata_fields = Object.keys(this.metadataDict);
-      }
+      seqcomp_values.metadata_fields = this.metadataPicker.get('value');
 
       seqcomp_values.alphabet = values.alphabet;
       seqcomp_values.tree_type = values.tree_type;
