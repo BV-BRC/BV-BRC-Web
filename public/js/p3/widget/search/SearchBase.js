@@ -16,8 +16,10 @@ define([
   return declare([WidgetBase, Templated, WidgetsInTemplate], {
     templateString: '',
     dataKey: null,
-    _Searches: {},
-    _SearchesIdx: 0,
+    constructor: function () {
+      this._Searches = {}
+      this._SearchesIdx = 0
+    },
     postCreate: function () {
       this.inherited(arguments)
 
@@ -74,13 +76,13 @@ define([
     },
     buildDefaultColumns: function () {
     },
-    _buildAdvancedQuery: function () {
-      return Object.keys(this._Searches).map((idx) => {
+    _buildAdvancedQuery: function (groupAlternatives = false) {
+      const clauses = Object.keys(this._Searches).map((idx) => {
         const col = this._Searches[idx]
         const condition = col.getValues()
         let q;
 
-        if (condition.type === 'str' && condition.value !== '') {
+        if (condition.type === 'str' && condition.value !== '' && (!groupAlternatives || condition.value.trim())) {
           // "is": every word of what was typed, in any order, as before; "is not": the text as one quoted phrase
           q = condition.op === 'NOT'
             ? `ne(${condition.column},${rqlValue(condition.value.trim())})`
@@ -157,11 +159,24 @@ define([
           return
         }
 
-        if (condition.op === 'OR') {
-          q = `or(${q})`
+        return { op: condition.op, query: q }
+      }).filter(Boolean)
+
+      if (!groupAlternatives) {
+        return clauses.map(({ op, query }) => op === 'OR' ? `or(${query})` : query)
+      }
+
+      // OR joins adjacent affirmative rows. NOT remains a required exclusion.
+      const groups = []
+      for (const clause of clauses) {
+        const previous = groups[groups.length - 1]
+        if (clause.op === 'OR' && previous && previous.op !== 'NOT') {
+          previous.terms.push(clause.query)
+        } else {
+          groups.push({ op: clause.op, terms: [clause.query] })
         }
-        return q
-      }).filter(cond => cond !== '' && cond !== undefined)
+      }
+      return groups.map(({ terms }) => terms.length === 1 ? terms[0] : `or(${terms.join(',')})`)
     },
     onSubmit: async function (evt) {
       evt.preventDefault();
