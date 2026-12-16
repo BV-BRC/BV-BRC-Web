@@ -190,17 +190,34 @@
           </div>
         </div>
         <div data-dojo-attach-point="codonOtherInputs">
-          <div class="appRow">
-            <label class="paramlabel">Number of Genes</label><br>
-            <select data-dojo-attach-point="number_of_genes" class="smallInput"
-              data-dojo-type="dijit/form/Select" name="number_of_genes" required="false">
-              <option value="10">10</option>
-              <option value="20">20</option>
-              <option value="50">50</option>
-              <option value="100" selected="selected">100</option>
-              <option value="500">500</option>
-              <option value="1000">1000</option>
-            </select>
+          <!-- The three gene counts share a row. -->
+          <div class="appRow fieldPair fieldTrio">
+            <div>
+              <label class="paramlabel">Number of Genes</label><br>
+              <select data-dojo-attach-point="number_of_genes" class="smallInput"
+                data-dojo-type="dijit/form/Select" name="number_of_genes" required="false">
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+                <option value="100" selected="selected">100</option>
+                <option value="500">500</option>
+                <option value="1000">1000</option>
+              </select>
+            </div>
+            <div>
+              <label class="paramlabel" title="0 to 10: number of main genomes that may lack a gene in any PGFam">Max Deleted Genes</label><br>
+              <div name="max_genomes_missing" class="insertspinner"
+                data-dojo-type="dijit/form/NumberSpinner"
+                data-dojo-attach-point="max_genomes_missing"
+                data-dojo-props="value:0, smallDelta:1, constraints:{min:0,max:10,places:0}"></div>
+            </div>
+            <div>
+              <label class="paramlabel" title="0 to 10: extra gene copies allowed for main genomes in any PGFam">Max Duplicated Genes</label><br>
+              <div name="max_allowed_dups" class="insertspinner"
+                data-dojo-type="dijit/form/NumberSpinner"
+                data-dojo-attach-point="max_allowed_dups"
+                data-dojo-props="value:0, smallDelta:1, constraints:{min:0,max:10,places:0}"></div>
+            </div>
           </div>
           <div class="appRow">
             <label class="paramlabel">Sequences to Analyze</label><br>
@@ -213,20 +230,6 @@
             <label style="cursor:pointer;">
               <input type="radio" data-dojo-type="dijit/form/RadioButton" name="sequence_type" value="both" data-dojo-attach-point="sequence_type_both" checked /> Both
             </label>
-          </div>
-          <div class="appRow">
-            <label class="paramlabel" title="0 to 10: number of main genomes that may lack a gene in any PGFam">Max Deleted Genes</label><br>
-            <div name="max_genomes_missing" class="insertspinner"
-              data-dojo-type="dijit/form/NumberSpinner"
-              data-dojo-attach-point="max_genomes_missing"
-              data-dojo-props="value:0, smallDelta:1, constraints:{min:0,max:10,places:0}"></div>
-          </div>
-          <div class="appRow">
-            <label class="paramlabel" title="0 to 10: extra gene copies allowed for main genomes in any PGFam">Max Duplicated Genes</label><br>
-            <div name="max_allowed_dups" class="insertspinner"
-              data-dojo-type="dijit/form/NumberSpinner"
-              data-dojo-attach-point="max_allowed_dups"
-              data-dojo-props="value:0, smallDelta:1, constraints:{min:0,max:10,places:0}"></div>
           </div>
         </div>
         <div data-dojo-attach-point="PEPROtherInputs" style="display: none;">

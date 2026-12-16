@@ -87,13 +87,14 @@ define([
       const index = this.ceirrDataLength++;
       let dataRowDom = query('div[id="dataRow"]')[0];
 
-      let mainDiv = domConstruct.create('div', {'id': 'mainDiv' + index}, 'dataRow');
+      // A picker with the Add button beside it, as on Genome Alignment.
+      let mainDiv = domConstruct.create('div', {'id': 'mainDiv' + index, 'class': 'appRow fieldWithAction'}, 'dataRow');
       let sd = new WorkspaceObjectSelector();
       sd.set('name', 'ceirr_data');
       sd.set('required', true);
       sd.set('type', ['csv']);
       sd.set('multi', false);
-      sd.set('style', 'width:85%;display:inline-block;');
+      domClass.add(sd.domNode, 'standardField');
       sd.promptMessage = 'Select or upload CSV file to your workspace.';
       sd.missingMessage = 'CEIRR data file is required.';
       sd.placeHolder = 'CEIRR data file';
@@ -104,18 +105,21 @@ define([
       }
       sd.placeAt(mainDiv);
 
-      let iconDiv = domConstruct.create('div', {'style': 'width:10%;display:inline-block;'}, mainDiv);
-      let addIconDiv = domConstruct.create('div', {
-        'style': 'display:inline-block;',
-        onclick: lang.hitch(this, 'onAddDataRow')
-      }, iconDiv);
-      domConstruct.create('i', {'class': 'fa icon-plus fa-lg'}, addIconDiv);
+      // Called with no argument: the click event would otherwise be taken
+      // for re-run data and clear the Output Folder.
+      domConstruct.create('button', {
+        type: 'button',
+        'class': 'fieldAction addFieldButton',
+        title: 'Add another data file',
+        innerHTML: 'Add',
+        onclick: lang.hitch(this, function () { this.onAddDataRow(); })
+      }, mainDiv);
 
       if (index > 0) {
         let removeIconDiv = domConstruct.create('div', {
-          'style': 'margin-left:10px;display:inline-block;',
+          'style': 'margin-left:10px;display:inline-block;cursor:pointer;',
           onclick: lang.hitch(this, this.onRemoveDataRow)
-        }, iconDiv);
+        }, mainDiv);
         domConstruct.create('i', {'id': 'removeIcon' + index, 'class': 'fa icon-minus fa-lg'}, removeIconDiv);
       }
 

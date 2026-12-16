@@ -124,7 +124,7 @@
               data-dojo-attach-point="action_select" required="false"
               data-dojo-props="labelType:'html',searchAttr:'label',intermediateChanges:true,trim:true,placeHolder:'Select Action'">
             </select>
-            <i data-dojo-attach-event="click:onAddCondition" class="fa icon-plus-circle fa-lg"></i>
+            <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddCondition" class="app-btn primaryButton addFieldButton" title="Add to pipeline">Add</button>
           </div>
           <div class="appRow">
             <table class="librarytable standardField" frame="box" data-dojo-attach-point="condTable">
