@@ -1159,7 +1159,7 @@ var loadGexfDependencies = function(callback) {
                     multiple: true,
                     validTypes: ["*"],
                     max: 0,
-                    tooltip: "Copy Selection to Clipboard (Node IDs, Family IDs, Function Descriptions, Feature IDs, TSV/CSV Table, or Subgraph in chat format)",
+                    tooltip: "Copy Selection to Clipboard (Family IDs, Function Descriptions, Feature IDs, Genome IDs, Sequence IDs, Node IDs, TSV/CSV Table, or Subgraph in chat format)",
                     validContainerTypes: ["*"]
                 },
                 function(selection, container, button) {
@@ -1178,6 +1178,8 @@ var loadGexfDependencies = function(callback) {
                     setBadge("#gexfCopyCountFam", copyData.familyList.length);
                     setBadge("#gexfCopyCountFunc", copyData.functionList.length);
                     setBadge("#gexfCopyCountFeat", copyData.featureIdList.length);
+                    setBadge("#gexfCopyCountGenomes", copyData.genomeIdList.length);
+                    setBadge("#gexfCopyCountSeqs", copyData.sequenceIdList.length);
                     setBadge("#gexfCopyCountNodeIds", copyData.nodeIdList.length);
                     setBadge("#gexfCopyCountRows", copyData.featureRows.length);
                     setBadge("#gexfCopyCountNodes", copyData.nodeRows.length);
@@ -1777,6 +1779,8 @@ var loadGexfDependencies = function(callback) {
                            '<div class="wsActionTooltip" data-copy-mode="family_ids" style="' + copyRowStyle + '" title="Copy unique Family IDs (e.g. PGF / PLF)"><span>Family ID List</span><span id="gexfCopyCountFam" style="' + copyBadgeStyle + '">(0)</span></div>' +
                            '<div class="wsActionTooltip" data-copy-mode="function_descs" style="' + copyRowStyle + '" title="Copy unique Function Descriptions"><span>Function Description List</span><span id="gexfCopyCountFunc" style="' + copyBadgeStyle + '">(0)</span></div>' +
                            '<div class="wsActionTooltip" data-copy-mode="feature_ids" style="' + copyRowStyle + '" title="Copy all Feature IDs (BV-BRC / PATRIC IDs)"><span>Feature ID List</span><span id="gexfCopyCountFeat" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="genome_ids" style="' + copyRowStyle + '" title="Copy unique Genome IDs in selection"><span>Genome ID List</span><span id="gexfCopyCountGenomes" style="' + copyBadgeStyle + '">(0)</span></div>' +
+                           '<div class="wsActionTooltip" data-copy-mode="sequence_ids" style="' + copyRowStyle + '" title="Copy unique Sequence / Contig IDs in selection"><span>Sequence ID List</span><span id="gexfCopyCountSeqs" style="' + copyBadgeStyle + '">(0)</span></div>' +
                            '<div class="wsActionTooltip" data-copy-mode="node_ids" style="' + copyRowStyle + '" title="Copy selected Graph Node IDs"><span>Node ID List</span><span id="gexfCopyCountNodeIds" style="' + copyBadgeStyle + '">(0)</span></div>' +
                            '<div style="border-top: 1px solid #cbd5e1; margin: 4px 4px;"></div>' +
                            '<div class="wsActionTooltip" data-copy-mode="table_core_w_header" style="' + copyRowStyle + '" title="Copy 3-column table: Feature ID, Family ID, Function Description (with header row)"><span>Table: Feature, Family &amp; Function (with headers)</span><span id="gexfCopyCountRows" style="' + copyBadgeStyle + '">(0)</span></div>' +
@@ -2269,6 +2273,8 @@ var loadGexfDependencies = function(callback) {
                 familyList: [],
                 functionList: [],
                 featureIdList: [],
+                genomeIdList: [],
+                sequenceIdList: [],
                 nodeIdList: [],
                 featureRows: [],
                 nodeRows: [],
@@ -2371,13 +2377,71 @@ var loadGexfDependencies = function(callback) {
             var seenFam = {};
             var seenFunc = {};
             var seenFid = {};
+            var seenGid = {};
+            var seenSid = {};
             var seenNid = {};
             var familyList = [];
             var functionList = [];
             var featureIdList = [];
+            var genomeIdList = [];
+            var sequenceIdList = [];
             var nodeIdList = [];
             var featureRows = [];
             var nodeRows = [];
+            var genAttrId = nav["genomes"];
+            var seqAttrId = nav["sequences"];
+
+            var isSummaryOnly = Boolean(
+                (!Array.isArray(this.multiSelectedNodeIndices) || this.multiSelectedNodeIndices.length === 0) &&
+                !(GexfJS.params && typeof GexfJS.params.currentNode === "number" && GexfJS.params.currentNode >= 0)
+            );
+            var scopeGenomeFilter = null;
+            var scopeSequenceFilter = null;
+            if (isSummaryOnly) {
+                if (Array.isArray(this._activeTreeCladeGenomes) && this._activeTreeCladeGenomes.length > 0) {
+                    scopeGenomeFilter = {};
+                    this._activeTreeCladeGenomes.forEach(function(g) {
+                        var cg = cleanCell(g);
+                        if (cg) scopeGenomeFilter[cg] = true;
+                    });
+                } else if (GexfJS.params && GexfJS.params.path_active && this._activeHighlightedPathKey) {
+                    var sepPos = String(this._activeHighlightedPathKey).indexOf("|");
+                    if (sepPos > 0) {
+                        var pAttrKey = String(this._activeHighlightedPathKey).slice(0, sepPos);
+                        var pValKey = cleanCell(String(this._activeHighlightedPathKey).slice(sepPos + 1));
+                        var eavCheck = GexfJS._edge_attr_value || {};
+                        var eGenId = eavCheck["genomes"] != null ? String(eavCheck["genomes"]) : null;
+                        var eSeqId = eavCheck["sequences"] != null ? String(eavCheck["sequences"]) : null;
+                        if (pValKey && (pAttrKey === "genomes" || (eGenId !== null && pAttrKey === eGenId))) {
+                            scopeGenomeFilter = {};
+                            scopeGenomeFilter[pValKey] = true;
+                        } else if (pValKey && (pAttrKey === "sequences" || (eSeqId !== null && pAttrKey === eSeqId))) {
+                            scopeSequenceFilter = {};
+                            scopeSequenceFilter[pValKey] = true;
+                        }
+                    }
+                }
+            }
+            var recordGenomeId = function(rawGid) {
+                var cg = cleanCell(rawGid);
+                if (!cg) return;
+                if (scopeGenomeFilter && !scopeGenomeFilter[cg]) return;
+                if (!seenGid[cg]) {
+                    seenGid[cg] = true;
+                    genomeIdList.push(cg);
+                }
+            };
+            var recordSequenceId = function(rawSid, ownerGid) {
+                var cs = cleanCell(rawSid);
+                if (!cs) return;
+                var cg = ownerGid ? cleanCell(ownerGid) : "";
+                if (scopeGenomeFilter && cg && !scopeGenomeFilter[cg]) return;
+                if (scopeSequenceFilter && !scopeSequenceFilter[cs]) return;
+                if (!seenSid[cs]) {
+                    seenSid[cs] = true;
+                    sequenceIdList.push(cs);
+                }
+            };
 
             indices.forEach(lang.hitch(this, function(idx) {
                 var node = GexfJS.graph.nodeList[idx];
@@ -2417,6 +2481,7 @@ var loadGexfDependencies = function(callback) {
                 var thisNodeFeatRows = [];
                 var thisNodeFids = [];
                 var thisNodeGenomes = {};
+                var thisNodeSequences = {};
                 var thisNodeGenes = [];
                 var seenNodeGene = {};
 
@@ -2426,8 +2491,17 @@ var loadGexfDependencies = function(callback) {
                         var contigs = fMap[gid];
                         if (!contigs || typeof contigs !== "object") return;
                         thisNodeGenomes[gid] = true;
+                        var contigKeys = Object.keys(contigs);
+                        var matchedScopeSeq = !scopeSequenceFilter || contigKeys.some(function(ck) {
+                            return Boolean(scopeSequenceFilter[cleanCell(ck)]);
+                        });
+                        if (matchedScopeSeq) {
+                            recordGenomeId(gid);
+                        }
                         var baseGName = (this.genomeNameMap && this.genomeNameMap[gid]) ? cleanCell(this.genomeNameMap[gid]) : cleanCell(gid);
-                        Object.keys(contigs).forEach(function(cid) {
+                        contigKeys.forEach(function(cid) {
+                            thisNodeSequences[cid] = true;
+                            recordSequenceId(cid, gid);
                             var feats = contigs[cid];
                             if (!Array.isArray(feats)) return;
                             feats.forEach(function(rawFid) {
@@ -2465,8 +2539,37 @@ var loadGexfDependencies = function(callback) {
                     }));
                 }
 
-                if (Object.keys(thisNodeGenomes).length === 0 && node.genomes) {
-                    Object.keys(node.genomes).forEach(function(g) { thisNodeGenomes[g] = true; });
+                if (Object.keys(thisNodeGenomes).length === 0) {
+                    if (node.genomes && typeof node.genomes === "object") {
+                        Object.keys(node.genomes).forEach(function(g) {
+                            thisNodeGenomes[g] = true;
+                            recordGenomeId(g);
+                        });
+                    } else if (typeof genAttrId !== "undefined" && node.attributes && node.attributes[genAttrId]) {
+                        String(node.attributes[genAttrId]).split(",").forEach(function(tok) {
+                            var cg = cleanCell(tok.replace(/"/g, ""));
+                            if (cg) {
+                                thisNodeGenomes[cg] = true;
+                                recordGenomeId(cg);
+                            }
+                        });
+                    }
+                }
+                if (Object.keys(thisNodeSequences).length === 0) {
+                    if (node.sequences && typeof node.sequences === "object") {
+                        Object.keys(node.sequences).forEach(function(s) {
+                            thisNodeSequences[s] = true;
+                            recordSequenceId(s, "");
+                        });
+                    } else if (typeof seqAttrId !== "undefined" && node.attributes && node.attributes[seqAttrId]) {
+                        String(node.attributes[seqAttrId]).split(",").forEach(function(tok) {
+                            var cs = cleanCell(tok.replace(/"/g, ""));
+                            if (cs) {
+                                thisNodeSequences[cs] = true;
+                                recordSequenceId(cs, "");
+                            }
+                        });
+                    }
                 }
 
                 if (funcDesc) {
@@ -2680,10 +2783,19 @@ var loadGexfDependencies = function(callback) {
                 });
             }
 
+            if (genomeIdList.length === 0 && scopeGenomeFilter) {
+                Object.keys(scopeGenomeFilter).forEach(recordGenomeId);
+            }
+            if (sequenceIdList.length === 0 && scopeSequenceFilter) {
+                Object.keys(scopeSequenceFilter).forEach(function(s) { recordSequenceId(s, ""); });
+            }
+
             return {
                 familyList: familyList,
                 functionList: functionList,
                 featureIdList: featureIdList,
+                genomeIdList: genomeIdList,
+                sequenceIdList: sequenceIdList,
                 nodeIdList: nodeIdList,
                 featureRows: featureRows,
                 nodeRows: nodeRows,
@@ -3151,6 +3263,10 @@ var loadGexfDependencies = function(callback) {
                 listItems = data.functionList;
             } else if (mode === "feature_ids") {
                 listItems = data.featureIdList;
+            } else if (mode === "genome_ids") {
+                listItems = data.genomeIdList;
+            } else if (mode === "sequence_ids") {
+                listItems = data.sequenceIdList;
             } else if (mode === "node_ids") {
                 listItems = data.nodeIdList;
             }
