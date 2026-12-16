@@ -623,8 +623,10 @@ define([
           var fileType = res.metadata.type;
           this.fastaNamesAndTypes.push({ 'filename': path, 'type': fileType });
         }));
+        return true;
       }
       // console.log(lrec);
+      return false;
     },
 
     onAddUnalignedFasta: function () {
@@ -663,7 +665,9 @@ define([
           var fileType = res.metadata.type;
           this.fastaNamesAndTypes.push({ 'filename': path, 'type': fileType });
         }));
+        return true;
       }
+      return false;
     },
 
     onAddFeatureGroup: function () {
@@ -704,9 +708,30 @@ define([
           var fileType = res.metadata.type;
           this.fastaNamesAndTypes.push({ 'filename': path, 'type': fileType });
         }));
-
+        return true;
       }
       // console.log(lrec);
+      return false;
+    },
+
+    // The Send to Selected Sequences arrow: adds the feature group and/or the
+    // FASTA files, whichever are filled in and not already listed. Each box
+    // is cleared once its row has been added.
+    onAddInputs: function () {
+      var picker = lang.hitch(this, function (name, add) {
+        var box = this[name].searchBox;
+        return {
+          value: function () { return box.get('value'); },
+          isNew: lang.hitch(this, function () { return !this.checkDuplicate(box.value, name); }),
+          add: lang.hitch(this, add),
+          clear: function () { box.set('value', ''); }
+        };
+      });
+      this.sendToSelected([
+        picker('user_genomes_featuregroup', 'onAddFeatureGroup'),
+        picker('user_genomes_fasta', 'onAddFasta'),
+        picker('user_genomes_unaligned_fasta', 'onAddUnalignedFasta')
+      ], 'Choose a feature group or FASTA file that is not already in Selected Sequences.');
     },
 
     addFeatureGroupAlphabetChange: function (feature_group) {

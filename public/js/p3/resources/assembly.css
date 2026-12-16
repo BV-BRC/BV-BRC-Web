@@ -725,9 +725,6 @@ div.appsublabel {
 .MetaCATS .formFieldsContainer > table.assemblyblocks {
     margin-top: 0;
 }
-.GeneTree .formFieldsContainer > table.assemblyblocks:first-of-type {
-    margin-top: 6px;
-}
 /* Meta-CATS Group names: the name box and the Change group button share one
    standard-width row (529px: the 527px fields plus their borders), so the
    row ends with Metadata and the feature group picker's search box. */
@@ -1172,8 +1169,11 @@ div.appsublabel {
    corner is soft: the left corners are the form's 3px, and the right 18px
    is an SVG point (6px of body, then a 12px point) with its tip and the two
    joints where it meets the body rounded. The mask cuts the button's own
-   background, so the shape follows hover and disabled. */
-.serviceForm .addLibraryRow .dijitReset.dijitButton.primaryButton .dijitButtonNode {
+   background, so the shape follows hover and disabled. addArrowButton gives
+   the same arrow to an Add button outside that row (the tree forms'
+   Metadata Fields). */
+.serviceForm .addLibraryRow .dijitReset.dijitButton.primaryButton .dijitButtonNode,
+.serviceForm .dijitReset.dijitButton.primaryButton.addArrowButton .dijitButtonNode {
     min-width: 0;
     height: 24px;
     padding: 0 19px 0 10px;
@@ -1187,9 +1187,22 @@ div.appsublabel {
     mask: linear-gradient(#000, #000) left / calc(100% - 17px) 100% no-repeat,
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24'%3E%3Cpath d='M0 0H4.34Q6 0 7.17 1.17L15.88 9.88Q18 12 15.88 14.12L7.17 22.83Q6 24 4.34 24H0Z'/%3E%3C/svg%3E") right / 18px 24px no-repeat;
 }
-.serviceForm .addLibraryRow .dijitButtonText {
+.serviceForm .addLibraryRow .dijitButtonText,
+.serviceForm .addArrowButton .dijitButtonText {
     padding: 0;
     line-height: 24px;
+}
+/* Tree forms' Metadata Fields Add button: level with the dropdown (the
+   cell's foot, as the dropdown sits under its label) and nudged left so it
+   sits halfway between the dropdown and the Metadata Table. A relative
+   offset, so the columns don't move. */
+.serviceForm td.metadataAddCell {
+    vertical-align: bottom;
+}
+.serviceForm td.metadataAddCell .addArrowButton {
+    position: relative;
+    top: -7px;
+    left: -13px;
 }
 /* Box (?) help icons: a fixed 14px, one step smaller than the 16px (i) icons,
    so they are one size on every form (they took the form's text size, which
