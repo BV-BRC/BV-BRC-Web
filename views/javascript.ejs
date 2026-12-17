@@ -123,7 +123,9 @@ const load_scripts = [
     }
 
     // News & Announcements Carousel
-    $.getJSON("https://www.bv-brc.org/docs/_static/carousel.json", function (feed) {
+    // The feed lives on the docs site named by docsServiceURL, so an alpha deployment shows its own announcements.
+    <% var carouselFeedURL = String((request.applicationOptions && request.applicationOptions.docsServiceURL) || 'https://www.bv-brc.org/docs/').replace(/\/+$/, '') + '/_static/carousel.json'; %>
+    $.getJSON(<%- JSON.stringify(carouselFeedURL).replace(/</g, '\\u003c') %>, function (feed) {
       // Helper function to validate URLs - prevents javascript: and data: URL injection
       function isValidHttpUrl(str) {
         if (!str) return false;
