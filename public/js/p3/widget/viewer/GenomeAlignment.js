@@ -40,7 +40,7 @@ define([
 
       var loading = Loading(container, 'fetching alignment data...');
       WorkspaceManager.getObject(path).then(function (res) {
-        var rawData = JSON.parse(res.data);
+        var rawData = (typeof res.data === 'string') ? JSON.parse(res.data) : res.data;
         var lcbs = Array.isArray(rawData) ? rawData : (rawData.lcbs || []);
         var contigLayout = (!Array.isArray(rawData) && rawData.contig_layout) ? rawData.contig_layout :
           ((lcbs.length && lcbs[0].length && lcbs[0][0]._contig_layout) ? lcbs[0][0]._contig_layout : null);
@@ -119,6 +119,29 @@ define([
     ],
 
     /**
+     * Paginates DataAPI queries in chunks < 10000 so DistributedQuery streaming
+     * does not suppress Content-Range headers expected by bvbrc_js_client, while
+     * supporting genomes with > 9,999 features or contigs.
+     */
+    _queryAllPages: function (methodName, query, pageSize) {
+      var step = pageSize || 9999;
+      var collected = [];
+      function fetchPage(start) {
+        return DataAPI[methodName](query, { limit: step, start: start }).then(function (r) {
+          var batch = (r && Array.isArray(r.items)) ? r.items : [];
+          collected = collected.concat(batch);
+          var total = (r && typeof r.total_items === 'number') ? r.total_items : null;
+          var nextStart = start + batch.length;
+          if (batch.length === 0 || batch.length < step || (total !== null && nextStart >= total)) {
+            return collected;
+          }
+          return fetchPage(nextStart);
+        });
+      }
+      return fetchPage(0);
+    },
+
+    /**
      * retrieves specific PATRIC annotation feature metadata, ignoring source features
      * @param {*} genomeIDs list of genome ids
      */
@@ -128,8 +151,8 @@ define([
 
       var proms = genomeIDs.map(function (id) {
         var query = 'eq(genome_id,' + id + ')' +
-          '&select(' + self.featureSelect.join(',') + ')&eq(annotation,PATRIC)&ne(feature_type,source)';
-        return DataAPI.queryGenomeFeatures(query, { limit: 25000 }).then(r => { return r.items });
+          '&select(' + self.featureSelect.join(',') + ')&eq(annotation,PATRIC)&ne(feature_type,source)&sort(+sequence_id,+start,+feature_id)';
+        return self._queryAllPages('queryGenomeFeatures', query, 9999);
       });
 
       return all(proms);
@@ -147,7 +170,7 @@ define([
       var proms = genomeIDs.map(function (id) {
         var query = 'eq(genome_id,' + id + ')' +
             '&select(' + self.contigSelect.join(',') + ')&sort(-length,+sequence_id)';
-        return DataAPI.queryGenomeSequences(query, { limit: 25000 }).then(r => { return r.items });
+        return self._queryAllPages('queryGenomeSequences', query, 9999);
       });
 
       return all(proms);

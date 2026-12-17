@@ -260,9 +260,9 @@ define([
      * three accession fields that are not joinable at all and so always
      * render empty. /fields reports what the collection actually exposes.
      *
-     * Asynchronous and best-effort. The endpoint 404s on production while
-     * serving on alpha, so CollectionFields.load() falls back to the list
-     * we already rendered and this becomes a no-op there.
+     * Asynchronous and best-effort. The list already rendered is what shows
+     * first and what stays if the fetch fails: CollectionFields.load() then
+     * resolves to it and this is a no-op.
      */
     _refreshFieldsFromApi: function () {
       var self = this;

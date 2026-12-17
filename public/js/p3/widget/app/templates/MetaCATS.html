@@ -110,9 +110,7 @@
                               required="false" class="standardField" data-dojo-attach-point="auto_feature_group"
                               data-dojo-props="type:['feature_group'],multi:false,promptMessage:'Select a feature group from your workspace.',missingMessage:'Feature group is optional.'">
                             </div>
-                            <span class="auto_feature_button fieldAction"><i
-                                data-dojo-attach-event="click:onAddAutoGroup" class="fa icon-plus-circle fa-lg"></i>
-                            </span>
+                            <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddAutoGroup" class="app-btn primaryButton addFieldButton fieldAction auto_feature_button" title="Add feature group">Add</button>
                             </div>
                             <div class="appRow">
                               <input type="radio" id="${id}_radio6" data-dojo-type="dijit/form/RadioButton"
@@ -134,15 +132,15 @@
                                     data-dojo-props="store:name_store, searchAttr:'id'" name="name_list"
                                     data-dojo-attach-point="name_list">
                                   </div>
-                                  <div data-dojo-attach-point="updateName" data-dojo-type="dijit/form/Button"
+                                  <div data-dojo-attach-point="updateName" data-dojo-type="dijit/form/Button" class="primaryButton boxButton"
                                     data-dojo-attach-event="click:updateGroup">
-                                    Change group</div>
+                                    Change Group</div>
                                 </div>
                               </div>
                             </div>
 
                             <div class="appRow">
-                              <div data-dojo-attach-point="deleteRows" data-dojo-type="dijit/form/Button"
+                              <div data-dojo-attach-point="deleteRows" data-dojo-type="dijit/form/Button" class="primaryButton boxButton"
                                 data-dojo-attach-event="click:deleteAutoRows">
                                 Delete Rows</div>&nbsp&nbsp&nbsp&nbsp&nbsp<em data-dojo-attach-point="num_auto_groups">
                               </em>
@@ -177,9 +175,7 @@
                               required="false" class="standardField" data-dojo-attach-point="user_genomes_featuregroup"
                               data-dojo-props="type:['feature_group'],multi:false,promptMessage:'Select a feature group from your workspace.',missingMessage:'Feature group is optional.'">
                             </div>
-                            <span class="fieldAction"><i
-                                data-dojo-attach-event="click:onAddFeatureGroup" class="fa icon-plus-circle fa-lg"></i>
-                            </span>
+                            <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddFeatureGroup" class="app-btn primaryButton addFieldButton fieldAction" title="Add feature group">Add</button>
                             </div>
                             <div class="appRow">
                               <input type="radio" id="${id}_radio4" data-dojo-type="dijit/form/RadioButton"

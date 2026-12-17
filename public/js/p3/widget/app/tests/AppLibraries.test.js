@@ -121,6 +121,9 @@ describe('AppBase loadLibrary (Rerun)', function () {
       setupLibraryData: function (lrec, data) { Object.keys(data).forEach(function (k) { lrec[k] = data[k]; }); },
       makeLibraryIDFormFill: function (id) { return id; },
       addLibraryRowFormFill: function (lrec) { rows.push(lrec.srr_accession || lrec.title || lrec.read || lrec.read1); },
+      // SRA rows look their run details up again; not under test here.
+      sraRerunInfoLabels: function () { return {}; },
+      loadSraDetails: function () {},
       loadLibrary: loadLibrary
     };
   }

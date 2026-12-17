@@ -3,6 +3,10 @@ const errors = require("./errors");
 const QueryResult = require("./query_result")
 const { fetchWithBackoff, httpError } = require("./retry")
 
+function hasLimit(options) {
+	return options.limit !== undefined && options.limit !== null
+}
+
 class BVBRCAPIService {
 	constructor(endpoint, token) {
 		this.initialized=false
@@ -85,26 +89,28 @@ class BVBRCAPIService {
 
 		options.query_lang = options.query_lang || "rql"
 		if (["rql", "solr"].indexOf(options.query_lang) < 0) {
-			throw errors.InvalidQueryLanguage(`${options.query_lang} is not a valid query lang. Must be 'rql' or 'solr'`)
+			throw new errors.InvalidQueryLanguage(`${options.query_lang} is not a valid query lang. Must be 'rql' or 'solr'`)
 		}
 
 		switch (options.query_lang) {
 			case "solr":
 				req_options.headers["content-type"] = "application/solrquery+x-www-form-urlencoded"
-				body = `q=${query}`
-				if (options.limit) {
+				// form-encoded body: an unencoded & + or % in a Solr query is read as form syntax
+				body = `q=${encodeURIComponent(query)}`
+				if (hasLimit(options)) {
 					body = `${body}&rows=${options.limit}&start=${options.start || 0}`
 				}
 
 				if (options.select) {
-					body = `${body}&fl=${options.select.join(',')}`
+					body = `${body}&fl=${options.select.map(encodeURIComponent).join(',')}`
 				}
 				break;
 			case "rql":
 			default:
 				req_options.headers["content-type"] = "application/rqlquery+x-www-form-urlencoded"
 				body = query
-				if (options.limit) {
+				// limit(0) is "no rows": a limit of 0 is a limit, not an absent one
+				if (hasLimit(options)) {
 					body = `${body}&limit(${options.limit},${options.start || 0})`
 				}
 				if (options.select) {
@@ -128,17 +134,21 @@ class BVBRCAPIService {
 			throw httpError(response);
 		}
 
-		switch(req_options.headers.accept){
+		// "application/json; charset=utf-8" is still application/json
+		var accept = String(req_options.headers.accept).split(";")[0].trim().toLowerCase()
+		switch(accept){
 			case "application/solr+json":
 				return await response.json()
 				break;
 			case "application/json":
-				var item_meta = response.headers.get('content-range').split(" ")[1]
-				var parts = item_meta.split("/")
-				var total = parseInt(parts[1])
-				var start = parseInt(parts[0].split("-")[0])
-				var meta = { start: start, total_items: total }
-				return new QueryResult(await response.json(), meta)		
+				var rows = await response.json()
+				// Content-Range is absent on some responses (large-limit queries on a distributed path, streams): the
+				// rows are still good, so a missing header means "total unknown", not an error.
+				var m = /items\s+(\d+)-(\d+)\/(\d+)/.exec(response.headers.get('content-range') || '')
+				var meta = m
+					? { start: parseInt(m[1], 10), total_items: parseInt(m[3], 10) }
+					: { start: options.start || 0, total_items: undefined }
+				return new QueryResult(rows, meta)
 				break;
 			default:
 				return await response.text()
@@ -198,7 +208,7 @@ class BVBRCAPIService {
 		// Only works with RQL at the moment
 
 		if (opts.query_lang && opts.query_lang != "rql") {
-			throw errors.InvalidQueryLanguage("getGenomeFeaturesByQuery currently only works with RQL queries and filters")
+			throw new errors.InvalidQueryLanguage("getGenomeFeaturesByQuery currently only works with RQL queries and filters")
 		}
 		const result = await this.queryGenomes(genome_query, { select: ["genome_id"], limit: opts.genome_limit || 500 })
 		const genome_ids = result.items.map(g => { return g.genome_id })

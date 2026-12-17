@@ -39,7 +39,8 @@ define([
           Authorization: authHeader()
         },
         handleAs: 'json',
-        data: query + '&limit(1)'
+        // only numFound is read; without a field list the one record returned carries its whole sequence
+        data: query + '&select(sequence_id)&limit(1)'
       }).then(function (res) {
         // console.log("Got FeatureList Query Results: ", res)
         if (res && res.response && res.response.docs) {

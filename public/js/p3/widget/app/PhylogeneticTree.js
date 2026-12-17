@@ -3,13 +3,13 @@ define([
   'dojo/text!./templates/PhylogeneticTree.html', './AppBase', 'dojo/dom-construct', 'dijit/registry',
   'dojo/_base/lang', 'dojo/domReady!', 'dojo/query', 'dojo/dom', 'dojo/dom-style',
   'dijit/popup', 'dijit/TooltipDialog', 'dijit/Dialog',
-  '../../WorkspaceManager', 'dojo/when', '../../DataAPI', '../AdvancedSearchFields'
+  '../../WorkspaceManager', 'dojo/when', '../../DataAPI', './MetadataFieldPicker'
 ], function (
   declare, on, Topic, domClass,
   Template, AppBase, domConstruct, registry,
   lang, domReady, query, dom, domStyle,
   popup, TooltipDialog, Dialog,
-  WorkspaceManager, when, DataAPI, AdvancedSearchFields
+  WorkspaceManager, when, DataAPI, MetadataFieldPicker
 ) {
   return declare([AppBase], {
     baseClass: 'App PhylogeneticTree',
@@ -50,7 +50,6 @@ define([
       this.genome_groups = [];
       this.num_group_genomes = 0;
       this.selectedTR = []; // list of selected TR for ingroup and outgroup, used in onReset()
-      this.metadataDict = {};
     },
 
     startup: function () {
@@ -73,9 +72,7 @@ define([
       this.emptyTable(this.inGroupGenomeTable, this.startingRows);
       this.emptyTable(this.outGroupGenomeTable, this.startingRows);
       this.emptyTable(this.codonGroupGenomeTable, this.startingRows);
-      // this.emptyTable(this.metadataTableBody, this.startingRows);
-      this.startupMetadataTable();
-      this.startupAdvMetadata();
+      this.startupMetadataPicker();
       this.inGroupNumGenomes.startup();
       this.outGroupNumGenomes.startup();
       this.codonGroupNumGenomes.startup();
@@ -86,6 +83,26 @@ define([
       } catch (error) {
         console.error(error);
       }
+    },
+
+    // The Metadata Fields picker: this form's common fields and the fields
+    // selected to begin with (the picker also offers every genome field).
+    startupMetadataPicker: function () {
+      this.metadataPicker.configure([
+        { label: 'Genome ID', value: 'genome_id' },
+        { label: 'Genome Name', value: 'genome_name' },
+        { label: 'Strain', value: 'strain' },
+        { label: 'Accession', value: 'accession' },
+        { label: 'Subtype', value: 'subtype' },
+        { label: 'Lineage', value: 'lineage' },
+        { label: 'Host Group', value: 'host_group' },
+        { label: 'Host Common Name', value: 'host_common_name' },
+        { label: 'Collection Date', value: 'collection_date' },
+        { label: 'Collection Year', value: 'collection_year' },
+        { label: 'Geographic Group', value: 'geographic_group' },
+        { label: 'Isolation Country', value: 'isolation_country' },
+        { label: 'Geographic Location', value: 'geographic_location' }
+      ], ['genome_id', 'genome_name', 'strain', 'isolation_country', 'host_common_name', 'collection_year']);
     },
 
     toggleAdvanced: function (flag) {
@@ -105,89 +122,6 @@ define([
         return false;
       }
       return this.inherited(arguments);
-    },
-
-    onAddMetadata: function () {
-      var metadata_value = this.metadata_selector.getValue();
-      var metadata_field = this.metadata_selector.get('displayedValue');
-      if (Object.keys(this.metadataDict).includes(metadata_value)) {
-        return;
-      }
-
-      var tr = this.metadataTableBody.insertRow(0);
-      this.metadata_count++;
-      var td = domConstruct.create('td', { class: 'textcol', innerHTML: '' }, tr);
-      td.innerHTML = "<div class='libraryrow'>" + metadata_field + '</div>';
-      tr.value = metadata_value;
-      this.metadataDict[metadata_value] = metadata_field;
-      var td2 = domConstruct.create('td', { innerHTML: "<i class='fa icon-x fa-1x' />" }, tr);
-      var handle = on(td2, 'click', lang.hitch(this, function (evt) {
-        // console.log("Delete Row: groupType ="+groupType+" newGenomeIds = " + newGenomeIds);
-        domConstruct.destroy(tr);
-        this.metadata_count--;
-        delete this.metadataDict[tr.value];
-        if (this.metadata_count < this.startingRows) {
-          var ntr = this.metadataTableBody.insertRow(-1);
-          domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-          domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-          // domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-        }
-        handle.remove();
-      }));
-      if (this.metadata_count <= this.startingRows) {
-        this.metadataTableBody.deleteRow(-1);
-      }
-    },
-
-    startupMetadataTable: function () {
-      this.checkMoreOptions('initialize_options'); // initializes the list of options
-      var default_metadata_fields = ['Genome ID', 'Genome Name', 'Strain', 'Isolation Country', 'Host Common Name', 'Collection Year'].reverse();
-      var default_metadata_values = ['genome_id', 'genome_name', 'strain', 'isolation_country', 'host_common_name', 'collection_year'].reverse();
-      this.metadata_count = 0;
-      var default_index = 0;
-      default_metadata_fields.forEach(lang.hitch(this, function (metfield) {
-        var tr = this.metadataTableBody.insertRow(0);
-        this.metadata_count++;
-        var metadata_value = default_metadata_values[default_index];
-        this.metadataDict[metadata_value] = metfield;
-        tr.value = metadata_value;
-        var td = domConstruct.create('td', { 'met_val': metadata_value, class: 'textcol', innerHTML: '' }, tr);
-        td.innerHTML = "<div class='libraryrow'>" + metfield + '</div>';
-        var td2 = domConstruct.create('td', { innerHTML: "<i class='fa icon-x fa-1x' />" }, tr);
-        var handle = on(td2, 'click', lang.hitch(this, function (evt) {
-          // console.log("Delete Row: groupType ="+groupType+" newGenomeIds = " + newGenomeIds);
-          domConstruct.destroy(tr);
-          this.metadata_count--;
-          delete this.metadataDict[tr.value];
-          if (this.metadata_count < this.startingRows) {
-            var ntr = this.metadataTableBody.insertRow(-1);
-            domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-            domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-            // domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-          }
-          handle.remove();
-        }));
-        default_index++;
-      }));
-    },
-
-    startupAdvMetadata: function () {
-      this.advMetadata = [];
-      AdvancedSearchFields['genome'].forEach(lang.hitch(this, function (obj) {
-        var disable_field = obj['field'].includes('---');
-        var newOpt = {
-          label: obj['field'],
-          value: obj['field'],
-          selected: false,
-          disabled: disable_field
-        }
-        this.advMetadata.push(newOpt);
-      }));
-      this.advMetadata.push({
-        label: '... Fewer Options ...',
-        value: 'less_options',
-        selected: false
-      });
     },
 
     openJobsList: function () {
@@ -685,10 +619,7 @@ define([
       }
 
       // get metadata fields
-      return_values.genome_metadata_fields = [];
-      if (this.metadata_count > 0) {
-        return_values.genome_metadata_fields = Object.keys(this.metadataDict);
-      }
+      return_values.genome_metadata_fields = this.metadataPicker.get('value');
 
       return_values.output_path = values.output_path;
       return_values.output_file = values.output_file;
@@ -733,63 +664,6 @@ define([
         this.outGroupNumGenomes.constraints.min = 1;
         this.codonGroupNumGenomes.constraints.min = 0;
         this.checkParameterRequiredFields();
-      }
-    },
-
-    checkMoreOptions: function (sel) {
-      if (sel === 'more_options') {
-        this.metadata_selector.set('options', this.advMetadata).reset();
-        this.metadata_selector.toggleDropDown();
-      }
-      if (sel === 'less_options' || sel === 'initialize_options') {
-        var newOpts = [
-          {
-            label: 'Genome ID', value: 'genome_id', selected: false
-          },
-          {
-            label: 'Genome Name', value: 'genome_name', selected: false
-          },
-          {
-            label: 'Strain', value: 'strain', selected: false
-          },
-          {
-            label: 'Accession', value: 'accession', selected: false
-          },
-          {
-            label: 'Subtype', value: 'subtype', selected: false
-          },
-          {
-            label: 'Lineage', value: 'lineage', selected: false
-          },
-          {
-            label: 'Host Group', value: 'host_group', selected: false
-          },
-          {
-            label: 'Host Common Name', value: 'host_common_name', selected: false
-          },
-          {
-            label: 'Collection Date', value: 'collection_date', selected: false
-          },
-          {
-            label: 'Collection Year', value: 'collection_year', selected: false
-          },
-          {
-            label: 'Geographic Group', value: 'geographic_group', selected: false
-          },
-          {
-            label: 'Isolation Country', value: 'isolation_country', selected: false
-          },
-          {
-            label: 'Geographic Location', value: 'geographic_location', selected: false
-          },
-          {
-            label: '... More Options ...', value: 'more_options', selected: false
-          }
-        ];
-        this.metadata_selector.set('options', newOpts).reset();
-        if (sel === 'less_options') {
-          this.metadata_selector.toggleDropDown();
-        }
       }
     },
 

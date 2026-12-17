@@ -96,9 +96,19 @@ define([
           // grid that looked like "this group has none" (the Strains tab
           // above is already special-cased onto genome_ids for the same
           // reason). Re-target per collection; see util/genomeContextQuery.
+          // The collection's filterable fields come from the Data API's
+          // /<collection>/fields; the first time one is needed it is
+          // fetched and this runs again (see GenomeList).
+          if (activeTab.dataModel && activeQueryState.search && !genomeContextQuery.isSettled(activeTab.dataModel)) {
+            const viewer = this;
+            const stateAtCall = this.state;
+            genomeContextQuery.load(activeTab.dataModel).then(function () {
+              if (viewer.state === stateAtCall) { viewer.setActivePanelState(); }
+            });
+            return;
+          }
           // eslint-disable-next-line no-case-declarations
           const retargeted = genomeContextQuery(activeQueryState.search, activeTab.dataModel);
-          genomeContextQuery.refreshFilterableFields(activeTab.dataModel);
           if (activeTab.dataModel && activeQueryState.search) {
             activeQueryState.search = retargeted.query;
             if (retargeted.unfiltered) {

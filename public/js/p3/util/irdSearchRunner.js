@@ -31,8 +31,13 @@ define(['./irdSequenceQuery'], function (irdSequenceQuery) {
    * with no matches, becomes an Error with a message for the user, so the
    * caller can say so instead of opening a grid that looks like "no data".
    */
+  // One real field per collection for the count request, which reads only a header: with no field list the one record
+  // returned would carry its whole sequence (genome_sequence) or protein.
+  var COUNT_FIELD = { genome: 'genome_id', genome_sequence: 'sequence_id', genome_feature: 'feature_id' };
+
   function count(built, post) {
-    var req = post(built.collection, built.query + '&limit(1)');
+    var field = COUNT_FIELD[built.collection];
+    var req = post(built.collection, built.query + (field ? '&select(' + field + ')' : '') + '&limit(1)');
     return Promise.resolve(req.response).then(function (response) {
       var n = parseInt(String(response.getHeader('Content-Range') || '').split('/')[1]);
       if (n === 0) throw new Error('No records match this search.');

@@ -550,11 +550,9 @@ define([
       on(this.domNode, 'UpdateFilterCategory', lang.hitch(this, function (evt) {
         // console.log('UpdateFilterCategory: ', evt)
         if (evt.category === 'keywords') {
-          if (evt.value && (evt.value.charAt(0) == '"')) {
-            this._filterKeywords = [evt.value];
-          } else {
-            this._filterKeywords = evt.value.split(' ')
-          }
+          // The whole text is one keyword(), so Solr reads AND / OR / NOT / quotes in it itself (plain words are
+          // ANDed, as before). It used to be split on spaces, which made `coli OR phage` search for the word "OR".
+          this._filterKeywords = [evt.value];
         } else if (evt.category) {
           if (evt.filter) {
             this._filter[evt.category] = evt.filter;
@@ -652,17 +650,18 @@ define([
 
       if (keywords) {
         keywords.forEach(function (k) {
-          ffilter.push(keywordClause(k));
+          const clause = keywordClause(k);
+          if (clause) { ffilter.push(clause); }
         });
       }
 
       scats.forEach(function (cat) {
         if (selectionMap[cat]) {
           if (selectionMap[cat].length == 1) {
-            ffilter.push('eq(' + encodeURIComponent(cat) + ',' + encodeURIComponent(selectionMap[cat][0]) + ')');
+            ffilter.push('eq(' + cat + ',' + rqlValue(selectionMap[cat][0]) + ')');
           } else if (selectionMap[cat].length > 1) {
             ffilter.push('or(' + selectionMap[cat].map(function (c) {
-              return 'eq(' + encodeURIComponent(cat) + ',' + encodeURIComponent(c) + ')';
+              return 'eq(' + cat + ',' + rqlValue(c) + ')';
             }).join(',') + ')');
           }
         }
@@ -1041,7 +1040,7 @@ define([
         const condition = col.getValues()
         let q;
         if (condition.type === 'str') {
-          q = `${condition.op === 'NOT' ? 'ne' : 'eq'}(${condition.column},${encodeURIComponent(condition.value)})`;
+          q = `${condition.op === 'NOT' ? 'ne' : 'eq'}(${condition.column},${rqlValue(condition.value)})`;
         } else if (condition.type === 'date') {
           // Supports partial dates: YYYY, YYYY-MM, or YYYY-MM-DD
           const encodeDateBound = (dateStr, isUpperBound) => {
@@ -1197,7 +1196,13 @@ define([
         return ( typeof (field) === 'string' ) ? `(field,${field})` : `(field,${field.field})`;
       }).join(',') + ',(mincount,1),(limit,100))';
 
-      const url = PathJoin(this.apiServer, this.dataModel, `?${dateRangeWithinQuery(queryStr)}&limit(1)&${facets}`)
+      // Only the facet counts are used, but limit(1) still returns one whole record, and on genome_sequence that record
+      // carries its `sequence` (anything from a contig to a whole chromosome). A field list of one facet field keeps it small.
+      const first = fieldsToUse[0];
+      const keepField = typeof first === 'string' ? first : (first && first.field);
+      const fieldList = keepField ? `&select(${keepField})` : '';
+
+      const url = PathJoin(this.apiServer, this.dataModel, `?${dateRangeWithinQuery(queryStr)}${fieldList}&limit(1)&${facets}`)
       const fr = xhr(url, {
         method: 'GET',
         handleAs: 'json',

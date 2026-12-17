@@ -2,13 +2,14 @@ define([
   'dojo/_base/declare', './GridContainer',
   './TaxonomyTreeGrid', 'dijit/popup',
   'dijit/TooltipDialog', 'dojo/on', 'dojo/dom-class', 'dijit/layout/ContentPane', 'dojo/dom-construct', 'dojo/request',
-  'dojo/topic', '../util/PathJoin', '../auth/authHeaders'
+  'dojo/topic', '../util/PathJoin', '../auth/authHeaders',
+  '../util/rqlValue'
 ], function (
   declare, GridContainer,
   Grid, popup,
   TooltipDialog, on, domClass, ContentPane, domConstruct, request,
   Topic, PathJoin,
-  authHeader) {
+  authHeader, rqlValue) {
 
   var dfc = '<div>Download Table As...</div><div class="wsActionTooltip" rel="text/tsv">Text</div><div class="wsActionTooltip" rel="text/csv">CSV</div><div class="wsActionTooltip" rel="application/vnd.openxmlformats">Excel</div>';
   var downloadTT = new TooltipDialog({
@@ -108,11 +109,12 @@ define([
         seen[lc] = true;
         return true;
       });
+      // each word cleaned of Lucene syntax and strictly encoded; a word of two or more characters is a prefix (%2A)
       var kwParts = words.map(function (w) {
-        return w.length === 1
-          ? 'keyword(' + encodeURIComponent(w) + ')'
-          : 'keyword(' + encodeURIComponent(w) + '*)';
-      });
+        var kw = rqlValue.keyword(w);
+        if (!kw) { return null; }
+        return w.length === 1 ? 'keyword(' + kw + ')' : 'keyword(' + kw + '%2A)';
+      }).filter(Boolean);
 
       var match = this._baseQuery && this._baseQuery.match(/eq\(taxon_id,(\d+)\)/);
       var rootId = match ? match[1] : null;
