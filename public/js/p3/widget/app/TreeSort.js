@@ -52,7 +52,14 @@ define([
       NO_VALID_SEQUENCES: "NO_VALID_SEQUENCES"
    })
 
-   const FluSegments = ["PB2", "PB1", "PA", "HA", "NP", "NA", "MP", "NS"];
+   // Valid segment names, some of which will be replaced by a standard segment name.
+   const AcceptedSegments = ["PB2", "PB1", "PA", "HA", "NP", "NA", "M", "M1", "M2", "MP", "NS", "NS1", "NS2", "NEP"];
+
+   // If any of these segments are encountered, they will be replaced with a normalized, standard segment name.
+   const SegmentAliases = ["M1", "M2", "MP", "NS1", "NS2", "NEP"];
+
+   // The "standard" segment names prefered by BV-BRC.
+   const StandardSegments = ["PB2", "PB1", "PA", "HA", "NP", "NA", "M", "NS"];
 
    // An identifier's status when evaluated.
    const IdentifierStatus = Object.freeze({
@@ -133,7 +140,7 @@ define([
             { name: "HA", isDefault: true },
             { name: "NP", isDefault: false },
             { name: "NA", isDefault: false },
-            { name: "MP", isDefault: false },
+            { name: "M", isDefault: false },
             { name: "NS", isDefault: false }
          ]
       }
@@ -147,7 +154,7 @@ define([
       "HA":  0b00010000,
       "NP":  0b00001000,
       "NA":  0b00000100,
-      "MP":  0b00000010,
+      "M":   0b00000010,
       "NS":  0b00000001
    })
 
@@ -217,6 +224,9 @@ define([
          // It also determines how the regex attribute is populated.
          this.matchType = MatchType.Default;
          this.regex = null;
+
+         // All non-standard segment names found in the FASTA headers.
+         this.segmentAliases = new Set();
 
          // All segment names found in the FASTA headers.
          this.segments = new Map();
@@ -564,7 +574,7 @@ define([
             </div>`
          }
 
-         let html = "";
+         //let html = "";
          let invalidPercentage = NaN;
          let message = null;
 
@@ -646,6 +656,11 @@ define([
          if (evaluation.correctSegments < this.fastaValidation.counts.expectedIsolates) {
             summary.push(`Note: ${this.fastaValidation.counts.expectedIsolates.toLocaleString("en-US")} isolates were expected based on the total number of
                sequences (${this.fastaValidation.counts.totalSequences}) and segments (${this.fastaValidation.segments.size}).`);
+         }
+
+         if (this.fastaValidation.segmentAliases.size > 0) {
+            const aliases = Array.from(this.fastaValidation.segmentAliases.keys());
+            summary.push(`The following segment name(s) will be normalized: ${this.formatArrayAsDelimitedList(aliases)}`);
          }
 
          // Convert the summary array to an unordered list.
@@ -1067,7 +1082,7 @@ define([
 
             let segments = [];
 
-            FluSegments.forEach(segment_ => {
+            StandardSegments.forEach(segment_ => {
                if (segmentMask & SegmentMask[segment_]) { segments.push(segment_); }
             })
 
@@ -1469,6 +1484,25 @@ define([
          })
 
          return result;
+      },
+
+      // Normalize an accepted segment name as a standard segment name.
+      normalizeSegment: function (segment_) {
+
+         segment_ = segment_.toUpperCase();
+
+         switch (segment_) {
+            case "M1":
+            case "M2":
+            case "MP":
+               return "M";
+            case "NS1":
+            case "NS2":
+            case "NEP":
+               return "NS";
+            default:
+               return segment_;
+         }
       },
 
       onReset: function () {
@@ -1996,9 +2030,14 @@ define([
                ? null
                : (this.safeTrim(segMatch[1])).toUpperCase();
 
-            if (!segment || !FluSegments.includes(segment)) {
+            if (!segment || !AcceptedSegments.includes(segment)) {
                this.fastaValidation.counts.invalidSegments += 1;
                segment = null; // For easier comparison later on.
+            }
+
+            // Keep track of non-standard segment aliases.
+            if (SegmentAliases.includes(segment)) {
+               this.fastaValidation.segmentAliases.add(segment);
             }
 
             // Look for a date.
@@ -2017,6 +2056,9 @@ define([
                this.fastaValidation.counts.invalidSequences += 1;
                continue;
             }
+
+            // Normalize the segment name.
+            segment = this.normalizeSegment(segment);
 
             // This header is valid.
             this.fastaValidation.counts.validSequences += 1;
