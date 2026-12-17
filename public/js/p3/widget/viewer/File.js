@@ -1,12 +1,13 @@
 define([
   'dojo/_base/declare', 'dijit/layout/BorderContainer', 'dojo/on', "dojo/_base/lang",
   'dojo/dom-class', 'dijit/layout/ContentPane', 'dojo/dom-construct', 'dojo/dom-style',
-  '../formatter', '../../WorkspaceManager', 'dojo/_base/Deferred', 'dojo/dom-attr', 'dojo/_base/array', '../../auth/authHeaders'
+  '../formatter', '../../WorkspaceManager', 'dojo/_base/Deferred', 'dojo/dom-attr', 'dojo/_base/array', '../../auth/authHeaders',
+  '../../util/subspeciesReport'
 ], function (
   declare, BorderContainer, on, lang,
   domClass, ContentPane, domConstruct, domStyle,
   formatter, WS, Deferred, domAttr, array,
-  authHeader) {
+  authHeader, subspeciesReport) {
   return declare([BorderContainer], {
     baseClass: 'FileViewer',
     disabled: false,
@@ -127,65 +128,88 @@ define([
         return;
       }
 
-      if (this.file && this.file.metadata) {
-        if (this.viewable) {
-          this.viewSubHeader.set('content', this.formatFileMetaData(false));
-          // Set cookie for workspace load
-          this.authorize().then(lang.hitch(this, function () {
-            // Encode filepath to handle special characters like #, ?, &, etc.
-            var encodedPath = this.filepath.split('/').map(function(component, index) {
-              // Keep first component (empty string before leading /) and username unencoded
-              if (index <= 1) return component;
-              return encodeURIComponent(component);
-            }).join('/');
-            const docURL = window.App.workspaceDownloadAPI + "/view" + encodedPath;
-            // Create a spinner div
-            const spinner = domConstruct.create("div", {
-              className: "spinner",
-              innerHTML: "Loading..."
-            });
-
-            // Style the spinner (you can customize this or use a CSS class)
-            domStyle.set(spinner, {
-              position: "absolute",
-              fontSize: "2.5em",
-              top: "50%",
-              left: "50%",
-              transform: "translate(-50%, -50%)",
-              zIndex: 10,
-              backgroundColor: "white",
-              padding: "10px",
-              borderRadius: "4px"
-            });
-            var iframe = domConstruct.create('iframe', { style: 'width:100%;height:100%' });
-            domConstruct.empty(this.viewer.containerNode);
-            domStyle.set(this.viewer.containerNode, 'overflow', 'hidden');
-            domConstruct.place(spinner, this.viewer.containerNode);
-            domConstruct.place(iframe, this.viewer.containerNode);
-
-            iframe.onload = function () {
-              /*
-              var nodes = iframe.contentWindow.document.getElementsByTagName("a")
-              var i = 0
-              while (i < nodes.length) {
-                var n = nodes.item(i)
-                console.log("modify", n.target, n)
-                //n.target = "_parent";
-                i++
-              }
-              */
-              domConstruct.destroy(spinner);
-
-            }
-            iframe.src = docURL;
-
-          }), function () {
-            console.log("Cookie auth failure");
-          });
-        } else {
-          this.viewSubHeader.set('content', this.formatFileMetaData(true));
-        }
+      if (!this.viewable) {
+        this.viewSubHeader.set('content', this.formatFileMetaData(true));
+        return;
       }
+      var file = this.file;
+      var filepath = this.filepath;
+      if (file.metadata.type === 'html' && /_classification_report\.html$/i.test(file.metadata.name)) {
+        this.previewSubspeciesReport(file, filepath);
+        return;
+      }
+      this.previewFile(file, filepath);
+    },
+
+    previewSubspeciesReport: function (file, filepath) {
+      var header = domConstruct.create('h3', { className: 'section-title-plain close2x pull-left' });
+      header.textContent = 'html file: ' + file.metadata.name;
+      this.viewSubHeader.set('content', header);
+      domStyle.set(this.viewer.containerNode, 'overflow', 'auto');
+      this.viewer.set('content', 'Loading...');
+      var showError = lang.hitch(this, function () {
+        if (!this._destroyed && this.file === file && this.filepath === filepath) {
+          this.viewer.set('content', 'Unable to load report.');
+        }
+      });
+      WS.getObject(filepath, false).then(lang.hitch(this, function (object) {
+        if (this._destroyed || this.file !== file || this.filepath !== filepath) {
+          return;
+        }
+        if (!object || typeof object.data !== 'string') {
+          showError();
+          return;
+        }
+        var report = subspeciesReport.render(object.data, object.metadata.path, this.ownerDocument);
+        if (report) {
+          this.viewer.set('content', report);
+        } else {
+          this.previewFile(file, filepath);
+        }
+      }), showError);
+    },
+
+    previewFile: function (file, filepath) {
+      this.viewSubHeader.set('content', this.formatFileMetaData(false));
+      // Set cookie for workspace load
+      this.authorize().then(lang.hitch(this, function () {
+        if (this._destroyed || this.file !== file || this.filepath !== filepath) {
+          return;
+        }
+        // Encode filepath to handle special characters like #, ?, &, etc.
+        var encodedPath = filepath.split('/').map(function (component, index) {
+          // Keep first component (empty string before leading /) and username unencoded
+          if (index <= 1) return component;
+          return encodeURIComponent(component);
+        }).join('/');
+        const docURL = window.App.workspaceDownloadAPI + '/view' + encodedPath;
+        const spinner = domConstruct.create('div', {
+          className: 'spinner',
+          innerHTML: 'Loading...'
+        });
+        domStyle.set(spinner, {
+          position: 'absolute',
+          fontSize: '2.5em',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          zIndex: 10,
+          backgroundColor: 'white',
+          padding: '10px',
+          borderRadius: '4px'
+        });
+        var iframe = domConstruct.create('iframe', { style: 'width:100%;height:100%' });
+        domConstruct.empty(this.viewer.containerNode);
+        domStyle.set(this.viewer.containerNode, 'overflow', 'hidden');
+        domConstruct.place(spinner, this.viewer.containerNode);
+        domConstruct.place(iframe, this.viewer.containerNode);
+        iframe.onload = function () {
+          domConstruct.destroy(spinner);
+        };
+        iframe.src = docURL;
+      }), function () {
+        console.log('Cookie auth failure');
+      });
     }
   });
 });
