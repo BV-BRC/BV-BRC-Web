@@ -15,7 +15,7 @@
   "dependencies": {
     "auspice": "^2.68.0",
     "axios": "^1.18.0",
-    "body-parser": "^1.20.6",
+    "body-parser": "^1.20.9",
     "braces": "^3.0.3",
     "cookie-parser": "~1.4.6",
     "cytoscape": "^3.2.4",
