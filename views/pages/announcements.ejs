@@ -1,4 +1,6 @@
 <!DOCTYPE html>
+<%# The docs site comes from the docsServiceURL setting, so an alpha deployment links to its own docs. %>
+<% var docsBase = String((request && request.applicationOptions && request.applicationOptions.docsServiceURL) || 'https://www.bv-brc.org/docs/').replace(/\/+$/, ''); %>
 <html lang="en">
 	<head>
         <title>News &amp; Announcements | BV-BRC</title>
@@ -14,7 +16,7 @@
                             <h1 id="news-and-announcements">News &amp; Announcements</h1>
                             <h3>2021</h3>
                             <p>
-                                <a href="https://www.bv-brc.org/docs/news/2021/20211222-bv-brc-beta-release.html">BV-BRC Beta Release</a><br>
+                                <a href="<%= docsBase %>/news/2021/20211222-bv-brc-beta-release.html">BV-BRC Beta Release</a><br>
                                 The Bacterial and Viral Bioinformatic Resource Center (BV-BRC) has released its new Beta website for researchers to use.<br>
                             <br>
                             </p>
