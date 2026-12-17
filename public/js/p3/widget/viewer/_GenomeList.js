@@ -7,7 +7,8 @@ define([
   '../AMRPanelGridContainer', '../SubsystemGridContainer', '../SurveillanceGridContainer', '../SerologyGridContainer', '../SFVTGridContainer',
   '../SequenceGridContainer',
   /* '../StrainGridContainer', '../StrainGridContainer_Orthomyxoviridae', '../StrainGridContainer_Bunyavirales', */
-  '../EpitopeGridContainer', '../../util/PathJoin', '../../util/QueryToEnglish', 'dijit/Dialog', '../../auth/authHeaders'
+  '../EpitopeGridContainer', '../../util/PathJoin', '../../util/QueryToEnglish', 'dijit/Dialog', '../../auth/authHeaders',
+  '../../util/rqlValue'
 ], function (
   declare, TabViewerBase, on, lang, xhr,
   ContentPane, Topic, domConstruct,
@@ -18,7 +19,7 @@ define([
   SequenceGridContainer,
   /* StrainGridContainer, StrainGridContainer_Orthomyxoviridae, StrainGridContainer_Bunyavirales, */
   EpitopeGridContainer, PathJoin, QueryToEnglish, Dialog,
-  authHeader) {
+  authHeader, rqlValue) {
   return declare([TabViewerBase], {
     totalGenomes: 0,
     perspectiveLabel: 'Genome List View',
@@ -131,7 +132,7 @@ define([
         case 'interactions':
           if (this.state.genome_ids) {
             var genome_ids = this.state.genome_ids;
-            var searchStr = (genome_ids.length > 0) ? 'or(in(genome_id_a,(' + genome_ids.join(',') + ')),in(genome_id_b,(' + genome_ids.join(',') + ')))' : 'eq(genome_id_a,NONE)';
+            var searchStr = (genome_ids.length > 0) ? 'or(in(genome_id_a,(' + genome_ids.map(rqlValue.encode).join(',') + ')),in(genome_id_b,(' + genome_ids.map(rqlValue.encode).join(',') + ')))' : 'eq(genome_id_a,NONE)';
             activeTab.set('state', lang.mixin({}, this.state, {
               search: searchStr
             }));

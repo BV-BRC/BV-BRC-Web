@@ -68,12 +68,10 @@
                 </div>
                 <br>
                 <div class="appsublabel">Choose fasta file or genomes for the tree.</div>
-                <div class="appRow">
-                  <div style="width:100%;display:inline-block;">
-                    <div class="appsublabel" style="display:inline-block;">Send to Selected Genomes</div>  <i data-dojo-attach-point="submit_selected_libs_validation_message"></i>
-                    <div style="width:40%; display:inline-block;"></div>
-                    <i data-dojo-attach-event="click:onAddInputs" class="fa icon-arrow-circle-o-right fa-lg"></i>
-                  </div>
+                <div class="appRow addLibraryRow">
+                  <span class="appsublabel addLibraryLabel">Send to Selected Genomes</span>
+                  <span class="addLibraryMessage" data-dojo-attach-point="submit_selected_libs_validation_message"></span>
+                  <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddInputs" class="app-btn primaryButton" title="Add to Selected Genomes">Add</button>
                 </div>
               </div>
               <div class="dijitHidden">
@@ -111,7 +109,7 @@
                   <i class="fa icon-question-circle fa"></i>
                 </div>
                 <br>
-                <div class="appsublabel">Place genome groups and FASTA files here using the arrow button.</div>
+                <div class="appsublabel">Place genome groups and FASTA files here using the Add button.</div>
               </div>
               <div class="appRow libraryTableRow" style="width:100%; margin-top:10px; text-align: center;">
                 <table class="librarytable genome-table" frame="box" data-dojo-attach-point="genomeTable"
@@ -133,12 +131,12 @@
             <i class="fa icon-info-circle fa" title="click to open info dialog"></i>
           </div>
         </div>
-        <div class="appRow">
-          <label class="subSectionLabel">Alignment Parameters</label>
-        </div>
-        <div class="appRow">
-          <label class="paramlabel">Trim Ends of Alignment Threshold</label><br>
-          <select data-dojo-type="dijit/form/Select" name="trim_threshold" class="smallInput" data-dojo-attach-point="trim_threshold" required="true">
+        <!-- Two settings to a row, as on Tn-Seq: the alignment thresholds,
+             then the tree method and its model. -->
+        <div class="appRow fieldPair">
+          <div>
+            <label class="paramlabel">Trim Ends of Alignment Threshold</label><br>
+            <select data-dojo-type="dijit/form/Select" name="trim_threshold" class="smallInput" data-dojo-attach-point="trim_threshold" required="true">
             <option value="0">0</option>
             <option value=".1">0.1</option>
             <option value=".2">0.2</option>
@@ -150,11 +148,11 @@
             <option value=".8">0.8</option>
             <option value=".9">0.9</option>
             <option value="1.0">1.0</option>
-          </select>
-        </div>
-        <div class="appRow">
-          <label class="paramlabel">Remove Gappy Sequences Threshold</label><br>
-          <select data-dojo-type="dijit/form/Select" name="gap_threshold" class="smallInput" data-dojo-attach-point="gap_threshold" required="true">
+            </select>
+          </div>
+          <div>
+            <label class="paramlabel">Remove Gappy Sequences Threshold</label><br>
+            <select data-dojo-type="dijit/form/Select" name="gap_threshold" class="smallInput" data-dojo-attach-point="gap_threshold" required="true">
             <option value="0">0</option>
             <option value=".1">0.1</option>
             <option value=".2">0.2</option>
@@ -166,23 +164,22 @@
             <option value=".8">0.8</option>
             <option value=".9">0.9</option>
             <option value="1.0">1.0</option>
-          </select>
+            </select>
+          </div>
         </div>
-        <div class="appRow">
-          <label class="subSectionLabel">Tree Parameters</label>
-        </div>
-        <div class="appRow">
-          <label class="paramlabel">Tree Method</label><br>
-          <input type="radio" data-dojo-type="dijit/form/RadioButton" data-dojo-attach-point="recipeRAxML" name="recipe" value="RAxML" checked />
-          <label for="radio1">RAxML</label>
-          <input type="radio" data-dojo-type="dijit/form/RadioButton" data-dojo-attach-point="recipePhyML" name="recipe" value="PhyML" />
-          <label for="radio2">PhyML</label>
-          <input type="radio" data-dojo-type="dijit/form/RadioButton" data-dojo-attach-point="recipeFastTree" name="recipe" value="FastTree" />
-          <label for="radio2">FastTree</label>
-        </div>
-        <div class="appRow">
-          <label class="paramlabel">Model</label><br>
-          <select data-dojo-type="dijit/form/Select" name="substitution_model" class="smallInput" data-dojo-attach-point="substitution_model" required="true">
+        <div class="appRow fieldPair">
+          <div>
+            <label class="paramlabel">Tree Method</label><br>
+            <input type="radio" data-dojo-type="dijit/form/RadioButton" data-dojo-attach-point="recipeRAxML" name="recipe" value="RAxML" checked />
+            <label for="radio1">RAxML</label>
+            <input type="radio" data-dojo-type="dijit/form/RadioButton" data-dojo-attach-point="recipePhyML" name="recipe" value="PhyML" />
+            <label for="radio2">PhyML</label>
+            <input type="radio" data-dojo-type="dijit/form/RadioButton" data-dojo-attach-point="recipeFastTree" name="recipe" value="FastTree" />
+            <label for="radio2">FastTree</label>
+          </div>
+          <div>
+            <label class="paramlabel">Model</label><br>
+            <select data-dojo-type="dijit/form/Select" name="substitution_model" class="smallInput" data-dojo-attach-point="substitution_model" required="true">
             <option value="GTR">GTR</option>
             <option value="TN93">TN93</option>
             <option value="HKY85">HKY85</option>
@@ -190,7 +187,8 @@
             <option value="F81">F81</option>
             <option value="K80">K80</option>
             <option value="JC69">JC69</option>
-          </select>
+            </select>
+          </div>
         </div>
         <div class="appRow">
           <label class="paramlabel">Output Folder</label><br>
@@ -211,48 +209,14 @@
         </div>
       </div>
       <div id="settingsBox" class="appBox appShadow" style="display:none;" data-dojo-attach-point="advancedOptions">
-        <table>
-          <tr>
-            <td>
-              <div class="headerrow">
-                <div style="width:85%;display:inline-block;">
-                  <label class="appBoxLabel">Metadata Table</label>
-                </div>
-                <br>
-                <div class="appsublabel">These fields will appear as options in the phyloxml visualization</div>
-              </div>
-            </td>
-            <td>
-
-            </td>
-            <td rowspan="2">
-              <div>
-                <label class="paramlabel">Metadata Table:</label>
-              </div>
-              <div class="left half">
-                <table class="librarytable" frame="box" data-dojo-attach-point="metadataTableBody" style='width:330px;'>
-                    <tbody data-dojo-attach-point="metadataTableBody"></tbody>
-                </table>
-              </div>
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <label class="paramlabel">Metadata Fields:</label>
-              <div name="metadata_selector" class="medInput">
-                <select data-dojo-attach-point="metadata_selector"
-                  data-dojo-type="dijit/form/Select" name="metadata_selector" required="false" data-dojo-attach-event="onChange:checkMoreOptions">
-                </select>
-              </div>
-            </td>
-            <td>
-              <div style="width:17px; display:inline-block;">
-                <i data-dojo-attach-event="click:onAddMetadata" class="fa icon-arrow-circle-o-right fa-lg"></i>
-              </div>
-            </td>
-            <td></td>
-          </tr>
-        </table>
+        <div class="headerrow">
+          <label class="appBoxLabel">Metadata Fields</label>
+          <br>
+          <div class="appsublabel">These fields will appear as options in the phyloxml visualization. Pick a field and use the arrows, or double-click it.</div>
+        </div>
+        <div class="appRow">
+          <div data-dojo-type="p3/widget/app/MetadataFieldPicker" data-dojo-attach-point="metadataPicker"></div>
+        </div>
       </div>
     </div>
   </div>

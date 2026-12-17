@@ -4,15 +4,15 @@ define([
   'dojo/topic', 'dojo/query', 'dojo/dom-style',
   'dojox/charting/Chart2D', 'dojox/charting/plot2d/Pie',
   '../DataAPI',
-  './SummaryWidget', './PATRICTheme'
+  './SummaryWidget', './PATRICTheme',
+  '../util/rqlValue'
 ], function (
   declare, lang,
   domConstruct,
   Topic, domQuery, domStyle,
   Chart2D, Pie,
   DataAPI,
-  SummaryWidget, Theme
-) {
+  SummaryWidget, Theme, rqlValue) {
 
   var categoryName = {
     host_group: 'Host',
@@ -63,7 +63,7 @@ define([
               categories.push({
                 label: label,
                 count: val,
-                link: `#view_tab=genomes&filter=eq(${cat},${encodeURIComponent(label)})`
+                link: `#view_tab=genomes&filter=eq(${cat},${rqlValue(label)})`
               });
             }
             others.count += val;
@@ -87,7 +87,7 @@ define([
             if (categories.length < 4) {
               categories.push({
                 text: `${label} (${val})`,
-                link: `#view_tab=genomes&filter=eq(${cat},${encodeURIComponent(label)})`,
+                link: `#view_tab=genomes&filter=eq(${cat},${rqlValue(label)})`,
                 x: label,
                 y: val
               });

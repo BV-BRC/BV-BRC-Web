@@ -1,8 +1,8 @@
 'use strict';
 
-define(['./fullCollectionDatePattern'], function (fullCollectionDatePattern) {
+define(['./fullCollectionDatePattern', './rqlValue'], function (fullCollectionDatePattern, rqlValue) {
   const alias = 'fullCollectionDate';
-  const encodedPattern = encodeURIComponent(fullCollectionDatePattern);
+  const encodedPattern = rqlValue.encode(fullCollectionDatePattern);
   const clause = 'eq(collection_date,' + encodedPattern + ')';
   const queryTokens = new RegExp('(?:eq\\(collection_date,' + encodedPattern
     + '\\)|fullCollectionDate(?:\\(\\))?)(?=$|[,)&])|([\\w]*)\\(|\\)', 'g');

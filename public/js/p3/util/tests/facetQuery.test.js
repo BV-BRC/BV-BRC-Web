@@ -90,4 +90,36 @@ describe('facetRequests', () => {
     const reqs = F.facetRequests('q', { collection_year: YEAR }, [], ['collection_year']);
     expect(reqs).toEqual([{ query: 'q', fields: ['collection_year'] }]);
   });
+
+describe('keywordClause: what the keyword box may send', () => {
+  const k = (v) => F.keywordClause(v);
+
+  test('THE POINT: text the API would reject with a 400 is cleaned, not sent', () => {
+    expect(decodeURIComponent(k('[x] a:b coli~'))).toBe('keyword(x a b coli)');
+    expect(decodeURIComponent(k('coli AND'))).toBe('keyword(coli)');
+    expect(decodeURIComponent(k('OR'))).toBe('');
+    expect(decodeURIComponent(k('kinase (EC'))).toBe('keyword(kinase EC)');
+  });
+
+  test('a leading minus does not turn into an exclusion of everything', () => {
+    expect(decodeURIComponent(k('-coli'))).toBe('keyword(coli)');
+  });
+
+  test('wildcards keep working: * and ? go out as %2A and %3F', () => {
+    expect(k('esch*')).toBe('keyword(esch%2A)');
+    expect(k('*coli')).toBe('keyword(%2Acoli)');
+    expect(k('c?li')).toBe('keyword(c%3Fli)');
+  });
+
+  test('a quoted phrase is kept; an unbalanced quote is not', () => {
+    expect(decodeURIComponent(k('"E. coli"'))).toBe('keyword("E. coli")');
+    expect(decodeURIComponent(k('"E. coli'))).toBe('keyword(E. coli)');
+  });
+
+  test('nothing left means no clause at all, so the filter never contains keyword()', () => {
+    expect(k('')).toBe('');
+    expect(F.buildFilter({}, ['[]', '~'])).toBe('');
+    expect(F.buildFilter({}, ['[]', 'coli'])).toBe('keyword(coli)');
+  });
+});
 });

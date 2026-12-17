@@ -135,6 +135,7 @@ define([
 
         rankParts.forEach(function (qPart) {
           _self.rankAttrs.forEach(function (item) {
+            // rql-reviewed: constructorRQL is not used (the selector queries Solr through constructorSOLR); not worth changing
             extraSearch.push('eq(' + item + ',"' + qPart + '")');
           });
         });
@@ -142,10 +143,12 @@ define([
         queryParts.forEach(function (qPart) {
           _self.intAttrs.forEach(function (item) {
             if (!isNaN(qPart) && qPart) { // only if its a number
+              // rql-reviewed: dead constructorRQL path, and only a number gets here
               extraSearch.push('eq(' + item + ',' + qPart + ')');
             }
           });
           _self.subStringAttrs.forEach(function (item) {
+            // rql-reviewed: dead constructorRQL path (see above)
             extraSearch.push('eq(' + item + ',' + qPart + ')'); // for this attribute value an exact match valued more
             extraSearch.push('eq(' + item + ',*' + qPart + '*)');
           });

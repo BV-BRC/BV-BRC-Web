@@ -114,12 +114,18 @@ define([
       // server would refuse as too broad.
       const dataType = activeTab.dataModel;
       if (dataType && activeQueryState.search) {
-        // Prefer the server's own answer when it is reachable. /fields
-        // reports `filterable` per field (BV-BRC-API#287), which is the
-        // distinction the static table encodes by hand. Fire-and-forget:
-        // this call is synchronous, and /fields 404s on production, so
-        // the table is what the current query uses either way.
-        genomeContextQuery.refreshFilterableFields(dataType);
+        // Which fields the collection can filter on comes from the Data
+        // API's /<collection>/fields (`filterable`, BV-BRC-API#287). The
+        // first time a collection is needed it is fetched, and this runs
+        // again when it arrives; every later call is synchronous.
+        if (!genomeContextQuery.isSettled(dataType)) {
+          const viewer = this;
+          const stateAtCall = this.state;
+          genomeContextQuery.load(dataType).then(function () {
+            if (viewer.state === stateAtCall) { viewer.setActivePanelState(); }
+          });
+          return;
+        }
         const retargeted = genomeContextQuery(activeQueryState.search, dataType);
         activeQueryState.search = retargeted.query;
         if (retargeted.dropped.length) {

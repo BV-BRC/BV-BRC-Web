@@ -19,7 +19,7 @@ define([
     data: [],
     columns: [
       selector({label: selector({unidable: true})}),
-      {label: 'Genbank Accession', field: 'genbank_accessions'},
+      {label: 'Accession', field: 'genbank_accessions'},
       {label: 'Strain', field: 'strain'},
       {label: 'Metadata', field: 'metadata'},
       {label: 'Group', field: 'group'},

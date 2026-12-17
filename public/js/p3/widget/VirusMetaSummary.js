@@ -6,6 +6,7 @@ define([
   'dojox/charting/Chart2D', 'dojox/charting/action2d/MoveSlice', 'dojox/charting/plot2d/Pie',
   'dojox/charting/action2d/Tooltip', 'dojo/fx/easing',
   '../util/PathJoin', './SummaryWidget', './PATRICTheme',
+  '../util/rqlValue'
 ], function (
   declare, lang,
   on, All, when, domClass, domConstruct, xhr,
@@ -13,8 +14,7 @@ define([
   WidgetBase, ContentPane,
   Chart2D, MoveSlice, Pie,
   ChartTooltip, easing,
-  PathJoin, SummaryWidget, Theme,
-) {
+  PathJoin, SummaryWidget, Theme, rqlValue) {
 
   var categoryName = {
     family: 'Family',
@@ -66,7 +66,7 @@ define([
               categories.push({
                 label: d,
                 count: results[0][cat][d],
-                link: '#view_tab=genomes&filter=eq(' + cat + ',' + encodeURIComponent(d) + ')'
+                link: '#view_tab=genomes&filter=eq(' + cat + ',' + rqlValue(d) + ')'
               });
             }
             others.count += results[0][cat][d];
@@ -90,7 +90,7 @@ define([
             if (categories.length < 4) {
               categories.push({
                 text: val + ' (' + m[val] + ')',
-                link: '#view_tab=genomes&filter=eq(' + cat + ',' + encodeURIComponent(val) + ')',
+                link: '#view_tab=genomes&filter=eq(' + cat + ',' + rqlValue(val) + ')',
                 x: val,
                 y: m[val]
               });

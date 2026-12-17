@@ -2,13 +2,14 @@ define([
   'dojo/_base/declare', 'dojo/_base/lang', 'dojo/_base/Deferred',
   'dojo/request', 'dojo/when', 'dojo/Stateful', 'dojo/topic', 'dojo/promise/all',
   'dojo/store/Memory', 'dojo/store/util/QueryResults',
-  './ArrangeableMemoryStore', '../auth/authHeaders'
+  './ArrangeableMemoryStore', '../auth/authHeaders',
+  '../util/rqlValue'
 ], function (
   declare, lang, Deferred,
   request, when, Stateful, Topic, All,
   Memory, QueryResults,
   ArrangeableMemoryStore,
-  authHeader) {
+  authHeader, rqlValue) {
 
   var tgState = {
     comparisonIds: [],
@@ -182,7 +183,8 @@ define([
       var range = '';
       if (keyword && keyword.length > 0)
       {
-        range += '&keyword(' + encodeURIComponent(keyword) + ')';
+        var kw = rqlValue.keyword(keyword, { wildcards: true });
+        if (kw) range += '&keyword(' + kw + ')';
       }
 
       if (uf > 0 && df < 0)

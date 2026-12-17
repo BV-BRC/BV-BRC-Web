@@ -21,7 +21,7 @@ function loadAmd(rel, deps) {
 const TextInputEncoder = loadAmd('widget/search/TextInputEncoder.js');
 const rqlValue = loadAmd('util/rqlValue.js');
 const pattern = loadAmd('util/fullCollectionDatePattern.js');
-const irdSequenceQuery = loadAmd('util/irdSequenceQuery.js', [TextInputEncoder, pattern]);
+const irdSequenceQuery = loadAmd('util/irdSequenceQuery.js', [pattern, rqlValue]);
 const irdSearchRunner = loadAmd('util/irdSearchRunner.js', [irdSequenceQuery]);
 
 const lang = {
@@ -191,11 +191,11 @@ describe('IrdSequenceSearch submit', () => {
     expect(w.messageNode.textContent).toBe('No genomes contain those accessions.');
   });
 
-  test('the count request is the built query plus limit(1)', async () => {
+  test('the count request is the built query plus a one-field select and limit(1)', async () => {
     const { w, calls, published } = makeSearch(H5, () => ({ data: [], range: 'items 0-0/5' }));
     await w.onSubmit();
     const built = irdSequenceQuery.buildQuery(H5);
-    expect(calls[0]).toEqual({ collection: built.collection, body: built.query + '&limit(1)' });
+    expect(calls[0]).toEqual({ collection: built.collection, body: built.query + '&select(' + { genome: 'genome_id', genome_sequence: 'sequence_id', genome_feature: 'feature_id' }[built.collection] + ')&limit(1)' });
     expect(published[0].msg.href.split('#')[0]).toBe('/ird/results/segment/?' + built.query);
   });
 });
