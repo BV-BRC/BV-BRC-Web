@@ -3,14 +3,14 @@ define([
   'dojo/store/JsonRest', 'dojo/dom-construct', 'dijit/TooltipDialog',
   'dojo/on', 'dijit/popup', 'dojo/_base/lang', 'dojo/dom-construct',
   'dijit/form/CheckBox', 'dojo/string', 'dojo/when', 'dijit/form/_AutoCompleterMixin',
-  '../util/PathJoin', 'dojo/request', 'dojo/store/Memory'
+  '../util/PathJoin', 'dojo/request', 'dojo/store/Memory', '../auth/authHeaders', '../util/selectorQuery'
 ], function (
   FilteringSelect, declare,
   Store, domConstr, TooltipDialog,
   on, popup, lang, domConstr, Checkbox,
   string, when, AutoCompleterMixin,
-  PathJoin, request, Memory
-) {
+  PathJoin, request, Memory,
+  authHeader, selectorQuery) {
 
   return declare([FilteringSelect, AutoCompleterMixin], {
     apiServiceUrl: window.App.dataServiceURL,
@@ -34,7 +34,7 @@ define([
       this.apiStore = new Store({
         target: PathJoin(this.apiServiceUrl, 'protein_structure') + '/',
         idProperty: 'pdb_id',
-        headers: { accept: 'application/json', Authorization: (window.App.authorizationToken || '') }
+        headers: { accept: 'application/json', Authorization: authHeader() }
       });
       // Fancy footwork for modified api query
       var api_query = this.apiStore.query;
@@ -46,16 +46,17 @@ define([
 
         if (query[_self.searchAttr] && query[_self.searchAttr] != '') {
 
-          // strip the non-alphanumeric characters from the query string
-          searchAttrStripped = query[_self.searchAttr].toString().toUpperCase() + '*';
-          // unfooling the highlighting `~!@#$%^&*()_|+\-=?;:'",<>\s]/g, ''), '*');
-
+          // UPPER-CASE prefix pattern, white space out, strictly encoded (util/selectorQuery.js)
+          searchAttrStripped = selectorQuery.prefixPattern(query[_self.searchAttr].toString());
+          if (!searchAttrStripped) {
+            return [];
+          }
 
           if (_self.extraSearch) {
             var components = ['eq(' + _self.searchAttr + ',' + searchAttrStripped + ')'];
-            _self.extraSearch.forEach(lang.hitch(this, function (attr) {
-              components.push('eq(' + attr, searchAttrStripped + ')');
-            }));
+            _self.extraSearch.forEach(function (attr) {
+              components.push('eq(' + attr + ',' + searchAttrStripped + ')');
+            });
             q = '?or(' + components.join(',') + ')';
           }
           else {

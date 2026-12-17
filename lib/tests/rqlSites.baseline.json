@@ -1,0 +1,5 @@
+{
+  "_about": "Sites that build RQL without rql-value encoding, as of the last --update-baseline. This list should only shrink. See scripts/audit-rql-values.js.",
+  "sites": {},
+  "unknownOperators": {}
+}

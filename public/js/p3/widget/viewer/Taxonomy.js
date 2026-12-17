@@ -2,13 +2,14 @@ define([
   'dojo/_base/declare', 'dojo/_base/Deferred', 'dojo/request', 'dojo/_base/lang', 'dojo/topic',
   'dojo/dom-construct',
   './_GenomeList', '../Phylogeny', '../../util/PathJoin', '../../store/SFVTViruses',
-  '../TaxonomyTreeGridContainer', '../TaxonomyOverview', '../../util/QueryToEnglish', '../PhylogenyVirus'
+  '../TaxonomyTreeGridContainer', '../TaxonomyOverview', '../../util/QueryToEnglish', '../PhylogenyVirus', '../../auth/authHeaders',
+  '../../util/rqlValue'
 ], function (
   declare, Deferred, xhr, lang, Topic,
   domConstruct,
   GenomeList, Phylogeny, PathJoin, SFVTViruses,
-  TaxonomyTreeGrid, TaxonomyOverview, QueryToEnglish, PhylogenyVirus
-) {
+  TaxonomyTreeGrid, TaxonomyOverview, QueryToEnglish, PhylogenyVirus,
+  authHeader, rqlValue) {
   return declare([GenomeList], {
     params: null,
     taxon_id: '',
@@ -152,6 +153,7 @@ define([
       //   this.viewer.removeChild(this.strains);
       // }
 
+      /* Temporarily hide the Strains tabs.
       if (taxonomy.lineage_names.includes('Orthomyxoviridae')) {
         this.viewer.addChild(this.strains_orthomyxoviridae, 3);
       } else if (taxonomy.lineage_names.includes('Bunyaviricetes')) {
@@ -159,6 +161,7 @@ define([
       } else {
         this.viewer.removeChild(this.strains || this.strains_orthomyxoviridae || this.strains_bunyavirales);
       }
+      */
 
       // switch tab configuration & view context
       if (taxonomy.lineage_names.includes('Bacteria') && this.context === 'virus') {
@@ -192,9 +195,9 @@ define([
             accept: 'application/json',
             'content-type': 'application/rqlquery+x-www-form-urlencoded',
             'X-Requested-With': null,
-            Authorization: (window.App.authorizationToken || '')
+            Authorization: authHeader()
           },
-          data: 'eq(taxon_name,' + taxon_id_or_name + ')&in(taxon_rank,(genus,species))&select(taxon_id,taxon_name,taxon_rank)&limit(1)',
+          data: 'eq(taxon_name,' + rqlValue(taxon_id_or_name) + ')&in(taxon_rank,(genus,species))&select(taxon_id,taxon_name,taxon_rank)&limit(1)',
           handleAs: 'json'
         }).then(function (data) {
           if (data.length == 0) {
@@ -324,9 +327,9 @@ define([
           break;
         case 'surveillance':
         case 'serology':
-        case 'strains':
-        case 'strains_orthomyxoviridae':
-        case 'strains_bunyavirales':
+        // case 'strains':
+        // case 'strains_orthomyxoviridae':
+        // case 'strains_bunyavirales':
         case 'epitope':
         case 'experiments':
           activeTab.set('state', lang.mixin({}, this.state, {
@@ -509,7 +512,7 @@ define([
           accept: 'application/json',
           'content-type': 'application/rqlquery+x-www-form-urlencoded',
           'X-Requested-With': null,
-          Authorization: (window.App.authorizationToken || '')
+          Authorization: authHeader()
         },
         data: 'in(taxon_id,(' + taxonIds.join(',') + '))&select(taxon_id,lineage_ids)&limit(2000)',
         handleAs: 'json'

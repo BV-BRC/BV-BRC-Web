@@ -5,9 +5,11 @@ define([
   'rql/parser', './FilteredValueButton', 'dojo/query', 'dojo/_base/Deferred',
   'dojo/data/ObjectStore', 'dojo/store/Memory', 'dojox/form/CheckedMultiSelect',
   'dijit/form/DropDownButton', 'dijit/DropDownMenu',
-  'dijit/Dialog', 'dijit/form/Button', 'dijit/form/CheckBox', 'dijit/form/Select', './AdvancedSearchRowForm',
+  'dijit/Dialog', 'dijit/form/Button', 'dijit/form/CheckBox', 'dijit/form/RadioButton', './AdvancedSearchRowForm',
   'dijit/focus', '../util/PathJoin', '../util/constructMetadataName',
-  'dojo/debounce'
+  'dojo/debounce', '../auth/authHeaders', '../util/dateRangeWithinQuery', '../util/joinTooBroad',
+  '../util/facetQuery',
+  '../util/rqlValue'
 ], function (
   declare, ContainerActionBar, lang,
   domConstruct, domGeometry, domStyle, domClass,
@@ -15,14 +17,18 @@ define([
   RQLParser, FilteredValueButton, Query, Deferred,
   ObjectStore, Memory, CheckedMultiSelect,
   DropDownButton, DropDownMenu,
-  Dialog, Button, CheckBox, Select, AdvancedSearchRowForm,
+  Dialog, Button, CheckBox, RadioButton, AdvancedSearchRowForm,
   focusUtil, PathJoin, constructMetadataName,
-  debounce
+  debounce, authHeader, dateRangeWithinQuery, joinTooBroad,
+  facetQuery,
+  rqlValue
 ) {
 
   function sortByLabel(firstEl, secondEl) {
     return (firstEl['label'] < secondEl['label']) ? -1 : (firstEl['label'] > secondEl['label'] ? 1 : 0)
   }
+
+  const keywordClause = facetQuery.keywordClause;
 
   function parseFacetCounts(facets) {
     const out = {};
@@ -181,6 +187,14 @@ define([
         this._set('filter', state.hashParams.filter);
       }
 
+      // No filter in the URL means nothing is selected. Without this, selections survive
+      // from an earlier state: a viewer's tabs are created with the page-load state, so a
+      // Sequences tab first shown after a Genomes-tab filter kept collection_year (not a
+      // genome_sequence field) and sent it with the next click, a 400.
+      if (!(state.hashParams && state.hashParams.filter) || state.hashParams.filter === 'false') {
+        this._filter = {};
+      }
+
       this.keywordSearch.set('value', (parsedFilter && parsedFilter.keywords && parsedFilter.keywords.length > 0) ? parsedFilter.keywords.join(' ') : '');
       on(this.keywordSearch.domNode, 'keypress', function (evt) {
         const code = evt.charCode || evt.keyCode;
@@ -196,8 +210,7 @@ define([
         this._ffWidgets[category].clearSelection();
       }, this);
 
-      // Note: facet counts are fetched via _setQueryAttr which is triggered by set('query') above
-      // No need to explicitly call _updateAllFilteredCounts here
+      // Facet counts are fetched at the end, once this._filter has been rebuilt from the URL.
 
       // for each of the selected items in the filter, toggle the item on in  ffWidgets
       if (parsedFilter && parsedFilter.selected) {
@@ -210,7 +223,7 @@ define([
           if (sel.op === 'between') {
             qval = `between(${sel.field},${encodeURIComponent(sel.value[0])},${encodeURIComponent(sel.value[1])})`
           } else {
-            qval = `${sel.op}(${sel.field},${encodeURIComponent(sel.value)})`
+            qval = `${sel.op}(${sel.field},${rqlValue.encode(sel.value)})`
           }
           if (this._filter[sel.field].indexOf(qval) < 0) {
             this._filter[sel.field].push(qval);
@@ -295,6 +308,11 @@ define([
         }, this);
       }
 
+      // A filter in the URL (a reload, a shared link, Back): apply it to the counts too,
+      // each category without its own selection. Without one, _setQueryAttr's counts stand.
+      if (parsedFilter && parsedFilter.selected && parsedFilter.selected.length > 0) {
+        this._refreshAllFacets(parsedFilter.keywords || [], this._filter);
+      }
     },
 
     setButtonText: function (action, text) {
@@ -368,6 +386,11 @@ define([
       const columnsGrid = this.getSelectColumnsGrid();
       if (columnsGrid && typeof columnsGrid.toggleColumnHiddenState === 'function') {
         domClass.add(columnsGrid.domNode, 'hasSelectColumnsAction');
+        this.own(on(columnsGrid.domNode, 'select-columns-options-change', () => {
+          if (this.SelectColumnsDialog.open && !this._columnPreferenceWrite && this.getSelectColumnsGrid() === columnsGrid) {
+            this.refreshSelectColumnsDialog();
+          }
+        }));
         this.own({
           remove: function () {
             domClass.remove(columnsGrid.domNode, 'hasSelectColumnsAction');
@@ -467,7 +490,10 @@ define([
         }
       });
 
+      // Classes so a phone's stylesheet (p3.css, "Phones") can narrow the box and
+      // drop its label without reaching into inline styles.
       const keywordSearchBox = domConstruct.create('div', {
+        'class': 'KeywordSearchBox',
         style: {
           display: 'inline-block',
           'vertical-align': 'top',
@@ -477,6 +503,7 @@ define([
       }, this.centerButtons);
       const ktop = domConstruct.create('div', {}, keywordSearchBox);
       const kbot = domConstruct.create('div', {
+        'class': 'KeywordSearchLabel',
         style: {
           'vertical-align': 'top',
           padding: '0px',
@@ -523,11 +550,9 @@ define([
       on(this.domNode, 'UpdateFilterCategory', lang.hitch(this, function (evt) {
         // console.log('UpdateFilterCategory: ', evt)
         if (evt.category === 'keywords') {
-          if (evt.value && (evt.value.charAt(0) == '"')) {
-            this._filterKeywords = [evt.value];
-          } else {
-            this._filterKeywords = evt.value.split(' ')
-          }
+          // The whole text is one keyword(), so Solr reads AND / OR / NOT / quotes in it itself (plain words are
+          // ANDed, as before). It used to be split on spaces, which made `coli OR phage` search for the word "OR".
+          this._filterKeywords = [evt.value];
         } else if (evt.category) {
           if (evt.filter) {
             this._filter[evt.category] = evt.filter;
@@ -543,62 +568,7 @@ define([
           }
         }
 
-        const cats = Object.keys(this._filter).filter(function (cat) {
-          return this._filter[cat].length > 0;
-        }, this);
-
-        let fkws = []; // TODO: make this immutable
-        if (this._filterKeywords) {
-          this._filterKeywords.forEach(function (fk) {
-            if (fk) {
-              fkws.push(`keyword(${encodeURIComponent(fk)})`)
-            }
-          });
-        }
-
-        if (fkws.length < 1) {
-          fkws = false;
-        } else if (fkws.length == 1) {
-          fkws = fkws[0];
-        } else {
-          fkws = 'and(' + fkws.join(',') + ')';
-        }
-
-        let filter = ''; // TODO: make this immutable
-        if (cats.length < 1) {
-          if (fkws) {
-            filter = fkws;
-          }
-        } else if (cats.length == 1) {
-          if (fkws) {
-            filter = 'and(' + this._filter[cats[0]] + ',' + fkws + ')';
-          } else {
-            if (this._filter[cats[0]] instanceof Array && this._filter[cats[0]].length > 1) {
-              filter = 'or(' + this._filter[cats[0]].join(',') + ')';
-            } else {
-              filter = this._filter[cats[0]];
-            }
-          }
-        } else {
-          const inner = cats.map(function (c) {
-            if (this._filter[c] instanceof Array && this._filter[c].length > 1) {
-              return 'or(' + this._filter[c].join(',') + ')';
-            }
-            return this._filter[c];
-
-          }, this).join(',');
-
-          if (this._filterKeywords) {
-            filter = 'and(' + inner + ',' + fkws + ')';
-          } else {
-            filter = 'and(' + inner + ')';
-          }
-        }
-
-        if (!filter) {
-          filter = 'false';
-        }
-        this.set('filter', filter);
+        this.set('filter', facetQuery.buildFilter(this._filter, this._filterKeywords) || 'false');
 
         // Refresh all facet counts based on the new filter
         this._refreshAllFacets();
@@ -615,102 +585,49 @@ define([
       }), true, this.containerNode);
     },
 
-    _refreshAllFacets: function () {
-      // Build the full query with current search + current filters
-      let q = [];
-
-      if (this.query) {
-        q.push((this.query && (this.query.charAt(0) == '?')) ? this.query.substr(1) : this.query);
+    /**
+     * Refresh every facet's counts for the current query, selections and
+     * keywords. A category's counts leave out its own selection (see
+     * util/facetQuery), so its other values stay listed and can be added.
+     */
+    _refreshAllFacets: function (keywords, filterMap) {
+      // No query yet (a tab still holding its page-load state): counts would cover the
+      // whole collection, so wait for the real state.
+      if (!this.query) {
+        return;
       }
-
-      if (this.filter && this.filter !== 'false') {
-        q.push(this.filter);
+      const requests = facetQuery.facetRequests(
+        this.query, filterMap || this._filter, keywords || this._filterKeywords, this.facetFields
+      );
+      // A click refreshes the facets and then, via the URL, _refresh asks for the same again.
+      const key = JSON.stringify(requests);
+      if (key === this._facetRoundKey) {
+        return;
       }
-
-      if (q.length == 0) {
-        return; // No query to fetch facets for
-      } else if (q.length == 1) {
-        q = q[0];
-      } else {
-        q = 'and(' + q.join(',') + ')';
-      }
-
-      // Fetch all facets in a single API call
-      const self = this;
-      this.getFacets('?' + q).then(function (facets) {
-        if (!facets) {
-          return;
-        }
-        // Update all facet widgets with the returned data
-        Object.keys(facets).forEach(function (category) {
-          if (self._ffWidgets[category]) {
-            self._ffWidgets[category].set('data', facets[category]);
+      this._facetRoundKey = key;
+      // Clicks can outrun responses; only the latest round may draw.
+      const round = this._facetRound = (this._facetRound || 0) + 1;
+      requests.forEach(function (req) {
+        this.getFacets('?' + req.query, req.fields).then(lang.hitch(this, function (facets) {
+          if (round !== this._facetRound) {
+            return;
           }
-        });
-      }, function (err) {
-        console.error('_refreshAllFacets: error fetching facets:', err);
-      });
-    },
-
-    _updateAllFilteredCounts: function (selectionMap, keywords) {
-      selectionMap = selectionMap || {};
-
-      // Build filter query excluding all selected categories (they'll be updated from the facet response)
-      let ffilter = [];
-
-      if (keywords) {
-        keywords.forEach(function (k) {
-          ffilter.push('keyword(' + encodeURIComponent(k) + ')');
-        });
-      }
-
-      Object.keys(selectionMap).forEach(function (cat) {
-        if (selectionMap[cat]) {
-          if (selectionMap[cat].length == 1) {
-            ffilter.push('eq(' + encodeURIComponent(cat) + ',' + encodeURIComponent(selectionMap[cat][0]) + ')');
-          } else if (selectionMap[cat].length > 1) {
-            ffilter.push('or(' + selectionMap[cat].map(function (c) {
-              return 'eq(' + encodeURIComponent(cat) + ',' + encodeURIComponent(c) + ')';
-            }).join(',') + ')');
+          if (!facets || facets instanceof Error) {
+            this._facetRoundKey = null; // let the same request be tried again
+            return;
           }
-        }
+          this._clearFacetUnavailable();
+          req.fields.forEach(function (field) {
+            const category = typeof field === 'string' ? field : field.field;
+            // getFacets resolves with the error object on failure; leave the list as it was.
+            if (this._ffWidgets[category] && facets[category]) {
+              this._ffWidgets[category].set('data', facets[category]);
+            }
+          }, this);
+        }), function (err) {
+          console.error('_refreshAllFacets: error fetching facets:', err);
+        });
       }, this);
-
-      if (ffilter.length < 1) {
-        ffilter = '';
-      } else if (ffilter.length == 1) {
-        ffilter = ffilter[0];
-      } else {
-        ffilter = 'and(' + ffilter.join(',') + ')';
-      }
-
-      let q = [];
-
-      if (this.query) {
-        q.push((this.query && (this.query.charAt(0) == '?')) ? this.query.substr(1) : this.query);
-      }
-      if (ffilter) {
-        q.push(ffilter);
-      }
-
-      if (q.length == 1) {
-        q = q[0];
-      } else if (q.length > 1) {
-        q = 'and(' + q.join(',') + ')';
-      }
-
-      // Fetch all facets in a single API call
-      this.getFacets('?' + q).then(lang.hitch(this, function (facets) {
-        if (!facets) {
-          return;
-        }
-        // Update all facet widgets with the returned data
-        Object.keys(facets).forEach(function (category) {
-          if (this._ffWidgets[category]) {
-            this._ffWidgets[category].set('data', facets[category]);
-          }
-        }, this);
-      }));
     },
 
     _updateFilteredCounts: function (category, selectionMap, keywords) {
@@ -733,17 +650,18 @@ define([
 
       if (keywords) {
         keywords.forEach(function (k) {
-          ffilter.push('keyword(' + encodeURIComponent(k) + ')');
+          const clause = keywordClause(k);
+          if (clause) { ffilter.push(clause); }
         });
       }
 
       scats.forEach(function (cat) {
         if (selectionMap[cat]) {
           if (selectionMap[cat].length == 1) {
-            ffilter.push('eq(' + encodeURIComponent(cat) + ',' + encodeURIComponent(selectionMap[cat][0]) + ')');
+            ffilter.push('eq(' + cat + ',' + rqlValue(selectionMap[cat][0]) + ')');
           } else if (selectionMap[cat].length > 1) {
             ffilter.push('or(' + selectionMap[cat].map(function (c) {
-              return 'eq(' + encodeURIComponent(cat) + ',' + encodeURIComponent(c) + ')';
+              return 'eq(' + cat + ',' + rqlValue(c) + ')';
             }).join(',') + ')');
           }
         }
@@ -949,7 +867,7 @@ define([
       });
       this.own(this.SelectColumnsDialog);
     },
-    refreshSelectColumnsDialog: function () {
+    refreshSelectColumnsDialog: function (result) {
       this.SelectColumnsDialog.getChildren().forEach(function (widget) {
         widget.destroyRecursive();
       });
@@ -959,12 +877,85 @@ define([
         domConstruct.create('div', { innerHTML: 'No columns available.' }, this.SelectColumnsPanel);
         return;
       }
+      if (grid.columnPreferences) {
+        const preferencesPanel = domConstruct.create('div', { 'class': 'SelectColumnsPreferences' }, this.SelectColumnsPanel);
+        const actions = domConstruct.create('div', { 'class': 'SelectColumnsPreferenceActions' }, preferencesPanel);
+        const status = domConstruct.create('div', { role: 'status', textContent: result ? result.message : '' }, preferencesPanel);
+        let taxonScope;
+        if (grid.columnPreferences.canUseTaxonScope) {
+          const scopes = domConstruct.create('div', {
+            'class': 'SelectColumnsPreferenceScopes',
+            role: 'radiogroup',
+            'aria-label': 'Column layout scope'
+          }, actions);
+          const useTaxon = result && result.scope === 'taxon';
+          const scopeName = this.SelectColumnsDialog.id + '-column-scope';
+          const globalLabel = domConstruct.create('label', {}, scopes);
+          new RadioButton({ name: scopeName, value: 'global', checked: !useTaxon }).placeAt(globalLabel);
+          domConstruct.create('span', { textContent: 'All views for this data type' }, globalLabel);
+          const taxonLabel = domConstruct.create('label', {}, scopes);
+          taxonScope = new RadioButton({ name: scopeName, value: 'taxon', checked: !!useTaxon }).placeAt(taxonLabel);
+          domConstruct.create('span', { textContent: 'This taxon only' }, taxonLabel);
+        }
+        const updatePreferences = (action) => {
+          if (this._columnPreferenceWrite) return;
+          const scope = taxonScope && taxonScope.get('checked') ? 'taxon' : 'global';
+          const preferences = grid.columnPreferences;
+          const setBusy = (disabled) => {
+            this._columnPreferenceWrite = disabled;
+            this.SelectColumnsDialog.getChildren().forEach(widget => widget.set('disabled', disabled));
+          };
+          setBusy(true);
+          status.textContent = action === 'save' ? 'Saving column preferences…' : 'Resetting column preferences…';
+          Promise.resolve().then(() => preferences[action](scope)).then(() => {
+            setBusy(false);
+            if (!this.SelectColumnsPanel.contains(status)) return;
+            const location = preferences.syncsWithWorkspace ? 'to Workspace' : 'in this browser';
+            const savedMessage = scope === 'taxon' ? 'Saved ' + location + ' for this taxon and data type.'
+              : 'Saved ' + location + ' for all views of this data type.';
+            let message = savedMessage;
+            if (action === 'reset') {
+              const remaining = grid.columnPreferences;
+              message = scope === 'taxon' ? 'Taxon column preferences reset.' : 'Shared column preferences reset.';
+              if (scope === 'global' && remaining.hasTaxonOverrides) {
+                message += ' This taxon still has saved overrides. Select “This taxon only” and click Reset to clear them.';
+              }
+              if (remaining.hasLinkColumnSettings) message += ' Column settings from this link still apply.';
+            }
+            this.refreshSelectColumnsDialog({ message, scope, action });
+          }, (error) => {
+            setBusy(false);
+            if (!this.SelectColumnsPanel.contains(status)) return;
+            status.textContent = error && error.columnPreferenceWorkspaceError ? error.message
+              : (action === 'save' ? 'Could not save your column preferences.' : 'Could not reset your column preferences.');
+          });
+        };
+        const save = new Button({
+          label: 'Remember columns',
+          onClick: () => updatePreferences('save')
+        }).placeAt(actions);
+
+        const reset = new Button({
+          label: 'Reset',
+          title: 'Reset column preferences for the selected scope',
+          onClick: () => updatePreferences('reset')
+        }).placeAt(actions);
+        if (!grid.columnPreferences.syncsWithWorkspace) {
+          const hint = domConstruct.create('p', { 'class': 'SelectColumnsGuestHint' }, preferencesPanel);
+          domConstruct.create('span', { textContent: 'Preferences are saved in this browser. ' }, hint);
+          const signIn = domConstruct.create('a', { href: '/login', 'class': 'loginLink', textContent: 'Sign in' }, hint);
+          signIn.onclick = () => { this.SelectColumnsDialog.hide(); };
+          domConstruct.create('span', { textContent: ' to save them to your Workspace.' }, hint);
+        }
+        if (result) (result.action === 'save' ? save : reset).focus();
+      }
       const subRow = grid.subRows[0];
+      const exclusions = grid.selectColumnsExclusions;
       // Group by col.group (default 'common')
       const groups = {};
       const groupOrder = [];
       subRow.forEach(function (col) {
-        if (col.unhidable) return;
+        if (col.unhidable || (exclusions && exclusions.has(col.id))) return;
         const g = col.group || 'common';
         if (!groups[g]) {
           groups[g] = [];
@@ -1049,7 +1040,7 @@ define([
         const condition = col.getValues()
         let q;
         if (condition.type === 'str') {
-          q = `${condition.op === 'NOT' ? 'ne' : 'eq'}(${condition.column},${encodeURIComponent(condition.value)})`;
+          q = `${condition.op === 'NOT' ? 'ne' : 'eq'}(${condition.column},${rqlValue(condition.value)})`;
         } else if (condition.type === 'date') {
           // Supports partial dates: YYYY, YYYY-MM, or YYYY-MM-DD
           const encodeDateBound = (dateStr, isUpperBound) => {
@@ -1088,9 +1079,9 @@ define([
           if (lowerBound && upperBound) {
             q = `between(${condition.column},${lowerBound},${upperBound})`;
           } else if (lowerBound && !upperBound) {
-            q = `gt(${condition.column},${lowerBound})`;
+            q = `between(${condition.column},${lowerBound},*)`;
           } else if (!lowerBound && upperBound) {
-            q = `lt(${condition.column},${upperBound})`;
+            q = `between(${condition.column},*,${upperBound})`;
           } else {
             // both bounds are invalid, skip
             return;
@@ -1107,9 +1098,9 @@ define([
           if (!isNaN(lowerBound) && !isNaN(upperBound)) {
             q = `between(${condition.column},${lowerBound},${upperBound})`;
           } else if (!isNaN(lowerBound) && isNaN(upperBound)) {
-            q = `gt(${condition.column},${lowerBound})`
+            q = `between(${condition.column},${lowerBound},*)`
           } else if (isNaN(lowerBound) && !isNaN(upperBound)) {
-            q = `lt(${condition.column},${upperBound})`
+            q = `between(${condition.column},*,${upperBound})`
           } else {
             // both NaN, skip
             return
@@ -1162,10 +1153,13 @@ define([
       this._set('query', queryStr);
 
       const self = this;
+      // These counts ignore the filter; a filtered round started after this one wins.
+      const round = this._facetRound || 0;
       this.getFacets('?' + queryStr).then(function (facets) {
-        if (!facets) {
+        if (!facets || (self._facetRound || 0) !== round) {
           return;
         }
+        self._clearFacetUnavailable();
 
         Object.keys(facets).forEach(function (cat) {
           if (self._ffWidgets[cat]) {
@@ -1202,7 +1196,13 @@ define([
         return ( typeof (field) === 'string' ) ? `(field,${field})` : `(field,${field.field})`;
       }).join(',') + ',(mincount,1),(limit,100))';
 
-      const url = PathJoin(this.apiServer, this.dataModel, `?${queryStr}&limit(1)&${facets}`)
+      // Only the facet counts are used, but limit(1) still returns one whole record, and on genome_sequence that record
+      // carries its `sequence` (anything from a contig to a whole chromosome). A field list of one facet field keeps it small.
+      const first = fieldsToUse[0];
+      const keepField = typeof first === 'string' ? first : (first && first.field);
+      const fieldList = keepField ? `&select(${keepField})` : '';
+
+      const url = PathJoin(this.apiServer, this.dataModel, `?${dateRangeWithinQuery(queryStr)}${fieldList}&limit(1)&${facets}`)
       const fr = xhr(url, {
         method: 'GET',
         handleAs: 'json',
@@ -1210,7 +1210,7 @@ define([
           accept: 'application/solr+json',
           'content-type': 'application/rqlquery+x-www-form-urlencoded',
           'X-Requested-With': null,
-          Authorization: (window.App.authorizationToken || '')
+          Authorization: authHeader()
         }
       });
 
@@ -1220,9 +1220,57 @@ define([
         }
         return null;
       }, (err) => {
+        // A taxon page's facet panel issues the same genome(...) join as the grid, so it
+        // is refused by the same guard. Render the panel's empty state from the error
+        // rather than leaving stale facets and a console-only explanation.
+        // See p3_api/Docs/CLIENT-join-too-broad.md.
+        if (joinTooBroad.isJoinTooBroad(err)) {
+          this._showFacetUnavailable(joinTooBroad.parse(err));
+          return null;
+        }
         console.error(`XHR Error with Facet Request. There was an error retreiving facets from: ${url}`)
         return err
       });
+    },
+
+    /**
+     * Replace the facet list with a short note. Deliberately terse: the grid body carries
+     * the full explanation and the drill-down links, and repeating all of that in a narrow
+     * sidebar would crowd out the thing the user needs to click.
+     */
+    _showFacetUnavailable: function (info) {
+      if (!this.fullViewContentNode) { return; }
+
+      Object.keys(this._ffWidgets || {}).forEach(function (cat) {
+        const w = this._ffWidgets[cat];
+        if (w && w.domNode) { domStyle.set(w.domNode, 'display', 'none'); }
+      }, this);
+
+      if (this._facetUnavailableNode) {
+        domConstruct.destroy(this._facetUnavailableNode);
+      }
+      this._facetUnavailableNode = domConstruct.create('div', {
+        className: 'FacetUnavailable'
+      }, this.fullViewContentNode, 'first');
+
+      const count = info && info.genomeCount !== undefined
+        ? joinTooBroad.formatCount(info.genomeCount) + ' genomes'
+        : 'This selection';
+      this._facetUnavailableNode.appendChild(document.createTextNode(
+        'Filters unavailable: ' + count + ' is too many to summarise. Narrow the taxon to use filters.'
+      ));
+    },
+
+    /** Undo _showFacetUnavailable once a query succeeds again. */
+    _clearFacetUnavailable: function () {
+      if (this._facetUnavailableNode) {
+        domConstruct.destroy(this._facetUnavailableNode);
+        this._facetUnavailableNode = null;
+        Object.keys(this._ffWidgets || {}).forEach(function (cat) {
+          const w = this._ffWidgets[cat];
+          if (w && w.domNode) { domStyle.set(w.domNode, 'display', ''); }
+        }, this);
+      }
     },
     startup: function () {
       if (this._started) {

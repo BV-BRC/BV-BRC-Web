@@ -81,6 +81,44 @@ define([
       this.addChild(this.viewHeader);
       this.addChild(this.viewer);
 
+      // The header is laid out once, when it holds a loading message, but its
+      // height changes when the breadcrumb arrives and whenever the width makes
+      // it wrap. On a phone it grows from two lines to four and the tab strip,
+      // positioned for the short one, covered the rest. Lay out again when it
+      // changes.
+      if (typeof ResizeObserver !== 'undefined') {
+        var self = this;
+        var lastHeight = 0;
+        this._headerObserver = new ResizeObserver(function () {
+          var height = headerContent.offsetHeight;
+          if (height && height !== lastHeight) {
+            lastHeight = height;
+            self.resize();
+          }
+        });
+        this._headerObserver.observe(headerContent);
+      }
+      // One scrollable line on a short screen (see p3.css): show its end, where
+      // the current item is, not the root of the taxonomy. The path arrives after
+      // the first layout and does not always change the header's height.
+      if (typeof MutationObserver !== 'undefined') {
+        this._pathObserver = new MutationObserver(function () {
+          headerContent.scrollLeft = headerContent.scrollWidth;
+        });
+        this._pathObserver.observe(headerContent, { childList: true, subtree: true, characterData: true });
+      }
+    },
+
+    destroy: function () {
+      if (this._headerObserver) {
+        this._headerObserver.disconnect();
+        this._headerObserver = null;
+      }
+      if (this._pathObserver) {
+        this._pathObserver.disconnect();
+        this._pathObserver = null;
+      }
+      this.inherited(arguments);
     }
   });
 });

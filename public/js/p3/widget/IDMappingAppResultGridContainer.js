@@ -5,7 +5,8 @@ define([
   './ContainerActionBar', 'FileSaver', './PerspectiveToolTip',
   './GridContainer', './IDMappingAppResultGrid',
   './DownloadTooltipDialog', 'dijit/Dialog',
-  './SelectionToGroup', 'dojo/dom-construct'
+  './SelectionToGroup', 'dojo/dom-construct', '../auth/authHeaders',
+  '../util/rqlValue'
 ], function (
   declare, lang,
   on, Topic, query, domClass, when, request,
@@ -13,8 +14,8 @@ define([
   ContainerActionBar, saveAs, PerspectiveToolTipDialog,
   GridContainer, IDMappingAppResultGrid,
   DownloadTooltipDialog, Dialog,
-  SelectionToGroup, domConstruct
-) {
+  SelectionToGroup, domConstruct,
+  authHeader, rqlValue) {
 
   var vfc = '<div class="wsActionTooltip" rel="dna">View FASTA DNA</div><div class="wsActionTooltip" rel="protein">View FASTA Proteins</div>';
   var dfc = '<div>Download Table As...</div><div class="wsActionTooltip" rel="text/tsv">Text</div><div class="wsActionTooltip" rel="text/csv">CSV</div>';
@@ -47,7 +48,7 @@ define([
       return d[idType];
     });
 
-    Topic.publish('/navigate', { href: '/view/FASTA/' + rel + '/?in(' + idType + ',(' + ids.map(encodeURIComponent).join(',') + '))', target: 'blank' });
+    Topic.publish('/navigate', { href: '/view/FASTA/' + rel + '/?in(' + idType + ',(' + ids.map(rqlValue.encode).join(',') + '))', target: 'blank' });
   });
   var downloadTT = new TooltipDialog({
     content: dfc,
@@ -443,7 +444,7 @@ define([
             return d.feature_id;
           });
           // console.log("OPEN MSA VIEWER");
-          Topic.publish('/navigate', { href: '/view/MSA/?in(feature_id,(' + ids.map(encodeURIComponent).join(',') + '))', target: 'blank' });
+          Topic.publish('/navigate', { href: '/view/MSA/?in(feature_id,(' + ids.map(rqlValue.encode).join(',') + '))', target: 'blank' });
 
         },
         false
@@ -477,9 +478,9 @@ define([
                   Accept: 'application/json',
                   'Content-Type': 'application/rqlquery+x-www-form-urlencoded',
                   'X-Requested-With': null,
-                  Authorization: (window.App.authorizationToken || '')
+                  Authorization: authHeader()
                 },
-                data: 'and(in(' + familyIdName + ',(' + familyIds.join(',') + ')),in(genome_id,(' + genomeIds.join(',') + ')))&select(feature_id)&limit(25000)'
+                data: 'and(in(' + familyIdName + ',(' + familyIds.map(rqlValue.encode).join(',') + ')),in(genome_id,(' + genomeIds.map(rqlValue.encode).join(',') + ')))&select(feature_id)&limit(25000)'
               }), function (response) {
                 ids = response.map(function (d) {
                   return d.feature_id;
@@ -511,7 +512,7 @@ define([
                       Accept: 'application/json',
                       'Content-Type': 'application/rqlquery+x-www-form-urlencoded',
                       'X-Requested-With': null,
-                      Authorization: (window.App.authorizationToken || '')
+                      Authorization: authHeader()
                     },
                     data: 'and(in(pathway_id,(' + pathway_ids.join(',') + ')),' + queryContext + ')&select(feature_id)&limit(25000)'
                   }), function (response) {
@@ -536,7 +537,7 @@ define([
                       Accept: 'application/json',
                       'Content-Type': 'application/rqlquery+x-www-form-urlencoded',
                       'X-Requested-With': null,
-                      Authorization: (window.App.authorizationToken || '')
+                      Authorization: authHeader()
                     },
                     data: 'and(in(ec_number,(' + ec_numbers.join(',') + ')),' + queryContext + ')&select(feature_id)&limit(25000)'
                   }), function (response) {

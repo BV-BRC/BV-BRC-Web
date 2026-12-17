@@ -1,13 +1,13 @@
 define([
   'dojo/_base/declare', './TabViewerBase', 'dojo/on', 'dojo/topic',
   'dojo/dom-class', 'dijit/layout/ContentPane', 'dojo/dom-construct', '../../util/QueryToEnglish',
-  '../PageGrid', '../formatter', '../SequenceGridContainer', '../../util/PathJoin', 'dojo/request', 'dojo/_base/lang'
+  '../PageGrid', '../formatter', '../SequenceGridContainer', '../../util/PathJoin', 'dojo/request', 'dojo/_base/lang', '../../auth/authHeaders'
 ], function (
   declare, TabViewerBase, on, Topic,
   domClass, ContentPane, domConstruct, QueryToEnglish,
   Grid, formatter, SequenceGridContainer,
-  PathJoin, xhr, lang
-) {
+  PathJoin, xhr, lang,
+  authHeader) {
   return declare([TabViewerBase], {
     baseClass: 'SequenceList',
     disabled: false,
@@ -36,10 +36,11 @@ define([
           accept: 'application/solr+json',
           'Content-Type': 'application/rqlquery+x-www-form-urlencoded',
           'X-Requested-With': null,
-          Authorization: (window.App.authorizationToken || '')
+          Authorization: authHeader()
         },
         handleAs: 'json',
-        data: query + '&limit(1)'
+        // only numFound is read; without a field list the one record returned carries its whole sequence
+        data: query + '&select(sequence_id)&limit(1)'
       }).then(function (res) {
         // console.log("Got FeatureList Query Results: ", res)
         if (res && res.response && res.response.docs) {

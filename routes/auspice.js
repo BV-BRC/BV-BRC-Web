@@ -40,7 +40,7 @@ router.get('/getAvailable', (req, res) => {
   res.json({ datasets: [], narratives: [] });
 });
 
-router.get('*', (req, res) => {
+router.get('/{*splat}', (req, res) => {
   res.status(500).type('text/plain').send('Query unhandled -- ' + req.originalUrl);
 });
 

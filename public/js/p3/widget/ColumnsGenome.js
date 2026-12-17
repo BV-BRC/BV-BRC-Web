@@ -189,6 +189,7 @@ define(['./formatter'], function (formatter) {
     lineage: {
       label: 'Lineage',
       field: 'lineage',
+      width: 80,
       hidden: true,
       group: 'Type Info'
     },
@@ -393,6 +394,12 @@ define(['./formatter'], function (formatter) {
       label: 'CDS',
       name: 'cds',
       hidden: false,
+      group: 'Annotation Statistics'
+    },
+    annotation_method: {
+      label: 'Annotation Method',
+      field: 'annotation_method',
+      hidden: true,
       group: 'Annotation Statistics'
     },
 

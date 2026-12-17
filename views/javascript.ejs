@@ -1,6 +1,7 @@
 <script>
 dojoConfig = {
     parseOnLoad: false,
+    requestProvider: 'p3/util/throttledRequest',
     packages: [
       {name: 'lazyload', location: "../lazyload", main: 'lazyload'},
       {name: 'jDataView', location: '../jDataView/src', main: 'jdataview'},
@@ -122,7 +123,15 @@ const load_scripts = [
     }
 
     // News & Announcements Carousel
-    $.getJSON("https://www.bv-brc.org/docs/_static/carousel.json", function (feed) {
+    // The feed lives on the docs site named by docsServiceURL, so an alpha deployment shows its own announcements.
+    <% var carouselDocsBase = String((request.applicationOptions && request.applicationOptions.docsServiceURL) || 'https://www.bv-brc.org/docs/').replace(/\/+$/, ''); %>
+    var carouselDocsBase = <%- JSON.stringify(carouselDocsBase).replace(/</g, '\\u003c') %>;
+    // The feed's own links and images name the production docs site (https://www.bv-brc.org/docs/...); a deployment with
+    // its own docs site gets them on that site. Anything else (another host, a page outside /docs/) is left alone.
+    function docsSiteURL(url) {
+      return typeof url === 'string' ? url.replace(/^https?:\/\/(?:www\.)?bv-brc\.org\/docs\//i, function () { return carouselDocsBase + '/'; }) : url;
+    }
+    $.getJSON(carouselDocsBase + '/_static/carousel.json', function (feed) {
       // Helper function to validate URLs - prevents javascript: and data: URL injection
       function isValidHttpUrl(str) {
         if (!str) return false;
@@ -138,8 +147,8 @@ const load_scripts = [
         var item = feed[i];
 
         // Validate URLs before using - only allow http/https
-        var link = isValidHttpUrl(item.link) ? item.link : '#';
-        var img = isValidHttpUrl(item.img) ? item.img : '';
+        var link = isValidHttpUrl(item.link) ? docsSiteURL(item.link) : '#';
+        var img = isValidHttpUrl(item.img) ? docsSiteURL(item.img) : '';
         var title = item.title || '';
         var desc = item.desc || '';
 

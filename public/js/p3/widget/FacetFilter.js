@@ -4,12 +4,14 @@ define([
   'dojo/_base/xhr', 'dojo/_base/lang', 'dojo/dom-attr', 'dojo/query',
   'dojo/dom-geometry', 'dojo/dom-style', 'dojo/when', 'dojo/debounce',
   '../util/constructMetadataName',
+  '../util/rqlValue'
 ], function (
   declare, on, Deferred, Templated,
   domClass, domConstruct, WidgetBase, TextBox,
   xhr, lang, domAttr, Query,
   domGeometry, domStyle, when, debounce,
-  constructMetadataName
+  constructMetadataName,
+  rqlValue
 ) {
 
   return declare([WidgetBase, Templated], {
@@ -158,10 +160,10 @@ define([
       if (selected.length < 1) {
         this.filter = '';
       } else if (selected.length == 1) {
-        this.filter = 'eq(' + this.category + ',' + encodeURIComponent('"' + selected[0] + '"') + ')';
+        this.filter = 'eq(' + this.category + ',' + rqlValue(selected[0]) + ')';
       } else {
         this.filter = 'or(' + selected.map(function (s) {
-          return 'eq(' + this.category + ',' + encodeURIComponent('"' + s + '"') + ')';
+          return 'eq(' + this.category + ',' + rqlValue(s) + ')';
         }, this).join(',') + ')';
       }
 
@@ -254,9 +256,9 @@ define([
       if (!isNaN(lowerBound) && !isNaN(upperBound)) {
         filter = 'between(' + this.category + ',' + lowerBound + ',' + upperBound + ')';
       } else if (!isNaN(lowerBound)) {
-        filter = 'gt(' + this.category + ',' + lowerBound + ')';
+        filter = 'between(' + this.category + ',' + lowerBound + ',*)';
       } else if (!isNaN(upperBound)) {
-        filter = 'lt(' + this.category + ',' + upperBound + ')';
+        filter = 'between(' + this.category + ',*,' + upperBound + ')';
       }
 
       this.filter = filter;
@@ -268,7 +270,20 @@ define([
         return;
       }
 
+      // A numeric facet (collection year) has two ways to filter: click values in
+      // its list, or type a min/max. APPLY used to run this for every numeric
+      // facet regardless, and with nothing typed that rebuilt the list and
+      // emitted an EMPTY filter for the category, which wiped the values the user
+      // had just clicked: Apply then did nothing. Only act when there is a typed
+      // range to commit, or a range committed earlier that has since been cleared.
+      const hasTypedRange = !isNaN(parseInt(this.facetRangeMin.get('value'))) ||
+        !isNaN(parseInt(this.facetRangeMax.get('value')));
+      if (!hasTypedRange && !this._rangeApplied) {
+        return;
+      }
+
       this.filterByRange()
+      this._rangeApplied = !!this.filter;
 
       domClass.toggle(this.categoryNode, 'selected', !!this.filter);
 

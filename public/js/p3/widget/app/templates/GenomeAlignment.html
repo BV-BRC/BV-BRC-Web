@@ -20,9 +20,8 @@
           href="https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0011147" target="_blank">progressiveMauve</a> For further explanation, please see the ${applicationLabel} Service <a href="${docsServiceURL}${applicationHelp}" target="_blank">Quick Reference Guide</a>, <a href="${docsServiceURL}${tutorialLink}" target="_blank">Tutorial</a> and <a href="${videoLink}" target="_blank">Instructional Video</a>.
       </p>
     </div>
-    <br>
 
-    <div style="width: 600px; margin:auto" class="formFieldsContainer">
+    <div class="formFieldsContainer">
       <div class="appBox appShadow">
         <div class="headerrow">
           <label class="appBoxLabel">Select Genomes</label>
@@ -34,34 +33,25 @@
         <div class="appRow">
           <small>Add at least 2 (up to 20) genomes. Note the first genome selected will be the reference (anchor)
             genome.</small><br>
-          <label>Select genome</label><br>
-          <div style="width:490px;" data-dojo-type="p3/widget/GenomeNameSelector" name="genomeSelector" maxHeight="200"
-            required="false" data-dojo-attach-point="genomeSelector"
+          <label>Select a Genome</label><br>
+          <div class="fieldWithAction">
+          <div data-dojo-type="p3/widget/GenomeNameSelector" name="genomeSelector" maxHeight="200"
+            required="false" class="standardField" data-dojo-attach-point="genomeSelector"
             data-dojo-props="placeHolder:'e.g. M. tuberculosis CDC1551', excludeLength:true">
           </div>
 
-          <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddGenome" class="app-btn">
-            <i class="icon-plus"></i> Add
-          </button>
+          <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddGenome" class="app-btn fieldAction primaryButton addFieldButton">Add</button>
+          </div>
 
-          <br>
-
-          <!-- floating since the width on object selector is odd -->
-          <div class="left">
-            <label>And/or select genome group</label><br>
-            <div style="width: 495px;" data-dojo-type="p3/widget/WorkspaceObjectSelector" name="genomeGroupSelector"
-              required="false" data-dojo-attach-point="genomeGroupSelector"
+          <label>And/Or Select Genome Group</label><br>
+          <div class="fieldWithAction">
+            <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="genomeGroupSelector"
+              required="false" class="standardField" data-dojo-attach-point="genomeGroupSelector"
               data-dojo-props="type:['genome_group'],multi:false,promptMessage:'Select a genome group from your workspace',missingMessage:'Genome group is optional.', placeHolder:'Optional'">
             </div>
+            <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddGenomeGroup" class="app-btn fieldAction primaryButton addFieldButton"
+              data-dojo-attach-point="genomeGroupButton">Add</button>
           </div>
-
-          <div class="left" style="margin-top: 13px;">
-            <button data-dojo-type="dijit/form/Button" data-dojo-attach-event="click:onAddGenomeGroup" class="app-btn"
-              data-dojo-attach-point="genomeGroupButton">
-              <i class="icon-plus"></i> Add
-            </button>
-          </div>
-          <div class="clear"></div>
         </div>
 
 
@@ -70,7 +60,7 @@
             style="margin-right: 20px; display: none;">loading...</small>
         </div>
 
-        <div data-dojo-attach-point="genomeTable" style="margin-right: 20px;">
+        <div data-dojo-attach-point="genomeTable" class="selectedGenomesList" style="margin-right: 20px;">
         </div>
       </div>
 
@@ -87,7 +77,7 @@
         <div class="appRow">
           <label>Output Folder</label><br>
           <div data-dojo-type="p3/widget/WorkspaceObjectSelector" name="output_path"
-            data-dojo-attach-point="output_path" required="true"
+            class="standardField" data-dojo-attach-point="output_path" required="true"
             data-dojo-props="title:'Select an Output Folder',autoSelectCurrent:true,selectionText:'Destination',type:['folder'],multi:false"
             data-dojo-attach-event="onChange:onOutputPathChange">
           </div>
@@ -97,8 +87,7 @@
           <label>Output Name</label><span class="charError"
             style="color:red; font-size:8pt; padding-left:10px; font-weight:bold">&nbsp;</span><br>
           <div data-dojo-type="p3/widget/WorkspaceFilenameValidationTextBox"
-            data-dojo-attach-event="onChange:checkOutputName" name="output_file" data-dojo-attach-point="output_file"
-            style="width:85%" required="true"
+            data-dojo-attach-event="onChange:checkOutputName" name="output_file" class="standardField" data-dojo-attach-point="output_file" required="true"
             data-dojo-props="intermediateChanges:true,missingMessage:'Name must be provided for the job result',trim:true,placeHolder:'Output Name'">
           </div>
         </div>
@@ -106,7 +95,7 @@
         <!--
           <div class="appRow">
             <label class="paramlabel">Method</label><br>
-            <select data-dojo-type="dijit/form/Select" name="recipe" data-dojo-attach-point="recipe" style="width:300px" required="false" data-dojo-props="intermediateChanges:true,trim:true">
+            <select data-dojo-type="dijit/form/Select" name="recipe" class="standardField" data-dojo-attach-point="recipe" required="false" data-dojo-props="intermediateChanges:true,trim:true">
               <option value="progressiveMauve">progressiveMauve (recommended)</option>
               <option value="mauveAligner">mauveAligner (legacy)</option>
             </select>
@@ -118,14 +107,17 @@
           <div data-dojo-attach-point="advanced">
             <label class="largelabel">Advanced (Optional) </label>
             <div class="iconbox" style="margin-left:0px">
-              <i data-dojo-attach-point="advicon" class="fa icon-caret-down fa-1"></i>
+              <i data-dojo-attach-point="advicon" class="fa icon-caret-left fa-1"></i>
             </div>
           </div>
         </div>
 
+        <!-- One setting to a row with its label at the box edge, as in the
+             rest of the form (they were indented, and Weight sat in a table
+             with a right-aligned label). -->
         <div class="appRow" data-dojo-attach-point="advrow" style="display: none;">
-          <div class="appRowSegment pull-left" style="text-align: left; margin-right: 20px;">
-            <label>Manually Set Seed Weight</label>
+          <div class="appRow">
+            <label class="paramlabel">Manually Set Seed Weight</label><br>
             <div data-dojo-attach-point="seedWeightSwitch" data-dojo-attach-event="onClick:onSeedWeightSwitch"
               class="onoffswitch">
               <input type="checkbox" value="off" name="onoffswitch" class="onoffswitch-checkbox"
@@ -137,9 +129,8 @@
               </label>
             </div>
           </div>
-
-          <div class="appRowSegment pull-left" data-dojo-attach-point="seedContainer" style="display: none;">
-            <label>Seed Weight</label><br>
+          <div class="appRow" data-dojo-attach-point="seedContainer" style="display: none;">
+            <label class="paramlabel">Seed Weight</label><br>
             <div name="seedWeight" class="medInput" data-dojo-type="dijit/form/HorizontalSlider"
               data-dojo-attach-point="seedWeight" data-dojo-props="value:15,
                 minimum:3,
@@ -164,35 +155,13 @@
               </ol>
             </div>
           </div>
-          <div class="clear"></div>
-
-          <br>
-          <style>
-            .param-table td:first-child {
-              width: 32%;
-              padding-right: 7px;
-              text-align: right;
-            }
-          </style>
-          <table class="param-table">
-            <thead>
-              <th>
-              <td></td>
-              <td></td>
-              </th>
-            </thead>
-            <tbody>
-              <tr>
-                <td><label>Weight:</label></td>
-                <td>
-                  <div name="weight" class="medInput" data-dojo-type="dijit/form/NumberTextBox"
-                    data-dojo-attach-point="weight" data-dojo-props="placeholder: 'Min pairwise LCB score'"
-                    required="false">
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="appRow">
+            <label class="paramlabel">Weight</label><br>
+            <div name="weight" class="medInput leftNumber" data-dojo-type="dijit/form/NumberTextBox"
+              data-dojo-attach-point="weight" data-dojo-props="placeholder: 'Min pairwise LCB score'"
+              required="false">
+            </div>
+          </div>
 
         </div>
 

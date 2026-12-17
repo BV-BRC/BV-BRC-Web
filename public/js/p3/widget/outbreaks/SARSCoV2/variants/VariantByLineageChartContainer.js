@@ -2,13 +2,14 @@ define([
   'dojo/_base/declare', 'dojo/_base/lang', 'dojo/_base/Deferred',
   'dojo/dom-construct', 'dojo/when', 'dojo/request',
   'dijit/layout/BorderContainer', 'dijit/layout/ContentPane', 'dijit/form/Select',
-  '../../../D3VerticalBarChart', '../../../D3BarLineChart'
+  '../../../D3VerticalBarChart', '../../../D3BarLineChart', '../../../../auth/authHeaders',
+  '../../../../util/rqlValue'
 ], function (
   declare, lang, Deferred,
   domConstruct, when, xhr,
   BorderContainer, ContentPane, Select,
-  VBarChart, D3BarLineChart
-) {
+  VBarChart, D3BarLineChart,
+  authHeader, rqlValue) {
 
   return declare([BorderContainer], {
     gutters: false,
@@ -96,7 +97,7 @@ define([
           accept: 'application/solr+json',
           'content-type': 'application/rqlquery+x-www-form-urlencoded',
           'X-Requested-With': null,
-          Authorization: (window.App.authorizationToken || '')
+          Authorization: authHeader()
         },
         handleAs: 'json'
       }).then(lang.hitch(this, function (res) {
@@ -115,7 +116,7 @@ define([
         select_variant.on('change', lang.hitch(this, function (value) {
           if (value == '') return;
           this.set('state', lang.mixin(this.state, {
-            search: 'eq(aa_variant,' + encodeURIComponent( `"${value}"` ) + ')'
+            search: 'eq(aa_variant,' + rqlValue(value) + ')'
           }))
         }))
         var label_select_variant = domConstruct.create('label', {
@@ -138,7 +139,7 @@ define([
           accept: 'application/json',
           'content-type': 'application/rqlquery+x-www-form-urlencoded',
           'X-Requested-With': null,
-          Authorization: (window.App.authorizationToken || '')
+          Authorization: authHeader()
         },
         handleAs: 'json'
       }).then((data) => {
@@ -164,7 +165,7 @@ define([
           accept: 'application/json',
           'content-type': 'application/rqlquery+x-www-form-urlencoded',
           'X-Requested-With': null,
-          Authorization: (window.App.authorizationToken || '')
+          Authorization: authHeader()
         },
         handleAs: 'json'
       }).then((data) => {

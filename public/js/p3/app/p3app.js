@@ -8,7 +8,9 @@ define([
   'dojo/window', '../widget/Drawer', 'dijit/layout/ContentPane',
   '../jsonrpc', '../panels', '../WorkspaceManager', '../DataAPI', 'dojo/keys',
   'dijit/ConfirmDialog', '../util/PathJoin', 'dojo/request', '../widget/WorkspaceController',
-  'p3/widget/copilot/ChatButton', '../util/RecentFolders', '../util/FavoriteFolders'
+  'p3/widget/copilot/ChatButton', '../util/RecentFolders', '../util/FavoriteFolders', '../auth/authHeaders',
+  '../widget/ThrottleBanner', '../util/fullCollectionDateUrl', '../util/SavedSearchManager', '../util/savedSearchUrl',
+  '../util/rqlHashFilter'
 
 ], function (
   declare,
@@ -20,8 +22,8 @@ define([
   Router, Window,
   Drawer, ContentPane,
   RPC, Panels, WorkspaceManager, DataAPI, Keys,
-  ConfirmDialog, PathJoin, xhr, WorkspaceController, ChatButton, RecentFolders, FavoriteFolders
-) {
+  ConfirmDialog, PathJoin, xhr, WorkspaceController, ChatButton, RecentFolders, FavoriteFolders,
+  authHeader, ThrottleBanner, fullCollectionDateUrl, SavedSearchManager, savedSearchUrl, rqlHashFilter) {
   return declare([App], {
     panels: Panels,
     activeWorkspace: null,
@@ -33,6 +35,13 @@ define([
     user: '',
     startup: function () {
       var _self = this;
+
+      // Listen for Data API throttling before anything can issue a query. A
+      // shed request otherwise renders as an empty grid, which the API's
+      // client contract calls the worst possible outcome -- the user reads
+      // zero rows as missing data rather than a busy server.
+      ThrottleBanner.start();
+
       this.checkLogin();
       if (window.App.alreadyLoggedIn) {
         this.refreshUser().then(function (u) {
@@ -55,49 +64,18 @@ define([
           }).placeAt(document.body);
           this.chatButton = chatButton;
 
-          // Create blue rectangle button for showing chat button when hidden
-          var showChatRectButton = domConstruct.create('div', {
-            className: 'ShowChatRectButton',
-            innerHTML: '<span class="show-chat-plus">+</span>',
-            title: 'show copilot button',
-            style: {
-              display: 'none'
-            }
-          });
-          domConstruct.place(showChatRectButton, document.body);
 
-          // Function to get chat button visibility from localStorage
-          function getChatButtonVisibility() {
-            try {
-              if (window && window.localStorage) {
-                var stored = localStorage.getItem('copilot-chat-button-visible');
-                return stored !== null ? (stored === 'true') : true; // default to visible
-              }
-            } catch (e) {
-              console.warn('Unable to read chat button visibility from localStorage', e);
-            }
-            return true; // default to visible
-          }
-
-          // Initialize showChatRectButton visibility based on localStorage
-          var initialChatButtonVisible = getChatButtonVisibility();
-          if (!initialChatButtonVisible) {
-            domStyle.set(showChatRectButton, 'display', 'block');
-          }
-
-          // Add click handler for the rectangle button
-          on(showChatRectButton, 'click', function(evt) {
-            Topic.publish('showChatButton', true);
-          });
-
-          Topic.subscribe('hideChatButton', lang.hitch(this, function(checked) {
-            domStyle.set(showChatRectButton, 'display', 'block');
-          }));
-
-          Topic.subscribe('showChatButton', lang.hitch(this, function(checked) {
-            domStyle.set(showChatRectButton, 'display', 'none');
-          }));
         })
+      } else {
+        // Logged out: the button is shown too; a click asks the visitor to
+        // log in (ChatButton.onClick) instead of opening the chat.
+        this.chatButton = new ChatButton({
+          region: 'center',
+          width: '60px',
+          height: '60px',
+          backgroundColor: '#007bff',
+          borderRadius: '50%'
+        }).placeAt(document.body);
       }
 
       on(document, 'keydown', function (evt) {
@@ -178,7 +156,8 @@ define([
           hps.forEach(function (t) {
             var tup = t.split('=');
             if (tup[0] && tup[1]) {
-              newState.hashParams[tup[0]] = tup[1];
+              // the filter goes to the API as is: encode a bare ' left by an older link (RQL_VALUES.md)
+              newState.hashParams[tup[0]] = tup[0] === 'filter' ? rqlHashFilter(tup[1]) : tup[1];
             }
           });
           // console.log("newState.hashParams: ", newState.hashParams)
@@ -386,14 +365,21 @@ define([
         // console.log("Workspace URL Callback", params.newPath);
         var newState = populateState(params);
 
+        // A signed-out visitor has no workspaces of their own: public folders
+        // only, under the /public prefix the browser uses for them.
+        var userId = _self.user && _self.user.id;
         /* istanbul ignore next */
-        var path = params.params[0] || ('/' + _self.user.id); //  + "/home/")
+        var path = params.params[0] || (userId ? '/' + userId : '/public/'); //  + "/home/")
         var parts = path.split('/');
         /* istanbul ignore next */
         if (path.replace(/\/+/g, '') === 'public') {
           path = '/public/';
+        } else if (!userId) {
+          if (parts[1] !== 'public') {
+            path = '/public' + path;
+          }
         } else if (parts.length < 3) {
-          path = ('/' + _self.user.id);  // + "/home/"
+          path = ('/' + userId);  // + "/home/"
         }
 
         newState.widgetClass = 'p3/widget/WorkspaceManager';
@@ -407,9 +393,21 @@ define([
       Router.register('/view(/.*)', function (params, path) {
         console.log("Register Viewer Route: ", params, path);
         var newState = getState(params, path);
+        newState.search = fullCollectionDateUrl.expand(newState.search);
         var parts = newState.pathname.split('/');
         parts.shift();
         var type = parts.shift();
+
+        if (type === 'StrainList') {
+          window.location.replace('/searches');
+          return;
+        }
+
+        // Use the default tab for links to the temporarily hidden strain tabs.
+        if (newState.hashParams && ['GenomeList', 'GenomeGroup', 'Taxonomy'].includes(type) &&
+          /^strains(?:_orthomyxoviridae|_bunyavirales)?$/.test(newState.hashParams.view_tab)) {
+          delete newState.hashParams.view_tab;
+        }
 
         newState.widgetClass = 'p3/widget/viewer/' + type;
         console.log("window.App:", window.App,window.App.production)
@@ -451,6 +449,11 @@ define([
         parts.shift();
         const type = parts.shift();
 
+        if (type === 'StrainSearch') {
+          window.location.replace('/searches');
+          return;
+        }
+
         newState.widgetClass = 'p3/widget/search/' + type;
         newState.layers = ['p3/layer/search'];
         newState.requireAuth = false;
@@ -462,6 +465,36 @@ define([
           });
         }
 
+        _self.navigate(newState);
+      });
+
+      // IRD search forms. The server serves this page only when enableIrdSearch
+      // is on (routes/ird.js); this check covers in-app navigation, which never
+      // reaches the server, so it reloads and gets the server's answer.
+      // For these regex routes the router passes the first capture group as
+      // the second argument, not the path; the full path is params.newPath.
+      Router.register('/ird/search/sequences', function (params) {
+        if (!window.App.enableIrdSearch) {
+          window.location.replace(params.newPath);
+          return;
+        }
+        var newState = getState(params, params.newPath);
+        newState.widgetClass = 'p3/widget/search/IrdSequenceSearch';
+        newState.layers = ['p3/layer/search'];
+        newState.requireAuth = false;
+        newState.pageTitle = 'Search Sequences | Influenza Research Database';
+        _self.navigate(newState);
+      });
+
+      Router.register('/ird/results/(segment|protein|strain)(/.*)?', function (params) {
+        if (!window.App.enableIrdSearch) {
+          window.location.replace(params.newPath);
+          return;
+        }
+        var newState = getState(params, params.newPath);
+        newState.widgetClass = 'p3/widget/viewer/IrdResults';
+        newState.requireAuth = false;
+        newState.pageTitle = 'Search Results | Influenza Research Database';
         _self.navigate(newState);
       });
 
@@ -545,6 +578,9 @@ define([
 
         // Initialize favorite folders list on startup
         this.updateFavoriteFoldersList();
+
+        // Initialize saved searches list on startup
+        this.updateSavedSearchesList();
       }
 
       Topic.subscribe('/userWorkspaces', lang.hitch(this, 'updateUserWorkspaceList'));
@@ -556,19 +592,32 @@ define([
         this.updateRecentFoldersList();
         FavoriteFolders.clearCache();
         this.updateFavoriteFoldersList();
+        // Drop the previous user's searches, same reason as favorites.
+        SavedSearchManager._reset();
+        this.updateSavedSearchesList();
       }));
 
       // Refresh recent folders list on login
       Topic.subscribe('/login', lang.hitch(this, function () {
         // Clear favorites cache on login to handle sudo login correctly
         FavoriteFolders.clearCache();
+        SavedSearchManager._reset();
         this.updateRecentFoldersList();
         this.updateFavoriteFoldersList();
+        this.updateSavedSearchesList();
       }));
 
       // Refresh favorites list when favorites change
       Topic.subscribe('/FavoriteFolders/changed', lang.hitch(this, function () {
         this.updateFavoriteFoldersList();
+      }));
+
+      // Keep the menu in step with saves, deletes and imports
+      Topic.subscribe('/SavedSearch/changed', lang.hitch(this, function () {
+        this.updateSavedSearchesList();
+      }));
+      Topic.subscribe('/SavedSearch/imported', lang.hitch(this, function () {
+        this.updateSavedSearchesList();
       }));
 
       // Query logging indicator
@@ -590,7 +639,7 @@ define([
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
-              'Authorization': window.App.authorizationToken
+              'Authorization': authHeader()
             }
           }).then(function () {
             _self._hideQueryLogIndicator();
@@ -684,7 +733,6 @@ define([
           }, false)
           // show the upload and jobs widget
           window.App.uploadJobsWidget('show');
-          window.App.chatButtonWidget('show');
           window.App.checkSU();
           window.App.alreadyLoggedIn = true;
         } else {
@@ -701,7 +749,7 @@ define([
             xhr.get(userServiceURL + '/authenticate/refresh/', {
               headers: {
                 'Accept': 'application/json',
-                'Authorization': window.App.authorizationToken
+                'Authorization': authHeader()
               }
             })
               .then(
@@ -804,7 +852,9 @@ define([
         xhr.get(userServiceURL + '/user/' + userid, {
           headers: {
             'Accept': 'application/json',
-            'Authorization': token
+            // forToken: this runs during login, with the token just issued
+            // and not yet assigned to window.App.authorizationToken.
+            'Authorization': authHeader.forToken('api', token)
           }
         })
           .then(
@@ -864,21 +914,6 @@ define([
         console.log('I should not see the upload and jobs widget');
       }
     },
-    chatButtonWidget: function (action) {
-      if (action === 'show') {
-        var chatButton = new ChatButton({
-          region: 'center',
-          width: '60px',
-          height: '60px',
-          backgroundColor: '#007bff',
-          borderRadius: '50%',
-          display: 'flex',
-          alignItems: 'center',
-        });
-      } else {
-        console.log('I should not see the chat button');
-      }
-    },
     _showQueryLogIndicator: function () {
       var el = dom.byId('querylog-indicator');
       if (el) { domClass.remove(el, 'dijitHidden'); }
@@ -893,7 +928,7 @@ define([
       return xhr.get(this.userServiceURL + '/user/' + window.localStorage.userid, {
         headers: {
           'Accept': 'application/json',
-          'Authorization': window.App.authorizationToken
+          'Authorization': authHeader()
         }
       })
         .then(
@@ -975,7 +1010,7 @@ define([
           headers: {
             'Accept': 'application/solr+json',
             'Content-Type': 'application/rqlquery+x-www-urlencoded',
-            'Authorization': window.App.authorizationToken
+            'Authorization': authHeader()
           },
           handleAs: 'json'
         }).then(function (data) {
@@ -1021,11 +1056,14 @@ define([
           innerHTML: '<a class="navigationLink" href="/workspace' + userRootPath + '#sharedWithMe">Shared Workspaces</a>'
         }, workspacesMenuNode);
         domConstruct.create('div', {
-          innerHTML: '<a class="navigationLink" href="/workspace/public">Public Workspaces</a>'
+          innerHTML: '<a class="navigationLink" href="/workspace/public">All Public Workspaces</a>'
         }, workspacesMenuNode);
-        domConstruct.create('div', {
-          innerHTML: '<a class="navigationLink" href="/workspace/public/ARWattam@patricbrc.org/BV-BRC%20Workshop">BV-BRC Workshop</a>'
-        }, workspacesMenuNode);
+        // The featured public folders (config featuredPublicFolders), which
+        // used to be a hard-coded BV-BRC Workshop link here.
+        (window.App.featuredPublicFolders || []).forEach(function (f) {
+          var div = domConstruct.create('div', {}, workspacesMenuNode);
+          domConstruct.create('a', { 'class': 'navigationLink', href: f.href, textContent: f.label }, div);
+        });
       }
 
       // Populate Data menu
@@ -1170,6 +1208,72 @@ define([
             }, mobileNode);
           }
         });
+      });
+    },
+
+    /**
+     * Populate the Saved Searches list in the Workspaces menu.
+     *
+     * Mirrors updateFavoriteFoldersList: hide the section when there is
+     * nothing to show, and cap the list height so a long one scrolls
+     * rather than running off the menu.
+     *
+     * The hrefs carry a raw RQL query, which can contain `&gt(`/`&lt(` --
+     * legacy HTML entities the parser decodes even without a semicolon.
+     * They are therefore set as DOM attributes via domConstruct.create,
+     * never concatenated into innerHTML, or the query silently corrupts
+     * (CLAUDE.md, "RQL Queries in HTML Attributes").
+     */
+    updateSavedSearchesList: function () {
+      var desktopNode = dom.byId('SavedSearchesList');
+      var mobileNode = dom.byId('SavedSearchesList-mobile');
+      var desktopSection = dom.byId('SavedSearchesSection');
+      var mobileSection = dom.byId('SavedSearchesSection-mobile');
+
+      if (!desktopNode && !mobileNode) return;
+
+      Deferred.when(SavedSearchManager.load(), function (searches) {
+        searches = searches || [];
+
+        if (searches.length === 0) {
+          if (desktopSection) domStyle.set(desktopSection, 'display', 'none');
+          if (mobileSection) domStyle.set(mobileSection, 'display', 'none');
+          return;
+        }
+
+        if (desktopSection) domStyle.set(desktopSection, 'display', 'block');
+        if (mobileSection) domStyle.set(mobileSection, 'display', 'block');
+
+        if (desktopNode) domConstruct.empty(desktopNode);
+        if (mobileNode) domConstruct.empty(mobileNode);
+
+        searches.forEach(function (search) {
+          var href = savedSearchUrl(search);
+          if (!href) return;
+          var title = search.name + ' (' + (search.dataType || 'unknown') + ')';
+
+          if (desktopNode) {
+            domConstruct.create('a', {
+              'class': 'navigationLink',
+              href: href,
+              textContent: search.name,
+              title: title
+            }, desktopNode);
+            domConstruct.create('br', {}, desktopNode);
+          }
+
+          if (mobileNode) {
+            domConstruct.create('a', {
+              href: href,
+              textContent: search.name,
+              title: title
+            }, mobileNode);
+          }
+        });
+      }, function (err) {
+        console.error('Could not load saved searches for the menu', err);
+        if (desktopSection) domStyle.set(desktopSection, 'display', 'none');
+        if (mobileSection) domStyle.set(mobileSection, 'display', 'none');
       });
     }
   });

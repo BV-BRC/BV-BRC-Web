@@ -2,13 +2,13 @@ define([
   'dojo/_base/declare', 'dojo/on', 'dojo/topic', 'dojo/dom-class',
   'dojo/text!./templates/GenomeAlignment.html', './AppBase', 'dojo/dom-construct', 'dijit/registry',
   'dojo/_base/lang', 'dojo/query', 'dijit/Dialog', 'dojo/dom-style',
-  '../../WorkspaceManager', 'dojo/when', 'dojo/request', '../SelectedTable'
+  '../../WorkspaceManager', 'dojo/when', 'dojo/request', '../SelectedTable', '../../auth/authHeaders'
 ], function (
   declare, on, Topic, domClass,
   Template, AppBase, domConstruct, registry,
   lang, query, Dialog, domStyle,
-  WorkspaceManager, when, request, SelectedTable
-) {
+  WorkspaceManager, when, request, SelectedTable,
+  authHeader) {
   return declare([AppBase], {
     apiServiceUrl: window.App.dataAPI,
     baseClass: 'App GenomeAlignment',
@@ -59,12 +59,12 @@ define([
         if (!this.advrow.turnedOn) {
           this.advrow.turnedOn = true;
           this.advrow.style.display = 'block';
-          this.advicon.className = 'fa icon-caret-left fa-1';
+          this.advicon.className = 'fa icon-caret-down fa-1';
         }
         else {
           this.advrow.turnedOn = false;
           this.advrow.style.display = 'none';
-          this.advicon.className = 'fa icon-caret-down fa-1';
+          this.advicon.className = 'fa icon-caret-left fa-1';
         }
       }));
 
@@ -130,6 +130,8 @@ define([
           id: id,
           name: name
         };
+        // Clear the box once the genome is added, as on the other forms.
+        self.genomeSelector.set('value', '');
       }
 
       self.selectedTable.addRow(genomeInfo);
@@ -139,6 +141,9 @@ define([
       var self = this;
 
       var path = self.genomeGroupSelector.value;
+      if (!path) return;
+      // Clear the box once the group is read, as on the other forms.
+      self.genomeGroupSelector.set('value', '');
 
       domStyle.set( query('.loading-status')[0], 'display', 'block');
       when(WorkspaceManager.getObject(path), lang.hitch(this, function (res) {
@@ -163,7 +168,7 @@ define([
       return when(request.get(url, {
         headers: {
           Accept: 'application/json',
-          Authorization: window.App.authorizationToken
+          Authorization: authHeader()
         },
         handleAs: 'json'
       }), function (res) {

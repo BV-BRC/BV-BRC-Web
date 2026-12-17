@@ -3,17 +3,17 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/SpecialtyGeneSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './PathogenGroups',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -71,18 +71,19 @@ define([
 
       // specialty gene specific search
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const genomeIDValue = this.genomeIDNode.get('value')
       if (genomeIDValue !== '') {
-        queryArr.push(`eq(genome_id,${TextInputEncoder(genomeIDValue)})`)
+        queryArr.push(`eq(genome_id,${rqlValue.encode(genomeIDValue.trim())})`)
       }
 
       const brcIDValue = this.brcIDNode.get('value')
       if (brcIDValue !== '') {
-        queryArr.push(`eq(patric_id,${TextInputEncoder(brcIDValue)})`)
+        queryArr.push(`eq(patric_id,${rqlValue.encode(brcIDValue.trim())})`)
       }
 
       const propertyValue = this.propertyNode.get('value')
@@ -102,12 +103,12 @@ define([
 
       const geneValue = this.geneNode.get('value')
       if (geneValue !== '') {
-        queryArr.push(`eq(gene,"${TextInputEncoder(sanitizeInput(geneValue))}")`)
+        queryArr.push(`eq(gene,${rqlValue(geneValue.trim())})`)
       }
 
       const productValue = this.productNode.get('value')
       if (productValue !== '') {
-        queryArr.push(`eq(product,"${TextInputEncoder(sanitizeInput(productValue))}")`)
+        queryArr.push(`eq(product,${rqlValue(productValue.trim())})`)
       }
 
       const advancedQueryArr = this._buildAdvancedQuery()

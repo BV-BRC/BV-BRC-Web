@@ -1178,3 +1178,58 @@ pre.bv-brc-code-block button:active {
   text-align: center;
   line-height: 1.2;
 }
+
+/* ---- Home Screen app (enableStandaloneApp) ----
+   html.p3-standalone is set by an inline script in header.ejs when the page is
+   launched from the Home Screen. Nothing here applies in an ordinary browser tab. */
+html.p3-standalone {
+  --p3-safe-left: env(safe-area-inset-left, 0px);
+  --p3-safe-right: env(safe-area-inset-right, 0px);
+  --p3-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* The layout is sized from the container's own box, so pull the whole app in from
+   the notch (landscape) and the home indicator instead of padding single bars. */
+html.p3-standalone #ApplicationContainer {
+  position: absolute;
+  top: 0;
+  left: var(--p3-safe-left);
+  right: var(--p3-safe-right);
+  bottom: var(--p3-safe-bottom);
+  width: auto;
+  height: auto;
+}
+
+.standaloneBack,
+.standaloneOnly {
+  display: none;
+}
+
+html.p3-standalone .standaloneOnly {
+  display: block;
+}
+
+html.p3-standalone.p3-can-go-back .standaloneBack {
+  display: inline-flex;
+}
+
+.standaloneBack {
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  vertical-align: middle;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.p3-standalone #bv-brc-header .nav-logo {
+  flex-direction: row;
+  align-items: center;
+}

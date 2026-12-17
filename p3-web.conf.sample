@@ -1,11 +1,25 @@
 {
-  'appLabel': '',
-  'production': true,
-  'accountURL': '',
-  'authorizationURL': '',
-  'dataServiceURL': '/api',
-  'gaID': '',
-  'newrelic_license_key': '',
-  'enableDevTools': false,
-  'cartoBasemapApiKey': ''
+  "appLabel": "",
+  "production": true,
+  "accountURL": "",
+  "authorizationURL": "",
+  "dataServiceURL": "/api",
+  "gaID": "",
+  "newrelic_license_key": "",
+  "enableDevTools": false,
+  "cartoBasemapApiKey": "",
+  "enableThrottleRetry": false,
+  "enableIrdShell": false,
+  "enableIrdSearch": false,
+  "useCursorPaging": false,
+  "cursorFirstPageRows": 200,
+  "cursorPageRows": 200,
+  "showRowNumbers": false,
+  "siteBanner": null,
+  "enableStandaloneApp": false,
+  "standaloneAppName": null,
+  "featuredPublicFolders": [
+    { "path": "/ARWattam@patricbrc.org/BV-BRC Workshop", "label": "BV-BRC Workshop" }
+  ],
+  "fastaFormatPresetsPath": ""
 }

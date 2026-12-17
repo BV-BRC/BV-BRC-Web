@@ -1,12 +1,12 @@
 define([
   'dojo/_base/declare', 'dojo/_base/lang', 'dojo/store/Memory', 'dojo/text!./templates/SFVTSearch.html', 'dojo/query',
-  './TextInputEncoder', './SearchBase', './FacetStoreBuilder', '../../store/SFVTViruses', '../../util/PathJoin', 'dojo/request/xhr',
-  'dijit/Dialog', 'dojo/on', 'dojo/when', 'dojo/dom-construct'
+  './SearchBase', './FacetStoreBuilder', '../../store/SFVTViruses', '../../util/PathJoin', 'dojo/request/xhr',
+  'dijit/Dialog', 'dojo/on', 'dojo/when', 'dojo/dom-construct', '../../auth/authHeaders', 'p3/util/rqlValue'
 ], function (
   declare, lang, Memory, template, query,
-  TextInputEncoder, SearchBase, storeBuilder, SFVTViruses, PathJoin, xhr,
-  Dialog, on, when, domConstruct
-) {
+  SearchBase, storeBuilder, SFVTViruses, PathJoin, xhr,
+  Dialog, on, when, domConstruct,
+  authHeader, rqlValue) {
 
   // Taxon ids that get special-cased in this search.
   const TAXON = {
@@ -30,10 +30,6 @@ define([
     'NS1': '8',
     'NS2': '8'
   };
-
-  function sanitizeInput(str) {
-    return str.replace(/\(|\)|\.|\*|\||\[|\]/g, '');
-  }
 
   function escapeSpecialCharacters(str) {
     return str.replace(/([[\]])/g, '\\$1');
@@ -177,7 +173,7 @@ define([
           Accept: 'application/solr+json',
           'Content-Type': 'application/solrquery+x-www-form-urlencoded',
           'X-Requested-With': null,
-          Authorization: (window.App.authorizationToken || '')
+          Authorization: authHeader()
         },
         data: data
       }), lang.hitch(this, function (response) {
@@ -361,28 +357,29 @@ define([
       }
 
       const keywordValue = this.keywordNode.get('value');
-      if (keywordValue !== '') {
-        filterArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`);
+      const keywordTerm = rqlValue.keyword(keywordValue);
+      if (keywordTerm !== '') {
+        filterArr.push(`keyword(${keywordTerm})`);
       }
 
       /*const virusTypeValue = this.virusTypeNode.get('value');*/
 
       const geneValue = this.geneNode.get('value');
       if (geneValue.length === 1) {
-        filterArr.push(`eq(gene,"${sanitizeInput(geneValue[0])}")`);
-        sfQueryArr.push(`eq(gene,${sanitizeInput(geneValue[0])})`);
+        filterArr.push(`eq(gene,${rqlValue(geneValue[0])})`);
+        sfQueryArr.push(`eq(gene,${rqlValue(geneValue[0])})`);
       } else if (geneValue.length > 1) {
-        filterArr.push(`or(${geneValue.map(v => `eq(gene,"${sanitizeInput(v)}")`)})`);
-        sfQueryArr.push(`in(gene,(${geneValue.join(',')}))`);
+        filterArr.push(`or(${geneValue.map(v => `eq(gene,${rqlValue(v)})`)})`);
+        sfQueryArr.push(`in(gene,${rqlValue.list(geneValue)})`);
       }
 
       let subtypeValue = this.subtypeNode.get('value');
       if (subtypeValue.length === 1) {
-        filterArr.push(`eq(subtype,"${sanitizeInput(subtypeValue[0])}")`);
-        sfQueryArr.push(`eq(subtype,${sanitizeInput(subtypeValue[0])})`);
+        filterArr.push(`eq(subtype,${rqlValue(subtypeValue[0])})`);
+        sfQueryArr.push(`eq(subtype,${rqlValue(subtypeValue[0])})`);
       } else if (subtypeValue.length > 1) {
-        filterArr.push(`or(${subtypeValue.map(v => `eq(subtype,"${sanitizeInput(v)}")`)})`);
-        sfQueryArr.push(`in(subtype,(${subtypeValue.join(',')}))`);
+        filterArr.push(`or(${subtypeValue.map(v => `eq(subtype,${rqlValue(v)})`)})`);
+        sfQueryArr.push(`in(subtype,${rqlValue.list(subtypeValue)})`);
       }
 
       const subtypeHValue = this.subtypeHNode.get('value');
@@ -414,29 +411,29 @@ define([
       }
 
       if (subtypeValue.length === 1) {
-        filterArr.push(`eq(subtype,"${sanitizeInput(subtypeValue[0])}")`);
-        sfQueryArr.push(`eq(subtype,${sanitizeInput(subtypeValue[0])})`);
+        filterArr.push(`eq(subtype,${rqlValue(subtypeValue[0])})`);
+        sfQueryArr.push(`eq(subtype,${rqlValue(subtypeValue[0])})`);
       } else if (subtypeValue.length > 1) {
-        filterArr.push(`or(${subtypeValue.map(v => `eq(subtype,"${sanitizeInput(v)}")`)})`);
-        sfQueryArr.push(`in(subtype,(${subtypeValue.join(',')}))`);
+        filterArr.push(`or(${subtypeValue.map(v => `eq(subtype,${rqlValue(v)})`)})`);
+        sfQueryArr.push(`in(subtype,${rqlValue.list(subtypeValue)})`);
       }
 
       const sequenceFeatureTypeValue = this.sequenceFeatureTypeNode.get('value');
       if (sequenceFeatureTypeValue.length === 1) {
-        filterArr.push(`eq(sf_category,"${sanitizeInput(sequenceFeatureTypeValue[0])}")`);
-        sfQueryArr.push(`eq(sf_category,${sanitizeInput(sequenceFeatureTypeValue[0])})`);
+        filterArr.push(`eq(sf_category,${rqlValue(sequenceFeatureTypeValue[0])})`);
+        sfQueryArr.push(`eq(sf_category,${rqlValue(sequenceFeatureTypeValue[0])})`);
       } else if (sequenceFeatureTypeValue.length > 1) {
-        filterArr.push(`or(${sequenceFeatureTypeValue.map(v => `eq(sf_category,"${sanitizeInput(v)}")`)})`);
-        sfQueryArr.push(`in(sf_category,(${sequenceFeatureTypeValue.join(',')}))`);
+        filterArr.push(`or(${sequenceFeatureTypeValue.map(v => `eq(sf_category,${rqlValue(v)})`)})`);
+        sfQueryArr.push(`in(sf_category,${rqlValue.list(sequenceFeatureTypeValue)})`);
       }
 
       const additionalMetadataValue = this.additionalMetadataNode.get('value');
       if (additionalMetadataValue.length === 1) {
-        filterArr.push(`eq(additional_metadata,"${TextInputEncoder(sanitizeInput(additionalMetadataValue[0]))}")`);
-        sfQueryArr.push(`eq(additional_metadata,${TextInputEncoder(sanitizeInput(additionalMetadataValue[0]))})`);
+        filterArr.push(`eq(additional_metadata,${rqlValue(additionalMetadataValue[0])})`);
+        sfQueryArr.push(`eq(additional_metadata,${rqlValue(additionalMetadataValue[0])})`);
       } else if (additionalMetadataValue.length > 1) {
-        filterArr.push(`or(${additionalMetadataValue.map(v => `eq(additional_metadata,"${TextInputEncoder(sanitizeInput(v))}")`)})`);
-        sfQueryArr.push(`in(additional_metadata,(${additionalMetadataValue.join(',')}))`);
+        filterArr.push(`or(${additionalMetadataValue.map(v => `eq(additional_metadata,${rqlValue(v)})`)})`);
+        sfQueryArr.push(`in(additional_metadata,${rqlValue.list(additionalMetadataValue)})`);
       }
 
       /*const startValue = parseInt(this.aaCoordinatesStartNode.get('value'));
@@ -480,7 +477,7 @@ define([
             accept: 'application/json',
             'Content-Type': 'application/solrquery+x-www-form-urlencoded',
             'X-Requested-With': null,
-            Authorization: (window.App.authorizationToken || '')
+            Authorization: authHeader()
           },
           handleAs: 'json',
           data: {
@@ -502,13 +499,13 @@ define([
 
         // Filter SF IDs if there are other selections
         if (sfIds.length > 0 && filterArr.length !== 0) {
-          const sfQuery = 'in(sf_id,(' + sfIds.map(id => encodeURIComponent(`"${id}"`)) + '))&select(sf_id)&limit(' + sfIds.length + ')&' + sfQueryArr.join('&');
+          const sfQuery = 'in(sf_id,' + rqlValue.list(sfIds) + ')&select(sf_id)&limit(' + sfIds.length + ')&' + sfQueryArr.join('&');
           const sfList = await xhr.post(PathJoin(window.App.dataAPI, 'sequence_feature'), {
             headers: {
               accept: 'application/json',
               'Content-Type': 'application/rqlquery+x-www-form-urlencoded',
               'X-Requested-With': null,
-              Authorization: (window.App.authorizationToken || '')
+              Authorization: authHeader()
             },
             handleAs: 'json',
             data: sfQuery
@@ -525,7 +522,7 @@ define([
           this.sfvtSequenceMessage.innerHTML = this.sfvtSequenceErrorMessage;
           throw Error('There are more than ' + this.sfvtMaxLimit + ' sequence feature hits');
         }
-        filterArr.push(`or(${sfIds.map(id => `eq(sf_id,"${sanitizeInput(id)}")`)})`);
+        filterArr.push(`or(${sfIds.map(id => `eq(sf_id,${rqlValue(id)})`)})`);
       }
 
       if (filterArr.length === 1) {

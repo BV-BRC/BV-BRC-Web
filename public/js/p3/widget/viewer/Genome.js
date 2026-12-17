@@ -6,7 +6,8 @@ define([
   '../GenomeBrowser', '../CircularViewerContainer', '../SequenceGridContainer',
   '../FeatureGridContainer', '../ProteinGridContainer', '../ProteinStructureGridContainer', '../SpecialtyGeneGridContainer', '../ProteinFeaturesGridContainer', '../ProteinFamiliesContainer',
   '../PathwaysContainer', '../SubSystemsContainer', '../ExperimentsContainer', '../InteractionContainer',
-  '../../util/PathJoin'
+  '../../util/PathJoin', '../../auth/authHeaders',
+  '../../util/rqlValue'
 ], function (
   declare, lang,
   domConstruct, xhr,
@@ -15,8 +16,8 @@ define([
   GenomeBrowser, CircularViewerContainer, SequenceGridContainer,
   FeatureGridContainer, ProteinGridContainer, ProteinStructureGridContainer, SpecialtyGeneGridContainer, ProteinFeaturesGridContainer, ProteinFamiliesContainer,
   PathwaysContainer, SubSystemsContainer, ExperimentsContainer, InteractionsContainer,
-  PathJoin
-) {
+  PathJoin,
+  authHeader, rqlValue) {
   return declare([TabViewerBase], {
     baseClass: 'GenomeGroup',
     disabled: false,
@@ -44,7 +45,7 @@ define([
         headers: {
           accept: 'application/json',
           'X-Requested-With': null,
-          Authorization: (window.App.authorizationToken || '')
+          Authorization: authHeader()
         },
         handleAs: 'json'
       }).then(lang.hitch(this, function (genome) {
@@ -130,7 +131,7 @@ define([
           break;
         case 'interactions':
           activeTab.set('state', lang.mixin({}, this.state, {
-            search: 'or(eq(genome_id_a,' + this.genome_id + '),eq(genome_id_b,' + this.genome_id + '))'
+            search: 'or(eq(genome_id_a,' + rqlValue.encode(this.genome_id) + '),eq(genome_id_b,' + rqlValue.encode(this.genome_id) + '))'
           }));
           break;
 

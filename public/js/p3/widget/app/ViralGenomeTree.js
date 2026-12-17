@@ -4,14 +4,18 @@ define([
   'dojo/text!./templates/ViralGenomeTree.html', './AppBase', 'dojo/dom-construct', 'dijit/registry',
   'dojo/_base/Deferred', 'dojo/aspect', 'dojo/_base/lang', 'dojo/domReady!', 'dijit/form/NumberTextBox',
   'dojo/query', 'dojo/dom', 'dijit/popup', 'dijit/Tooltip', 'dijit/Dialog', 'dijit/TooltipDialog', '../../DataAPI',
-  'dojo/NodeList-traverse', '../../WorkspaceManager', 'dojo/store/Memory', 'dojox/widget/Standby', 'dojo/when', '../AdvancedSearchFields'
+  'dojo/NodeList-traverse', '../../WorkspaceManager', 'dojo/store/Memory', 'dojox/widget/Standby', 'dojo/when', './MetadataFieldPicker',
+  '../../util/ViralGenomeGroupClassifier',
+  '../../util/rqlValue'
 ], function (
   declare, WidgetBase, Topic, on,
   domClass,
   Template, AppBase, domConstruct, registry,
   Deferred, aspect, lang, domReady, NumberTextBox,
   query, dom, popup, Tooltip, Dialog, TooltipDialog, DataAPI,
-  children, WorkspaceManager, Memory, Standby, when, AdvancedSearchFields
+  children, WorkspaceManager, Memory, Standby, when, MetadataFieldPicker,
+  ViralGenomeGroupClassifier,
+  rqlValue
 ) {
   return declare([AppBase], {
     baseClass: 'App ViralGenomeTree',
@@ -26,7 +30,6 @@ define([
     pageTitle: 'Viral Genome Tree Service | BV-BRC',
     defaultPath: '',
     startingRows: 3,
-    metadataStartingRows: 5,
     maxGenomes: 5000,
     maxGenomeLength: 250000,
 
@@ -41,7 +44,14 @@ define([
       this.userGenomeList = [];
       this.numref = 0;
       this.fastaNamesAndTypes = [];
-      this.metadataDict = {};
+      this.genomeGroupClassifications = {};
+      this.genomeGroupSelectedSegments = [];
+      this.genomeGroupAvailableSegments = [];
+      this.genomeGroupSegmentLabelScheme = null;
+      this.genomeGroupLoading = false;
+      this.genomeGroupConcatSegments = false;
+      this.genomeGroupSelectionInitialized = false;
+      this.genomeGroupRequestedSegments = null;
     },
 
     startup: function () {
@@ -63,8 +73,7 @@ define([
 
       this.numref = 0;
       this.emptyTable(this.genomeTable, this.startingRows);
-      this.startupMetadataTable();
-      this.startupAdvMetadata();
+      this.startupMetadataPicker();
       this.numgenomes.startup();
       this.setTooltips();
       this._started = true;
@@ -76,97 +85,42 @@ define([
       }
     },
 
+    // The Metadata Fields picker: this form's common fields and the fields
+    // selected to begin with (the picker also offers every genome field).
+    startupMetadataPicker: function () {
+      this.metadataPicker.configure([
+        { label: 'Genome Name', value: 'genome_name' },
+        { label: 'Genome Length', value: 'genome_length' },
+        { label: 'Genome Group', value: 'genome_group' },
+        { label: 'Genus', value: 'genus' },
+        { label: 'Species', value: 'species' },
+        { label: 'Strain', value: 'strain' },
+        { label: 'Accession', value: 'accession' },
+        { label: 'Subtype', value: 'subtype' },
+        { label: 'Lineage', value: 'lineage' },
+        { label: 'H1 Clade Global', value: 'h1_clade_global' },
+        { label: 'H1 Clade US', value: 'h1_clade_us' },
+        { label: 'H3 Clade', value: 'h3_clade' },
+        { label: 'H5 Clade', value: 'h5_clade' },
+        { label: 'Host Group', value: 'host_group' },
+        { label: 'Host Common Name', value: 'host_common_name' },
+        { label: 'Collection Date', value: 'collection_date' },
+        { label: 'Collection Year', value: 'collection_year' },
+        { label: 'Geographic Group', value: 'geographic_group' },
+        { label: 'Isolation Country', value: 'isolation_country' },
+        { label: 'Geographic Location', value: 'geographic_location' }
+      ], ['genome_id', 'genome_name', 'species', 'strain', 'accession', 'subtype']);
+    },
+
     toggleAdvanced: function (flag) {
       if (flag) {
         this.advancedOptions.style.display = 'block';
-        this.advancedOptionIcon.className = 'fa icon-caret-left fa-1';
+        this.advancedOptionIcon.className = 'fa icon-caret-down fa-1';
       }
       else {
         this.advancedOptions.style.display = 'none';
-        this.advancedOptionIcon.className = 'fa icon-caret-down fa-1';
+        this.advancedOptionIcon.className = 'fa icon-caret-left fa-1';
       }
-    },
-
-    onAddMetadata: function () {
-      var metadata_value = this.metadata_selector.getValue();
-      var metadata_field = this.metadata_selector.get('displayedValue');
-      if (Object.keys(this.metadataDict).includes(metadata_value)) {
-        return;
-      }
-
-      var tr = this.metadataTableBody.insertRow(0);
-      this.metadata_count++;
-      var td = domConstruct.create('td', { class: 'textcol', innerHTML: '' }, tr);
-      td.innerHTML = "<div class='libraryrow'>" + metadata_field + '</div>';
-      tr.value = metadata_value;
-      this.metadataDict[metadata_value] = metadata_field;
-      var td2 = domConstruct.create('td', { innerHTML: "<i class='fa icon-x fa-1x' />" }, tr);
-      var handle = on(td2, 'click', lang.hitch(this, function (evt) {
-        // console.log("Delete Row: groupType ="+groupType+" newGenomeIds = " + newGenomeIds);
-        domConstruct.destroy(tr);
-        this.metadata_count--;
-        delete this.metadataDict[tr.value];
-        if (this.metadata_count < this.metadataStartingRows) {
-          var ntr = this.metadataTableBody.insertRow(-1);
-          domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-          domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-        }
-        handle.remove();
-      }));
-      if (this.metadata_count <= this.metadataStartingRows) {
-        this.metadataTableBody.deleteRow(-1);
-      }
-    },
-
-    startupMetadataTable: function () {
-      this.checkMoreOptions('initialize_options'); // initializes the list of options
-      var default_metadata_fields = ['Genome ID', 'Genome Name', 'Species', 'Strain', 'Accession', 'Subtype'].reverse();
-      var default_metadata_values = ['genome_id', 'genome_name', 'species', 'strain', 'accession', 'subtype'].reverse();
-      this.metadata_count = 0;
-      var default_index = 0;
-      default_metadata_fields.forEach(lang.hitch(this, function (metfield) {
-        var tr = this.metadataTableBody.insertRow(0);
-        this.metadata_count++;
-        var metadata_value = default_metadata_values[default_index];
-        this.metadataDict[metadata_value] = metfield;
-        tr.value = metadata_value;
-        var td = domConstruct.create('td', { 'met_val': metadata_value, class: 'textcol', innerHTML: '' }, tr);
-        td.innerHTML = "<div class='libraryrow'>" + metfield + '</div>';
-        var td2 = domConstruct.create('td', { innerHTML: "<i class='fa icon-x fa-1x' />" }, tr);
-        var handle = on(td2, 'click', lang.hitch(this, function (evt) {
-          // console.log("Delete Row: groupType ="+groupType+" newGenomeIds = " + newGenomeIds);
-          domConstruct.destroy(tr);
-          this.metadata_count--;
-          delete this.metadataDict[tr.value];
-          if (this.metadata_count < this.metadataStartingRows) {
-            var ntr = this.metadataTableBody.insertRow(-1);
-            domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-            domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-            // domConstruct.create('td', { innerHTML: "<div class='emptyrow'></div>" }, ntr);
-          }
-          handle.remove();
-        }));
-        default_index++;
-      }));
-    },
-
-    startupAdvMetadata: function () {
-      this.advMetadata = [];
-      AdvancedSearchFields['genome'].forEach(lang.hitch(this, function (obj) {
-        var disable_field = obj['field'].includes('---');
-        var newOpt = {
-          label: obj['field'],
-          value: obj['field'],
-          selected: false,
-          disabled: disable_field
-        }
-        this.advMetadata.push(newOpt);
-      }));
-      this.advMetadata.push({
-        label: '... Fewer Options ...',
-        value: 'less_options',
-        selected: false
-      });
     },
 
     openJobsList: function () {
@@ -293,84 +247,6 @@ define([
       return (success);
     },
 
-    checkMoreOptions: function (sel) {
-      if (sel === 'more_options') {
-        this.metadata_selector.set('options', this.advMetadata).reset();
-        this.metadata_selector.toggleDropDown();
-      }
-      if (sel === 'less_options' || sel === 'initialize_options') {
-        var newOpts = [
-          {
-            label: 'Genome Name', value: 'genome_name', selected: false
-          },
-          {
-            label: 'Genome Length', value: 'genome_length', selected: false
-          },
-          {
-            label: 'Genome Group', value: 'genome_group', selected: false
-          },
-          {
-            label: 'Genus', value: 'genus', selected: false
-          },
-          {
-            label: 'Species', value: 'species', selected: false
-          },
-          {
-            label: 'Strain', value: 'strain', selected: false
-          },
-          {
-            label: 'Accession', value: 'accession', selected: false
-          },
-          {
-            label: 'Subtype', value: 'subtype', selected: false
-          },
-          {
-            label: 'Lineage', value: 'lineage', selected: false
-          },
-          {
-            label: 'H1 Clade Global', value: 'h1_clade_global', selected: false
-          },
-          {
-            label: 'H1 Clade US', value: 'h1_clade_us', selected: false
-          },
-          {
-            label: 'H3 Clade', value: 'h3_clade', selected: false
-          },
-          {
-            label: 'H5 Clade', value: 'h5_clade', selected: false
-          },
-          {
-            label: 'Host Group', value: 'host_group', selected: false
-          },
-          {
-            label: 'Host Common Name', value: 'host_common_name', selected: false
-          },
-          {
-            label: 'Collection Date', value: 'collection_date', selected: false
-          },
-          {
-            label: 'Collection Year', value: 'collection_year', selected: false
-          },
-          {
-            label: 'Geographic Group', value: 'geographic_group', selected: false
-          },
-          {
-            label: 'Isolation Country', value: 'isolation_country', selected: false
-          },
-          {
-            label: 'Geographic Location', value: 'geographic_location', selected: false
-          },
-          {
-            label: '... More Options ...', value: 'more_options', selected: false
-          }
-        ];
-        this.metadata_selector.set('options', newOpts).reset();
-        if (sel === 'less_options') {
-          this.metadata_selector.toggleDropDown();
-        }
-      }
-    },
-
     onSuggestNameChange: function () {
       if (this.ref_genome_id.get('value') || this.ref_user_genomes_fasta.get('value') || this.ref_user_genomes_featuregroup.get('value')) {
         this.numref = 1;
@@ -378,6 +254,237 @@ define([
         this.numref = 0;
       }
       // console.log("change genome name, this.numref=", this.numref, "this.ref_genome_id.get('value')=", this.ref_genome_id.get('value'));
+    },
+
+    handleGenomeGroupSelectionChange: function () {
+      var path = this.user_genomes_genomegroup.get('value');
+
+      if (!path) {
+        this.genomeGroupLoading = false;
+        this.updateGenomeGroupSummary();
+        return;
+      }
+
+      this.genomeGroupLoading = true;
+      this.updateGenomeGroupSummary();
+      ViralGenomeGroupClassifier.fetchGenomeGroupClassification(path).then(lang.hitch(this, function (classification) {
+        if (this.user_genomes_genomegroup.get('value') !== path) {
+          return;
+        }
+        this.genomeGroupClassifications[path] = classification;
+        this.genomeGroupLoading = false;
+        this.syncGenomeGroupSelection(this.getGenomeGroupPaths());
+        this.updateGenomeGroupSummary();
+      }), lang.hitch(this, function () {
+        if (this.user_genomes_genomegroup.get('value') !== path) {
+          return;
+        }
+        delete this.genomeGroupClassifications[path];
+        this.genomeGroupLoading = false;
+        this.syncGenomeGroupSelection(this.getGenomeGroupPaths());
+        this.updateGenomeGroupSummary();
+      }));
+    },
+
+    getGenomeGroupPaths: function () {
+      var paths = [];
+
+      this.fastaNamesAndTypes.forEach(function (item) {
+        if (item.type === 'genome_group' && paths.indexOf(item.filename) === -1) {
+          paths.push(item.filename);
+        }
+      });
+
+      return paths.filter(lang.hitch(this, function (path) {
+        return !!this.genomeGroupClassifications[path];
+      }));
+    },
+
+    syncGenomeGroupSelection: function (paths) {
+      var classifications = (paths || []).map(lang.hitch(this, function (path) {
+        return this.genomeGroupClassifications[path];
+      })).filter(function (classification) {
+        return !!classification;
+      });
+      var combined = ViralGenomeGroupClassifier.combineClassifications(classifications);
+      var availableSegments = combined.available_segments || [];
+      var previousAvailableSegments = this.genomeGroupAvailableSegments || [];
+      var selectedSegments = this.genomeGroupSelectedSegments || [];
+      var hadAllSelected = previousAvailableSegments.length
+        && selectedSegments.length === previousAvailableSegments.length
+        && previousAvailableSegments.every(function (segment) {
+          return selectedSegments.indexOf(segment) > -1;
+        });
+
+      this.genomeGroupSegmentLabelScheme = combined.segment_label_scheme || null;
+
+      if (!availableSegments.length) {
+        this.genomeGroupAvailableSegments = [];
+        this.genomeGroupSelectedSegments = [];
+        this.genomeGroupSelectionInitialized = false;
+        this.refreshGenomeGroupTableLabels();
+        return combined;
+      }
+
+      if (this.genomeGroupRequestedSegments) {
+        this.genomeGroupSelectedSegments = this.genomeGroupRequestedSegments.filter(function (segment) {
+          return availableSegments.indexOf(segment) > -1;
+        });
+      } else if (!this.genomeGroupSelectionInitialized || hadAllSelected) {
+        this.genomeGroupSelectedSegments = availableSegments.slice();
+      } else {
+        this.genomeGroupSelectedSegments = selectedSegments.filter(function (segment) {
+          return availableSegments.indexOf(segment) > -1;
+        });
+      }
+
+      this.genomeGroupAvailableSegments = availableSegments.slice();
+      this.genomeGroupSelectionInitialized = true;
+      this.refreshGenomeGroupTableLabels();
+      return combined;
+    },
+
+    getSelectedGenomeGroupSegments: function () {
+      var selected = [];
+
+      if (this.genomegroup_summary) {
+        var inputs = query('input[data-genome-group-segment]', this.genomegroup_summary);
+        if (!inputs.length) {
+          return this.genomeGroupSelectedSegments.slice();
+        }
+        inputs.forEach(function (node) {
+          if (node.checked) {
+            selected.push(node.value);
+          }
+        });
+        this.genomeGroupSelectedSegments = selected.slice();
+        return selected;
+      }
+
+      return this.genomeGroupSelectedSegments ? this.genomeGroupSelectedSegments.slice() : [];
+    },
+
+    setGenomeGroupSegmentsChecked: function (checked) {
+      if (!this.genomegroup_summary) {
+        return;
+      }
+
+      this.genomeGroupRequestedSegments = null;
+      query('input[data-genome-group-segment]', this.genomegroup_summary).forEach(function (node) {
+        node.checked = checked;
+      });
+      this.getSelectedGenomeGroupSegments();
+      this.refreshGenomeGroupTableLabels();
+    },
+
+    bindGenomeGroupSummaryControls: function () {
+      if (!this.genomegroup_summary) {
+        return;
+      }
+
+      query('[data-segment-action]', this.genomegroup_summary).forEach(lang.hitch(this, function (node) {
+        on(node, 'click', lang.hitch(this, function (evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          this.setGenomeGroupSegmentsChecked(node.getAttribute('data-segment-action') === 'all');
+        }));
+      }));
+
+      query('input[data-genome-group-segment]', this.genomegroup_summary).forEach(lang.hitch(this, function (node) {
+        on(node, 'change', lang.hitch(this, function () {
+          this.genomeGroupRequestedSegments = null;
+          this.getSelectedGenomeGroupSegments();
+          this.refreshGenomeGroupTableLabels();
+        }));
+      }));
+
+      query('input[data-genome-group-concat]', this.genomegroup_summary).forEach(lang.hitch(this, function (node) {
+        node.checked = !!this.genomeGroupConcatSegments;
+        on(node, 'change', lang.hitch(this, function () {
+          this.genomeGroupConcatSegments = node.checked;
+        }));
+      }));
+    },
+
+    getGenomeGroupConcatSegments: function () {
+      if (this.genomegroup_summary) {
+        var node = query('input[data-genome-group-concat]', this.genomegroup_summary)[0];
+        if (node) {
+          this.genomeGroupConcatSegments = node.checked;
+        }
+      }
+
+      return !!this.genomeGroupConcatSegments;
+    },
+
+    updateGenomeGroupSummary: function () {
+      if (!this.genomegroup_summary) {
+        return;
+      }
+
+      var paths = this.getGenomeGroupPaths();
+      var classification = this.syncGenomeGroupSelection(paths);
+
+      if (!classification || !classification.genome_count) {
+        this.genomegroup_summary.innerHTML = '';
+        return;
+      }
+
+      if (classification.segmentation_mode === 'segmented' && classification.available_segments.length) {
+        var selectedSegments = this.genomeGroupSelectedSegments || [];
+        var labels = classification.available_segment_labels || classification.available_segments;
+        var hasPartialSegments = !!classification.segments_missing_in_some_genomes.length;
+        var html = [
+          '<div class="genome-group-segment-summary">',
+          '<div class="genome-group-segment-summary__header">',
+          '<span class="genome-group-segment-summary__title">Segments to use for all selected groups</span>',
+          '<span class="genome-group-segment-summary__actions">',
+          '<button type="button" class="genome-group-segment-summary__action" data-segment-action="all">Select all</button>',
+          '<button type="button" class="genome-group-segment-summary__action" data-segment-action="none">Clear</button>',
+          '</span>',
+          '</div>',
+          '<label class="genome-group-segment-summary__toggle">',
+          '<input type="checkbox" data-genome-group-concat="1"', this.getGenomeGroupConcatSegments() ? ' checked' : '', '> ',
+          'Concatenate selected segments',
+          '</label>',
+          '<div class="genome-group-segment-summary__options">'
+        ];
+        classification.available_segments.forEach(function (segment, idx) {
+          var checked = selectedSegments.indexOf(segment) > -1 ? ' checked' : '';
+          var partial = (classification.segment_genome_counts[segment] || 0) < classification.genome_count;
+          html.push(
+            '<label class="genome-group-segment-summary__option">' +
+            '<input type="checkbox" data-genome-group-segment="1" value="' + segment + '"' + checked + '> ' +
+            labels[idx] +
+            (partial ? ' <span class="genome-group-segment-summary__indicator" title="Not present in all genomes">*</span>' : '') +
+            '</label>'
+          );
+        });
+        html.push('</div>');
+        if (hasPartialSegments) {
+          html.push('<div class="genome-group-segment-summary__note">* indicates a segment that is not present in all selected genomes.</div>');
+        }
+        html.push('</div>');
+        this.genomegroup_summary.innerHTML = html.join('');
+        this.bindGenomeGroupSummaryControls();
+        return;
+      }
+
+      this.genomegroup_summary.innerHTML = '<div class="genome-group-segment-summary genome-group-segment-summary__status">No segment values found. Selected groups will be treated as unsegmented.</div>';
+    },
+
+    resetGenomeGroupSelection: function () {
+      this.genomeGroupClassifications = {};
+      this.genomeGroupSelectedSegments = [];
+      this.genomeGroupAvailableSegments = [];
+      this.genomeGroupSegmentLabelScheme = null;
+      this.genomeGroupLoading = false;
+      this.genomeGroupConcatSegments = false;
+      this.genomeGroupSelectionInitialized = false;
+      this.genomeGroupRequestedSegments = null;
+      if (this.genomegroup_summary) {
+        this.genomegroup_summary.innerHTML = '';
+      }
     },
 
     onAlphabetChanged: function () {
@@ -552,6 +659,35 @@ define([
       return display_name;
     },
 
+    buildGenomeGroupTableLabel: function (path, genomeCount) {
+      var displayName = this.makeFormFillName((path || '').split('/').reverse()[0] || '');
+      var classification = this.genomeGroupClassifications[path];
+      var segments = classification && classification.available_segments || [];
+      var labels = segments.map(function (segment) {
+        var info = ViralGenomeGroupClassifier.getSegmentDisplayInfo(segment, classification.segment_label_scheme);
+        return info.shortName || info.value;
+      });
+      var description = labels.length ? 'Available segments: ' + labels.join(', ') : 'No segment information available.';
+      function escapeLabel(value) {
+        return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+      return escapeLabel(displayName) + ' (' + genomeCount + ')' +
+        '<span class="genome-group-available-segments">' + escapeLabel(description) + '</span>';
+    },
+
+    refreshGenomeGroupTableLabels: function () {
+      query('.genomedata', this.genomeTable).forEach(lang.hitch(this, function (node) {
+        if (!node.genomeRecord || !node.genomeRecord.user_genomes_genomegroup) {
+          return;
+        }
+
+        node.innerHTML = "<div class='libraryrow'>" + this.buildGenomeGroupTableLabel(
+          node.genomeRecord.user_genomes_genomegroup,
+          node.genomeGroupCount || 0
+        ) + '</div>';
+      }));
+    },
+
     increaseGenome: function (genomeType, newGenomeIds) {
       if (genomeType == 'genome' || genomeType == 'genome_group') {
         newGenomeIds.forEach(lang.hitch(this, function (id) {
@@ -655,8 +791,10 @@ define([
           var fileType = res.metadata.type;
           this.fastaNamesAndTypes.push({ 'filename': path, 'type': fileType });
         }));
+        return true;
       }
       // console.log(lrec);
+      return false;
     },
 
     onAddUnalignedFasta: function () {
@@ -695,7 +833,9 @@ define([
           var fileType = res.metadata.type;
           this.fastaNamesAndTypes.push({ 'filename': path, 'type': fileType });
         }));
+        return true;
       }
+      return false;
     },
 
     onAddFeatureGroup: function () {
@@ -778,6 +918,27 @@ define([
       }));
     },
 
+    // The Send to Selected Genomes arrow: adds the genome group and/or the
+    // FASTA files, whichever are filled in and not already listed. Each box
+    // is cleared once its row has been added (the genome group's rows are
+    // added after its genomes have been checked).
+    onAddInputs: function () {
+      var picker = lang.hitch(this, function (name, add) {
+        var box = this[name].searchBox;
+        return {
+          value: function () { return box.get('value'); },
+          isNew: lang.hitch(this, function () { return !this.checkDuplicate(box.value, name); }),
+          add: lang.hitch(this, add),
+          clear: function () { box.set('value', ''); }
+        };
+      });
+      this.sendToSelected([
+        picker('user_genomes_genomegroup', 'onAddGenomeGroup'),
+        picker('user_genomes_fasta', 'onAddFasta'),
+        picker('user_genomes_unaligned_fasta', 'onAddUnalignedFasta')
+      ], 'Choose a genome group or FASTA file that is not already in Selected Genomes.');
+    },
+
     // adding a genome group
     onAddGenomeGroup: function () {
       // console.log("this.genomeGroupToAttachPt = " + this.genomeGroupToAttachPt);
@@ -785,16 +946,20 @@ define([
       var lrec = {};
       this.ingestAttachPoints(this.genomeGroupToAttachPt, lrec);
       var path = lrec[this.genomeGroupToAttachPt];
-      when(WorkspaceManager.getObject(path), lang.hitch(this, function (res) {
+      if (!path) {
+        return false;
+      }
+      return when(WorkspaceManager.getObject(path), lang.hitch(this, function (res) {
         if (typeof res.data == 'string') {
           res.data = JSON.parse(res.data);
         }
         if (res && res.data && res.data.id_list) {
           if (res.data.id_list.genome_id) {
             // viral genome checks
-            this.checkViralGenomes(res.data.id_list.genome_id, false, null);
+            return this.checkViralGenomes(res.data.id_list.genome_id, false, path);
           }
         }
+        return false;
       }));
 
       // console.log(lrec);
@@ -803,12 +968,17 @@ define([
     // TODO: there may be a limit to the number of genome_ids that can be passed into the query, check that
     checkViralGenomes: function (genome_id_list, rerun, filename) {
       // As far as I have seen Bacteria do not have a superkingdom field, only viruses
-      var query = `in(genome_id,(${genome_id_list.toString()}))&select(genome_id,superkingdom,genome_length,contigs)&limit(${genome_id_list.length})`;
+      var query = `in(genome_id,(${genome_id_list.toString()}))&select(genome_id,superkingdom,genome_length,contigs,segment,species,genome_name)&limit(${genome_id_list.length})`;
       console.log('query = ', query);
-      DataAPI.queryGenomes(query).then(lang.hitch(this, function (res) {
+      return DataAPI.queryGenomes(query).then(lang.hitch(this, function (res) {
         console.log('result = ', res);
         var all_valid = true;
         var errors = {};
+        if (filename) {
+          this.genomeGroupClassifications[filename] = ViralGenomeGroupClassifier.classifyGenomeItems(res && res.items ? res.items : []);
+          this.syncGenomeGroupSelection(this.getGenomeGroupPaths());
+          this.updateGenomeGroupSummary();
+        }
         res.items.forEach(lang.hitch(this, function (obj) {
           if (obj.superkingdom) {
             var duplicate_genome = this.checkDuplicate(obj.genome_id, 'user_genomes_genomegroup');
@@ -824,12 +994,6 @@ define([
                 errors['kingdom_error'] = 'Invalid Superkingdom: only virus genomes are permitted<br>First occurence for genome_id: ' + obj.genome_id;
               }
             }
-            if (obj.contigs > 1) {
-              all_valid = false;
-              if (!Object.keys(errors).includes('contigs_error')) {
-                errors['kingdom_error'] = 'Error: only 1 contig is permitted<br>First occurence for genome_id: ' + obj.genome_id;
-              }
-            }
             if (obj.genome_length > this.maxGenomeLength) {
               all_valid = false;
               if (!Object.keys(errors).includes('genomelength_error')) {
@@ -841,11 +1005,10 @@ define([
           }
         }));
         if (rerun) {
-          this.addGenomeGroupToTableFormFill(all_valid, genome_id_list, errors, filename);
+          return this.addGenomeGroupToTableFormFill(all_valid, genome_id_list, errors, filename);
           // this.addGenomeGroupToTableAlphabetChanged(filename, genome_ids);
-        } else {
-          this.addGenomeGroupToTable(all_valid, genome_id_list, errors);
         }
+        return this.addGenomeGroupToTable(all_valid, genome_id_list, errors);
       }));
     },
 
@@ -879,7 +1042,8 @@ define([
         var tr = this.genomeTable.insertRow(0);
         var td = domConstruct.create('td', { 'class': 'textcol genomedata', innerHTML: '' }, tr);
         td.genomeRecord = lrec;
-        td.innerHTML = "<div class='libraryrow'>" + this.makeFormFillName(genome_group.split('/').reverse()[0]) + ' (' + genome_id_list.length + ')</div>';
+        td.genomeGroupCount = genome_id_list.length;
+        td.innerHTML = "<div class='libraryrow'>" + this.buildGenomeGroupTableLabel(genome_group, genome_id_list.length) + '</div>';
         domConstruct.create('td', { innerHTML: '' }, tr);
         var td2 = domConstruct.create('td', { innerHTML: "<i class='fa icon-x fa-1x' />" }, tr);
         if (this.addedGenomes < this.startingRows) {
@@ -897,6 +1061,8 @@ define([
           }
           handle.remove();
           this.fastaNamesAndTypes = this.fastaNamesAndTypes.filter(obj => obj.filename !== lrec[this.genomeGroupToAttachPt]);
+          this.syncGenomeGroupSelection(this.getGenomeGroupPaths());
+          this.updateGenomeGroupSummary();
         }));
         this.increaseGenome('genome_group', genome_id_list);
         this.sequenceSource = 'genome_group';
@@ -905,11 +1071,13 @@ define([
         when(WorkspaceManager.getObject(path), lang.hitch(this, function (res) {
           var fileType = res.metadata.type;
           this.fastaNamesAndTypes.push({ 'filename': path, 'type': fileType, 'genome_ids': genome_id_list });
+          this.updateGenomeGroupSummary();
         }));
       }
     },
 
     addGenomeGroupToTable: function (all_valid, genome_id_list, errors) {
+      var added = false;
       var lrec = {};
       var chkPassed = this.ingestAttachPoints(this.genomeGroupToAttachPt, lrec);
       console.log('all genomes valid = ', all_valid);
@@ -929,7 +1097,8 @@ define([
           var tr = this.genomeTable.insertRow(0);
           var td = domConstruct.create('td', { 'class': 'textcol genomedata', innerHTML: '' }, tr);
           td.genomeRecord = lrec;
-          td.innerHTML = "<div class='libraryrow'>" + this.makeGenomeGroupName() + ' (' + genome_id_list.length + ')</div>';
+          td.genomeGroupCount = genome_id_list.length;
+          td.innerHTML = "<div class='libraryrow'>" + this.buildGenomeGroupTableLabel(lrec[this.genomeGroupToAttachPt], genome_id_list.length) + '</div>';
           domConstruct.create('td', { innerHTML: '' }, tr);
           var td2 = domConstruct.create('td', { innerHTML: "<i class='fa icon-x fa-1x' />" }, tr);
           if (this.addedGenomes < this.startingRows) {
@@ -948,6 +1117,8 @@ define([
             handle.remove();
             // remove entry from this.fastaNamesAndTypes
             this.fastaNamesAndTypes = this.fastaNamesAndTypes.filter(obj => obj.filename !== lrec[this.genomeGroupToAttachPt]);
+            this.syncGenomeGroupSelection(this.getGenomeGroupPaths());
+            this.updateGenomeGroupSummary();
           }));
           this.increaseGenome('genome_group', genome_id_list);
           this.sequenceSource = 'genome_group';
@@ -957,7 +1128,9 @@ define([
             var fileType = res.metadata.type;
             //this.fastaNamesAndTypes.push({ 'filename': path, 'type': fileType, 'genome_ids': genome_id_list });
             this.fastaNamesAndTypes.push({ 'filename': path, 'type': fileType });
+            this.updateGenomeGroupSummary();
           }));
+          added = true;
         }
       }
       else {
@@ -970,12 +1143,13 @@ define([
           this.genomegroup_message.innerHTML = '';
         }), 5000);
       }
+      return added;
     },
 
     setTooltips: function () {
       new Tooltip({
         connectId: ['genomeGroup_tooltip'],
-        label: 'Each GenomeGroup Member Must: <br>- Be a Virus <br>- Consist of a single sequence<br>- Be less than ' + this.maxGenomeLength.toString() + ' BP in length '
+        label: 'Each GenomeGroup Member Must: <br>- Be a Virus <br>- Be less than ' + this.maxGenomeLength.toString() + ' BP in length '
       });
     },
 
@@ -1004,10 +1178,7 @@ define([
       });
 
       // get metadata fields
-      seqcomp_values.genome_metadata_fields = [];
-      if (this.metadata_count > 0) {
-        seqcomp_values.genome_metadata_fields = Object.keys(this.metadataDict);
-      }
+      seqcomp_values.genome_metadata_fields = this.metadataPicker.get('value');
 
       seqcomp_values.alphabet = values.alphabet;
       seqcomp_values.tree_type = values.tree_type;
@@ -1015,7 +1186,19 @@ define([
       seqcomp_values.substitution_model = values.substitution_model;
       seqcomp_values.trim_threshold = values.trim_threshold;
       seqcomp_values.gap_threshold = values.gap_threshold;
-      seqcomp_values.sequences = this.fastaNamesAndTypes;
+      seqcomp_values.sequences = this.fastaNamesAndTypes.map(function (item) {
+        return {
+          filename: item.filename,
+          type: item.type
+        };
+      });
+      if (this.fastaNamesAndTypes.some(function (item) { return item.type === 'genome_group'; })) {
+        this.syncGenomeGroupSelection(this.getGenomeGroupPaths());
+        seqcomp_values.genome_selection = {
+          selected_segments: this.getSelectedGenomeGroupSegments(),
+          concat_segments: this.getGenomeGroupConcatSegments()
+        };
+      }
       seqcomp_values = this.checkBaseParameters(values, seqcomp_values);
 
       this.resetSubmit();
@@ -1044,6 +1227,12 @@ define([
             this.form_flag = true;
             var job_data = JSON.parse(sessionStorage.getItem(rerun_key));
             console.log(job_data);
+            if (job_data.genome_selection) {
+              this.genomeGroupSelectedSegments = (job_data.genome_selection.selected_segments || []).slice();
+              this.genomeGroupRequestedSegments = this.genomeGroupSelectedSegments.slice();
+              this.genomeGroupConcatSegments = !!job_data.genome_selection.concat_segments;
+              this.genomeGroupSelectionInitialized = true;
+            }
             var param_dict = { 'output_folder': 'output_path' };
             var service_specific = { 'gap_threshold': 'gap_threshold', 'trim_threshold': 'trim_threshold', 'substitution_model': 'substitution_model' };
             param_dict['service_specific'] = service_specific;
@@ -1132,7 +1321,7 @@ define([
           this.addFeatureGroupAlphabetChange(obj.filename);
         }
         else if (obj.type === 'genome_group') {
-          var query = 'in(genome_id,GenomeGroup(' + encodeURIComponent(obj.filename) + '))';
+          var query = 'in(genome_id,GenomeGroup(' + rqlValue.encode(obj.filename) + '))';
           DataAPI.queryGenomes(query, { 'limit': 5000 }).then(lang.hitch(this, function (res) {
             var genome_ids = res.items.map(x => x.genome_id);
             var filename = obj.filename;
@@ -1233,6 +1422,7 @@ define([
 
     resetSubmit: function () {
       this.fastaNamesAndTypes = [];
+      this.resetGenomeGroupSelection();
       for (var x = this.genomeTable.rows.length - 1; x >= 0; x--) {
         this.genomeTable.deleteRow(x);
       }
@@ -1243,6 +1433,7 @@ define([
     reset: function () {
       this.inherited(arguments);
       this.fastaNamesAndTypes = [];
+      this.resetGenomeGroupSelection();
       for (var x = this.genomeTable.rows.length - 1; x >= 0; x--) {
         this.genomeTable.deleteRow(x);
       }

@@ -2,13 +2,14 @@ define([
   'dojo/_base/declare', 'dojo/_base/lang', 'dojo/_base/Deferred',
   'dojo/request', 'dojo/when', 'dojo/Stateful', 'dojo/topic', 'dojo/promise/all',
   'dojo/store/Memory', 'dojo/store/util/QueryResults',
-  './ArrangeableMemoryStore'
+  './ArrangeableMemoryStore', '../auth/authHeaders',
+  '../util/rqlValue'
 ], function (
   declare, lang, Deferred,
   request, when, Stateful, Topic, All,
   Memory, QueryResults,
-  ArrangeableMemoryStore
-) {
+  ArrangeableMemoryStore,
+  authHeader, rqlValue) {
 
   var tgState = {
     comparisonIds: [],
@@ -180,28 +181,29 @@ define([
       var range = '';
       if (keyword && keyword.length > 0)
       {
-        range += '&keyword(' + encodeURIComponent(keyword) + ')';
+        var kw = rqlValue.keyword(keyword, { wildcards: true });
+        if (kw) range += '&keyword(' + kw + ')';
       }
 
       if (uf > 0 && df < 0)
       {
-        range += '&or(gt(log_ratio,'  + uf + '),lt(log_ratio,'  + df + '))';
+        range += '&or(between(log_ratio,' + uf + ',*),between(log_ratio,*,' + df + '))';
       }
       else if (uf > 0) {
-        range += '&gt(log_ratio,'  + uf + ')';
+        range += '&between(log_ratio,' + uf + ',*)';
       }
       else if (df < 0) {
-        range += '&lt(log_ratio,'  + df + ')';
+        range += '&between(log_ratio,*,' + df + ')';
       }
       if (uz > 0 && dz < 0)
       {
-        range += '&or(gt(z_score,'  + uz + '),lt(z_score,'  + dz + '))';
+        range += '&or(between(z_score,' + uz + ',*),between(z_score,*,' + dz + '))';
       }
       else if (uz > 0) {
-        range += '&gt(z_score,'  + uz + ')';
+        range += '&between(z_score,' + uz + ',*)';
       }
       else if (dz < 0) {
-        range += '&lt(z_score,'  + dz + ')';
+        range += '&between(z_score,*,' + dz + ')';
       }
 
       range += '&facet((field,strain),(field,mutant),(field,condition),(mincount,1))&limit(1)';
@@ -217,7 +219,7 @@ define([
           accept: 'application/solr+json',
           'content-type': 'application/rqlquery+x-www-form-urlencoded',
           'X-Requested-With': null,
-          Authorization: (window.App.authorizationToken || '')
+          Authorization: authHeader()
         },
         handleAs: 'json'
       }), function (response) {

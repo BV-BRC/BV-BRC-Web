@@ -9,7 +9,9 @@ define([
   'dojo/promise/all', '../util/encodePath', 'dojo/when', 'dojo/request', './TsvCsvFeatures', './RerunUtility', './viewer/JobResult',
   'dojo/NodeList-traverse', './app/Homology', './app/GenomeAlignment', './app/PhylogeneticTree',
   'dijit/registry', 'dojo/keys', 'dojo/dom-style', 'dojo/Stateful',  'dojo/hash', 'dojo/io-query',
-  '../util/FavoriteFolders', '../util/RecentFolders'
+  '../util/FavoriteFolders', '../util/RecentFolders', '../auth/authHeaders', 'dijit/layout/ContentPane',
+  '../util/groupDownload', './download/UnifiedDownloadWizard',
+  '../util/rqlValue'
 ], function (
   declare, BorderContainer, on, query,
   domClass, domConstruct, domAttr,
@@ -21,7 +23,10 @@ define([
   All, encodePath, when, request, tsvCsvFeatures, rerunUtility, JobResult,
   NodeList_traverse, Homology, GenomeAlignment, PhylogeneticTree,
   registry, keys, domStyle, Stateful, hash, ioQuery,
-  FavoriteFolders, RecentFolders
+  FavoriteFolders, RecentFolders,
+  authHeader, ContentPane,
+  groupDownload, UnifiedDownloadWizard,
+  rqlValue
 ) {
 
   var mmc = '<div class="wsActionTooltip" rel="dna">Nucleotide</div><div class="wsActionTooltip" rel="protein">Amino Acid</div>';
@@ -37,6 +42,28 @@ define([
     var sel = viewMSATT.selection;
     Topic.publish('/navigate', { href: '/view/MSA/' + rel + sel, target: 'blank' });
   });
+
+  // Actions that do nothing for a signed-out visitor: they write to, or read
+  // from, the visitor's own account. (Upload, Add Folder, Delete, Move and the
+  // other writes are already hidden on any folder the user cannot write to, by
+  // ActionBar, and the service reports `r` to a reader.) Hidden rather than
+  // left to fail or prompt: a reader has no use for a "Rerun" button.
+  var ACCOUNT_ACTIONS = [
+    'ToggleFavorite', 'Rerun', 'Copy', 'SplitItems',
+    'ServicesFeatureGroups', 'ServicesGenomeGroups', 'SubmitSequenceSubmission'
+  ];
+
+  /** Hide the named actions of `bar` for a signed-out visitor, whatever else decides. */
+  function requireAccount(bar, names) {
+    names.forEach(function (name) {
+      var act = bar._actions && bar._actions[name];
+      if (!act || !act.options) return;
+      var prior = act.options.shouldShow;
+      act.options.shouldShow = function () {
+        return !WorkspaceManager.anonymous && (!prior || prior.apply(this, arguments));
+      };
+    });
+  }
 
   return declare([BorderContainer], {
     baseClass: 'WorkspaceBrowser',
@@ -129,6 +156,8 @@ define([
           path = 'user_guides/services/comprehensive_genome_analysis_service.html#output-results';
         } else if (type == 'GenomeAlignment') {
           path = 'user_guides/services/genome_alignment_service.html#output-results';
+        } else if (type == 'SyntenyGraph') {
+          path = 'quick_references/services/synteny_graph/synteny_graph_service.html#output-results';
         } else if (type == 'MetagenomeBinning') {
           path = 'user_guides/services/metagenomic_binning_service.html#output-results';
         } else if (type == 'MetagenomicReadMapping') {
@@ -237,7 +266,7 @@ define([
           Topic.publish('/navigate', { href: '/view/GenomeGroup' + encodePath(selection[0].path) });
         } else {
           var q = selection.map(function (sel) {
-            return 'in(genome_id,GenomeGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(genome_id,GenomeGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
           Topic.publish('/navigate', { href: '/view/GenomeList/?' + q });
@@ -253,7 +282,7 @@ define([
         pressAndHold: function (selection, button, opts, evt) {
 
           var q = selection.map(function (sel) {
-            return 'in(genome_id,GenomeGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(genome_id,GenomeGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
           popup.open({
@@ -270,7 +299,7 @@ define([
           Topic.publish('/navigate', { href: '/view/GenomeGroup' + encodePath(selection[0].path) });
         } else {
           var q = selection.map(function (sel) {
-            return 'in(genome_id,GenomeGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(genome_id,GenomeGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
           Topic.publish('/navigate', { href: '/view/GenomeList/?' + q });
@@ -347,7 +376,7 @@ define([
           Topic.publish('/navigate', { href: '/view/FeatureGroup' + encodePath(selection[0].path) });
         } else {
           var q = selection.map(function (sel) {
-            return 'in(feature_id,FeatureGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(feature_id,FeatureGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
 
@@ -364,7 +393,7 @@ define([
         pressAndHold: function (selection, button, opts, evt) {
 
           var q = selection.map(function (sel) {
-            return 'in(feature_id,FeatureGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(feature_id,FeatureGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
           popup.open({
@@ -381,7 +410,7 @@ define([
           Topic.publish('/navigate', { href: '/view/FeatureGroup' + encodePath(selection[0].path) });
         } else {
           var q = selection.map(function (sel) {
-            return 'in(feature_id,FeatureGroup(' + encodeURIComponent(sel.path) + '))';
+            return 'in(feature_id,FeatureGroup(' + rqlValue.encode(sel.path) + '))';
           });
           q = 'or(' + q.join(',') + ')';
 
@@ -606,48 +635,23 @@ define([
         });
       }, false);
 
-      var downloadTTSelect = new TooltipDialog({
-        content: dfc,
-        onMouseLeave: function () {
-          popup.close(downloadTTSelect);
-        }
-      });
-
-      on(downloadTTSelect.domNode, 'div:click', function (evt) {
-        if (!('rel' in evt.target.attributes)) return;
-
-        var rel = evt.target.attributes.rel.value;
-
-        var selection = self.actionPanel.get('selection');
-        var type = selection[0].type;
-        var dataType = type === 'genome_group' ? 'genome' : 'genome_feature';
-        var currentQuery = self.getQuery(selection[0]);
-
-        var urlStr = window.App.dataServiceURL + '/' + dataType + '/' + currentQuery + '&http_authorization=' +
-          encodeURIComponent(window.App.authorizationToken) + '&http_accept=' + rel + '&limit(25000)&http_download=true';
-
-        // cursorMark requires a sort on an unique key
-        urlStr += type === 'genome_group' ? '&sort(+genome_id)' : '&sort(+feature_id)';
-
-        window.open(urlStr);
-        popup.close(downloadTT);
-      });
-
+      // Selected genome or feature group(s): the download wizard, scoped to every
+      // member of every selected group (see util/groupDownload). This replaced a
+      // small Text/CSV/Excel menu that sent one group's query straight to the API
+      // with a 25,000-row cap, and could not take more than one group.
       this.actionPanel.addAction('SelectDownloadTable', 'fa icon-download fa-2x', {
         label: 'DWNLD',
-        multiple: false,
+        multiple: true,
         validTypes: ['genome_group', 'feature_group'],
-        tooltip: 'Download Selection',
-        tooltipDialog: downloadTTSelect
+        tooltip: 'Download the members of the selected group(s)'
       }, function (selection) {
-        if (selection.length == 1) {
-          popup.open({
-            popup: this._actions.SelectDownloadTable.options.tooltipDialog,
-            around: this._actions.SelectDownloadTable.button,
-            orient: ['below']
-          });
+        var descriptor = groupDownload.descriptorFor(selection);
+        if (!descriptor) return;
+        try {
+          UnifiedDownloadWizard.show({ queryDescriptor: descriptor });
+        } catch (e) {
+          console.error('Download wizard error:', e);
         }
-
       }, false);
 
       var dtsfc = '<div>Download Job Results:</div>' +
@@ -727,6 +731,80 @@ define([
           path = sel.path + '.' + sel.name + '/alignment.json';
 
         Topic.publish('/navigate', { href: '/view/GenomeAlignment' + encodePath(path) });
+      }, false);
+
+      this.browserHeader.addAction('ViewSyntenyGraph', 'fa icon-eye fa-2x', {
+        label: 'VIEW',
+        multiple: false,
+        validTypes: ['SyntenyGraph'],
+        tooltip: 'View Synteny Graph'
+      }, function (selection) {
+        var sel = selection[0];
+        var gexfName = 'ps_graph.gexf';
+        if (sel && sel.autoMeta && Array.isArray(sel.autoMeta.output_files)) {
+          sel.autoMeta.output_files.some(function (fileData) {
+            var fpath = Array.isArray(fileData) ? fileData[0] : fileData;
+            if (typeof fpath === 'string' && /\.gexf$/i.test(fpath)) {
+              gexfName = fpath.split('/').pop();
+              return true;
+            }
+            return false;
+          });
+        }
+        var path = PathJoin(sel.path, '.' + sel.name, gexfName);
+        Topic.publish('/navigate', { href: '/view/Gexf/?&path=' + encodePath(path) });
+      }, false);
+
+      this.browserHeader.addAction('ViewSyntenyBoxView', 'fa icon-alignment-green fa-2x', {
+        label: '<span style="white-space:nowrap;">BOX-VIEW</span>',
+        multiple: false,
+        validTypes: ['SyntenyGraph'],
+        tooltip: 'View Synteny Block Alignment (Box-View)'
+      }, function (selection) {
+        var sel = selection[0];
+        if (!sel) return;
+        var alignName = null;
+        if (sel.autoMeta && Array.isArray(sel.autoMeta.output_files)) {
+          sel.autoMeta.output_files.some(function (fileData) {
+            var fpath = Array.isArray(fileData) ? fileData[0] : fileData;
+            if (typeof fpath === 'string' && /alignment\.json$/i.test(fpath)) {
+              alignName = fpath.split('/').pop();
+              return true;
+            }
+            return false;
+          });
+        }
+        if (!alignName && self.activePanel && Array.isArray(self.activePanel._resultObjects)) {
+          self.activePanel._resultObjects.some(function (obj) {
+            if (obj && obj.name && /alignment\.json$/i.test(obj.name)) {
+              alignName = obj.name;
+              return true;
+            }
+            return false;
+          });
+        }
+        var hiddenDir = PathJoin(sel.path, '.' + sel.name);
+        if (alignName) {
+          Topic.publish('/navigate', { href: '/view/GenomeAlignment' + encodePath(PathJoin(hiddenDir, alignName)) });
+          return;
+        }
+        when(WorkspaceManager.getFolderContents(hiddenDir, true, false), function (objs) {
+          var found = null;
+          if (Array.isArray(objs)) {
+            objs.some(function (obj) {
+              if (obj && obj.name && /alignment\.json$/i.test(obj.name)) {
+                found = obj.name;
+                return true;
+              }
+              return false;
+            });
+          }
+          var targetPath = PathJoin(hiddenDir, found || 'ps_graph_alignment.json');
+          Topic.publish('/navigate', { href: '/view/GenomeAlignment' + encodePath(targetPath) });
+        }, function () {
+          var fallbackPath = PathJoin(hiddenDir, 'ps_graph_alignment.json');
+          Topic.publish('/navigate', { href: '/view/GenomeAlignment' + encodePath(fallbackPath) });
+        });
       }, false);
 
       this.browserHeader.addAction('SelectDownloadSeqComparison', 'fa icon-download fa-2x', {
@@ -1350,12 +1428,29 @@ define([
       this.actionPanel.addAction('ViewGEXF', 'fa icon-alignment fa-2x', { // Using 'sitemap' as a graph-like icon
         label: 'VIEW GRAPH',
         multiple: false, // This action works on a single file
-       // validTypes: ['gexf'], // This action only appears when a 'gexf' file is selected
-        validTypes: ['gexf'],
-
+        validTypes: ['gexf', 'graph', 'txt', 'unspecified'],
+        shouldShow: function (selection) {
+          return selection && selection.length === 1 && (
+            selection[0].type === 'gexf' ||
+            selection[0].type === 'graph' ||
+            (selection[0].name && /\.gexf$/i.test(selection[0].name))
+          );
+        },
         tooltip: 'View Synteny Graph'
       }, function (selection) {
           Topic.publish('/navigate', { href: '/view/Gexf/?' + '&path=' + encodePath(selection[0].path) });
+      }, true);
+
+      this.actionPanel.addAction('ViewAlignmentJson', 'fa icon-alignment fa-2x', {
+        label: 'ALIGNMENT',
+        multiple: false,
+        validTypes: ['json', 'txt', 'unspecified'],
+        shouldShow: function (selection) {
+          return selection && selection.length === 1 && selection[0].name && /alignment\.json$/i.test(selection[0].name);
+        },
+        tooltip: 'View Synteny / Genome Alignment'
+      }, function (selection) {
+          Topic.publish('/navigate', { href: '/view/GenomeAlignment' + encodePath(selection[0].path) });
       }, true);
 
       this.browserHeader.addAction('ViewNwkXml', 'fa icon-eye fa-2x', {
@@ -1404,14 +1499,14 @@ define([
 
         let path;
         selection[0].autoMeta.output_files.forEach(lang.hitch(this, function (meta_file_data) {
-          if (meta_file_data[0].includes('index.html')) {
+          if (meta_file_data[0].includes('analysisResults.html')) {
             path = meta_file_data[0];
           }
         }));
         if (path) {
           Topic.publish('/navigate', { href: '/workspace' + encodePath(path) });
         } else {
-          console.log('Error: could not find index.html output file');
+          console.log('Error: could not find the analysisResults.html output file');
         }
       }, false);
 
@@ -1497,7 +1592,7 @@ define([
 
           when(request.post('/notifySubmitSequence', {
             headers: {
-              'Authorization': (window.App.authorizationToken || ''),
+              'Authorization': authHeader(),
               'enctype': 'multipart/form-data'
             },
             data: formData
@@ -1552,58 +1647,118 @@ define([
         tooltip: 'View aligned fasta'
       }, function (selection, container) {
         var alignType = 'protein';
-        if (this.selection[0].type.includes('dna')) {
+        if (selection[0].type.includes('dna')) {
           alignType = 'dna';
         }
         console.log('container ', container);
         var msa_file = selection[0].path;
-        var exist_nwk = 0;
-        if (msa_file[msa_file.length - 1] === 'nwk') {
-          exist_nwk = 1;
-        }
+        var nwk_file = msa_file.replace(/\.afa$/i, '_fasttree.nwk');
         if ((!alignType)) {
           console.log('Error: Alignment file doesnt exist or alignment alphabet could not be determined');
-        } else if (exist_nwk == 1) {
-          Topic.publish('/navigate', { href: '/view/MSATree/&alignType=' + alignType + '&path=' + encodeURIComponent(msa_file), target: 'blank' });
         } else {
-          Topic.publish('/navigate', { href: '/view/MSAView/&alignType=' + alignType + '&path=' + encodeURIComponent(msa_file), target: 'blank' });
+          when(WorkspaceManager.getObject(nwk_file, true), function () {
+            Topic.publish('/navigate', {
+              href: '/view/MSATree/&alignType=' + alignType + '&path=' + encodeURIComponent(msa_file)
+                + '&treePath=' + encodeURIComponent(nwk_file),
+              target: 'blank'
+            });
+          }, function () {
+            Topic.publish('/navigate', {
+              href: '/view/MSAView/&alignType=' + alignType + '&path=' + encodeURIComponent(msa_file),
+              target: 'blank'
+            });
+          });
         }
       }, false);
 
-      this.browserHeader.addAction('ViewAFA', 'fa icon-eye fa-2x', {
-        label: 'MSA',
+      this.browserHeader.addAction('ViewMSAReport', 'fa icon-eye fa-2x', {
+        label: 'REPORT',
         multiple: false,
         validTypes: ['MSA'],
-        tooltip: 'View aligned fasta'
-      }, function (selection, container, button) {
-        // console.log('selection= ', selection);
-        // var alignType = selection[0].autoMeta.parameters.alphabet;
-        var afa_file;
-        var exist_nwk = 0;
-        selection[0].autoMeta.output_files.forEach(lang.hitch(this, function (msa_file_data) {
-          var msa_file = msa_file_data[0].split('.');
-          if (msa_file[msa_file.length - 1] === 'afa') {
-            afa_file = msa_file.join('.');
+        tooltip: 'View MSA report'
+      }, function (selection) {
+        var job = selection[0];
+        var parameters = job.autoMeta && job.autoMeta.parameters ? job.autoMeta.parameters : {};
+        var outputFiles = job.autoMeta && job.autoMeta.output_files ? job.autoMeta.output_files : [];
+        var hiddenPath = PathJoin(job.path, '.' + job.name);
+        var reportCandidates = [];
+
+        var addCandidate = function (path) {
+          if (path && reportCandidates.indexOf(path) === -1) {
+            reportCandidates.push(path.replace(/\/+/g, '/'));
           }
-          if (msa_file[msa_file.length - 1] === 'nwk') {
-            exist_nwk = 1;
+        };
+
+        addCandidate(PathJoin(hiddenPath, 'index.html'));
+        outputFiles.forEach(function (outputFile) {
+          if (outputFile && /(^|\/)index\.html$/i.test(outputFile[0] || '')) {
+            addCandidate(outputFile[0]);
           }
-        }));
-        if ((!afa_file)) {
-          console.log('Error: Alignment file doesn\'t exist.');
-        } else {
-          when(WorkspaceManager.getObject(afa_file, true), function (data) {
-            var alignType = 'protein';
-            if (data.type.includes('dna')) {
-              alignType = 'dna';
+        });
+        if (parameters.output_path && parameters.output_file) {
+          addCandidate(PathJoin(parameters.output_path, '.' + parameters.output_file, 'index.html'));
+        }
+
+        var openLegacyAlignment = function () {
+          var alignmentCandidates = [];
+          var addAlignmentCandidate = function (path) {
+            path = path && path.replace(/\/+/g, '/');
+            if (path && alignmentCandidates.indexOf(path) === -1) {
+              alignmentCandidates.push(path);
             }
-            if (exist_nwk == 1) {
-              Topic.publish('/navigate', { href: '/view/MSATree/&alignType=' + alignType + '&path=' + encodeURIComponent(afa_file), target: 'blank' });
-            } else {
-              Topic.publish('/navigate', { href: '/view/MSAView/&alignType=' + alignType + '&path=' + encodeURIComponent(afa_file), target: 'blank' });
+          };
+
+          if (parameters.output_file) {
+            addAlignmentCandidate(PathJoin(hiddenPath, parameters.output_file + '.afa'));
+          }
+          outputFiles.forEach(function (outputFile) {
+            if (outputFile && /\.afa$/i.test(outputFile[0] || '')) {
+              addAlignmentCandidate(outputFile[0]);
             }
           });
-        }
+
+          var tryAlignment = function (index) {
+            if (index >= alignmentCandidates.length) {
+              console.log('Error: could not find MSA report or alignment file');
+              return;
+            }
+            var alignmentPath = alignmentCandidates[index];
+            when(WorkspaceManager.getObject(alignmentPath, true), function (data) {
+              var alignType = data.type && data.type.includes('dna') ? 'dna' : 'protein';
+              var treePath = alignmentPath.replace(/\.afa$/i, '_fasttree.nwk');
+              when(WorkspaceManager.getObject(treePath, true), function () {
+                Topic.publish('/navigate', {
+                  href: '/view/MSATree/&alignType=' + alignType + '&path=' + encodeURIComponent(alignmentPath)
+                    + '&treePath=' + encodeURIComponent(treePath),
+                  target: 'blank'
+                });
+              }, function () {
+                Topic.publish('/navigate', {
+                  href: '/view/MSAView/&alignType=' + alignType + '&path=' + encodeURIComponent(alignmentPath),
+                  target: 'blank'
+                });
+              });
+            }, function () {
+              tryAlignment(index + 1);
+            });
+          };
+
+          tryAlignment(0);
+        };
+
+        var openReport = function (index) {
+          if (index >= reportCandidates.length) {
+            openLegacyAlignment();
+            return;
+          }
+          when(WorkspaceManager.getObject(reportCandidates[index], true), function () {
+            Topic.publish('/navigate', { href: '/workspace' + encodePath(reportCandidates[index]) });
+          }, function () {
+            openReport(index + 1);
+          });
+        };
+
+        openReport(0);
       }, false);
 
       this.browserHeader.addAction('ViewExperimentSummary', 'fa icon-eye fa-2x', {
@@ -1716,7 +1871,7 @@ define([
         });
         var url = '/view/TranscriptomicsExperiment/?';
         if (eids && eids.length > 0) {
-          url = url + 'in(eid,(' + eids.join(',') + '))';
+          url = url + 'in(eid,(' + eids.map(rqlValue.encode).join(',') + '))';
         }
         if (wsExps && wsExps.length > 0) {
           url = url + '&wsExpId=' + wsExps.join(',');
@@ -2096,6 +2251,7 @@ define([
           'PrimerDesign',
           'CodonTree',
           'RNASeq',
+          'SARS2Wastewater',
           'SubspeciesClassification',
           'TaxonomicClassification',
           'TnSeq',
@@ -2132,6 +2288,9 @@ define([
       Topic.subscribe('/workspace/search', lang.hitch(this, this.handleSearchRequest));
       Topic.subscribe('/workspace/clearSearch', lang.hitch(this, this.handleClearSearchRequest));
 
+      requireAccount(this.actionPanel, ACCOUNT_ACTIONS);
+      requireAccount(this.browserHeader, ACCOUNT_ACTIONS);
+
       this.itemDetailPanel = new ItemDetailPanel({
         region: 'right',
         style: 'width: 300px',
@@ -2142,18 +2301,25 @@ define([
       this.addChild(this.actionPanel);
       this.addChild(this.itemDetailPanel);
       this.addChild(this.browserHeader);
+      this.actionPanel.collapseOnPhone(this);
+
+      // A signed-out visitor can read public folders but not write or run
+      // services; say so once, where they are looking, instead of leaving them
+      // to find out from a missing button.
+      if (WorkspaceManager.anonymous) {
+        this.addChild(new ContentPane({
+          region: 'top',
+          layoutPriority: 4,
+          'class': 'WSAnonymousNotice',
+          content: 'You are viewing public workspace folders. <a class="loginLink">Sign in</a> to save copies to your own workspace or run services on this data.'
+        }));
+      }
 
       this.inherited(arguments);
       Topic.subscribe("/dojo/hashchange", lang.hitch(this, this.onHashChange));
       this.onHashChange(hash());
 
 
-
-      // Hide the panel on a small screen
-      if (window.innerWidth <= 768 && this.actionPanel) {
-        const hideBtn = query('[rel="ToggleItemDetail"]', this.actionPanel.domNode)[0];
-        hideBtn.click();
-      }
 
       // Force resize after startup to ensure proper layout calculation
       // This handles cases where header content affects layout
@@ -2788,8 +2954,12 @@ define([
           obj = WorkspaceManager.getObject(decodedPublicPath, true);
         }
       } else if (!parts[1]) {
-        obj = {
+        // A user's own workspace list; a signed-out visitor has none, so they
+        // get the public root (the route normally sends them to /public first).
+        obj = (window.App.user && window.App.user.id) ? {
           metadata: { type: 'folder' }, type: 'folder', path: '/' + window.App.user.id, isWorkspace: true
+        } : {
+          metadata: { type: 'folder' }, type: 'folder', path: '/', isPublic: true
         };
       } else {
         // Use this.path (decoded) rather than val (still encoded from URL)
@@ -2819,6 +2989,10 @@ define([
         this._setSearchDisabled(isCurrentlyRootLevel || isJobResult);
         var panelCtor;
         var params = { path: this.path, region: 'center' };
+        // this.path is the URL form. For a public folder it starts /public,
+        // which is only a prefix the website uses: the services have never
+        // heard of it, so a group queried by that path matched nothing.
+        var servicePath = this.path.replace(/^\/public(?=\/)/, '');
 
         console.log('in WorkspaceBrowser obj', obj);
         // console.log('in WorkspaceBrowser obj.autoMeta', obj.autoMeta);
@@ -2843,15 +3017,15 @@ define([
             }
             break;
           case 'gexf':
-            Topic.publish('/navigate', { href: '/view/Gexf' + '&path=' + encodeURIComponent(this.file), target: 'blank' });
+            Topic.publish('/navigate', { href: '/view/Gexf/?&path=' + encodePath(this.path) });
             return;
           case 'genome_group':
             panelCtor = window.App.getConstructor('p3/widget/viewer/WSGenomeGroup');
-            params.query = '?&in(genome_id,GenomeGroup(' + encodeURIComponent(this.path).replace('(', '%28').replace(')', '%29') + '))';
+            params.query = '?&in(genome_id,GenomeGroup(' + rqlValue.encode(servicePath) + '))';
             break;
           case 'feature_group':
             panelCtor = window.App.getConstructor('p3/widget/viewer/WSFeatureList');
-            params.query = '?&in(feature_id,FeatureGroup(' + encodeURIComponent(this.path) + '))';
+            params.query = '?&in(feature_id,FeatureGroup(' + rqlValue.encode(servicePath) + '))';
             break;
           case 'model':
             panelCtor = window.App.getConstructor('p3/widget/viewer/Model');
@@ -3064,10 +3238,10 @@ define([
       var query = '';
       switch (obj.type) {
         case 'genome_group':
-          query = '?&in(genome_id,GenomeGroup(' + encodeURIComponent(obj.path).replace('(', '%28').replace(')', '%29') + '))';
+          query = '?&in(genome_id,GenomeGroup(' + rqlValue.encode(obj.path) + '))';
           break;
         case 'feature_group':
-          query = '?&in(feature_id,FeatureGroup(' + encodeURIComponent(obj.path) + '))';
+          query = '?&in(feature_id,FeatureGroup(' + rqlValue.encode(obj.path) + '))';
           break;
       }
       return query;

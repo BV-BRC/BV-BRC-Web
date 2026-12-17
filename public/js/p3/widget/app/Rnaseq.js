@@ -28,7 +28,7 @@ define([
     pageTitle: 'RNA-Seq Analysis Service | BV-BRC',
     libraryData: null,
     defaultPath: '',
-    startingRows: 18,
+    startingRows: 9,
     initConditions: 5,
     initContrasts: 8,
     maxConditions: 10,
@@ -98,10 +98,22 @@ define([
             (this._isEmpty(value) || this.parse(value, constraints) !== undefined); // Boolean
         });
       }));
-      on(this.group_switch, 'click', lang.hitch(this, function (evt) {
-        this.exp_design.checked = !this.exp_design.checked;
-        this.exp_design.value = this.exp_design.checked ? 'on' : 'off';
-        this.onDesignToggle();
+      // One Condition dropdown serves paired, single and SRA reads alike.
+      this.condition_paired = this.condition_single = this.condition_srr = this.condition_reads;
+      // Likewise one Sample Identifier serves paired, single and SRA reads.
+      this.paired_sample_id = this.single_sample_id = this.srr_sample_id = this.sample_id_reads;
+      // Conditions Off/On at the top of the form sets exp_design, which the
+      // rest of the code reads.
+      [this.conditionsOff, this.conditionsOn].forEach(lang.hitch(this, function (radio) {
+        radio.on('change', lang.hitch(this, function () {
+          if (this.exp_design.checked === this.conditionsOn.get('checked')) {
+            return;
+          }
+          this.exp_design.checked = this.conditionsOn.get('checked');
+          this.exp_design.value = this.exp_design.checked ? 'on' : 'off';
+          this.onDesignToggle();
+          this.validate();
+        }));
       }));
       this.condition_single.labelFunc = this.showConditionLabels;
       this.condition_srr.labelFunc = this.showConditionLabels;
@@ -177,6 +189,14 @@ define([
 
     onDesignToggle: function () {
       var design_status = this.exp_design.checked;
+      // With conditions off the form is just reads and parameters; on adds
+      // the Groups/Conditions box, the Condition dropdown and Contrasts.
+      var display = design_status ? '' : 'none';
+      this.conditionsBox.style.display = display;
+      this.conditionRow.style.display = display;
+      this.contrastsBox.style.display = display;
+      this.conditionsOn.set('checked', design_status);
+      this.conditionsOff.set('checked', !design_status);
       this.condition.set('disabled', !design_status);
       this.condition_single.set('disabled', !design_status);
       this.condition_srr.set('disabled', !design_status);
@@ -247,9 +267,6 @@ define([
       else {
         var tdinfo = domConstruct.create('td', { innerHTML: '' }, tr);
       }
-    },
-
-    updateSRR: function () {
     },
 
     addLibraryRow: function (lrec, infoLabels, mode) {
@@ -465,6 +482,11 @@ define([
       domClass.remove(this.domNode, 'Working');
       domClass.remove(this.domNode, 'Error');
       domClass.remove(this.domNode, 'Submitted');
+      this.clearLibraries();
+    },
+
+    // Remove every library from the store and the library table.
+    clearLibraries: function () {
       var toDestroy = [];
       this.libraryStore.data.forEach(lang.hitch(this, function (lrec) {
         toDestroy.push(lrec.id);
@@ -473,6 +495,19 @@ define([
       toDestroy.forEach(lang.hitch(this, function (id) {
         this.destroyLib({}, id, 'id');
       }));
+    },
+
+    // After a job is accepted, clear the library list. Otherwise the libraries stay in
+    // the form and are silently submitted again with the next job set up in this tab.
+    doSubmit: function (values, start_params) {
+      var def = this.inherited(arguments);
+      if (def && typeof def.then === 'function') {
+        return def.then(lang.hitch(this, function (results) {
+          this.clearLibraries();
+          return results;
+        }));
+      }
+      return def;
     },
 
     makeConditionName: function (conditionName) {
@@ -747,8 +782,7 @@ define([
     },
 
     setSingleId: function () {
-      var read_name = this.read.searchBox.get('displayedValue');
-      this.single_sample_id.set('value', this.replaceInvalidChars(read_name.split('.')[0]));
+      this.fillSampleId(this.single_sample_id, this.read.searchBox.get('displayedValue'));
     },
 
     onAddSingle: function () {
@@ -768,7 +802,9 @@ define([
         var advPairInfo = [];
         if (lrec.condition) {
           advPairInfo.push('Condition:' + lrec.condition);
-        }        this.addLibraryInfo(lrec, { 'read': { 'label': this.read.searchBox.get('displayedValue') } }, tr);
+        }
+        lrec.sample_id = this.single_sample_id.get('displayedValue');
+        this.addLibraryInfo(lrec, lang.mixin({ 'read': { 'label': this.read.searchBox.get('displayedValue') } }, this.libraryInfoLabels), tr);
         if (advPairInfo.length) {
           var condition_icon = this.getConditionIcon(lrec.condition);
           lrec.design = true;
@@ -803,6 +839,17 @@ define([
 
     onAddSRR: function () {
       this.validate();
+      this.inherited(arguments);
+    },
+
+    // Paired and single reads share one Sample Identifier, so they are sent
+    // one at a time.
+    onAddReads: function () {
+      var paired = this.read1.searchBox.get('value') || this.read2.searchBox.get('value');
+      if (paired && this.read.searchBox.get('value')) {
+        this.submit_selected_libs_validation_message.innerHTML = ' <br> Send paired and single reads one at a time.<br>Hint: each gets its own Sample Identifier.';
+        return;
+      }
       this.inherited(arguments);
     },
 
@@ -894,14 +941,13 @@ define([
     },
 
     setPairedId: function () {
-      var read_name = this.read1.searchBox.get('displayedValue');
-      this.paired_sample_id.set('value', this.replaceInvalidChars(read_name.split('.')[0]));
+      this.fillSampleId(this.paired_sample_id, this.read1.searchBox.get('displayedValue'));
     },
 
     onAddPair: function () {
       console.log('Create New Row', domConstruct);
       if (this.read1.get('value') == this.read2.get('value')) {
-        var msg = 'READ FILE 1 and READ FILE 2 cannot be the same.';
+        var msg = 'Read file 1 and Read file 2 cannot be the same.';
         new Dialog({ title: 'Notice', content: msg }).show();
         return;
       }
@@ -925,7 +971,8 @@ define([
         if (lrec.condition) {
           advPairInfo.push('Condition:' + lrec.condition);
         }
-        this.addLibraryInfo(lrec, { 'read1': { 'label': this.read1.searchBox.get('displayedValue') }, 'read2': { 'label': this.read2.searchBox.get('displayedValue') } }, tr);
+        lrec.sample_id = this.paired_sample_id.get('displayedValue');
+        this.addLibraryInfo(lrec, lang.mixin({ 'read1': { 'label': this.read1.searchBox.get('displayedValue') }, 'read2': { 'label': this.read2.searchBox.get('displayedValue') } }, this.libraryInfoLabels), tr);
         if (advPairInfo.length) {
           lrec.design = true;
           var condition_icon = this.getConditionIcon(lrec.condition);
@@ -959,6 +1006,12 @@ define([
     },
 
     checkBaseParameters: function (values, assembly_values) {
+      // Start from fresh per-instance arrays. AppBase declares these on the prototype,
+      // where they are shared by every app widget, so pushing onto them before they are
+      // reassigned leaks libraries into later submissions.
+      this.paired_end_libs = [];
+      this.single_end_libs = [];
+      this.sra_libs = [];
 
       var pairedList = this.libraryStore.query({ type: 'paired' });
       var pairedAttrs = ['read1', 'read2', 'sample_id'];
@@ -1034,7 +1087,9 @@ define([
         srrAttrs.forEach(function (attr) {
           toAdd[attr] = libRecord[attr];
           if (attr === 'srr_accession') {
-            toAdd['sample_id'] = libRecord[attr];
+            // The Sample Identifier given when the run was added, else the
+            // accession (runs added before the box served SRA, re-runs).
+            toAdd['sample_id'] = libRecord.sample_id || libRecord[attr];
           }
         });
         this.sra_libs.push(toAdd);

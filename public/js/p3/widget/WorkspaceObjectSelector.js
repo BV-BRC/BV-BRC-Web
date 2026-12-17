@@ -31,7 +31,7 @@ define([
     required: false,
     isSortAlpha: false,
     showUnspecified: false,
-    showHidden: window.App.showHiddenFiles,
+    showHidden: (window.App && window.App.showHiddenFiles) || false,
     missingMessage: 'A valid workspace item is required.',
     promptMessage: 'Please choose or upload a workspace item',
     placeHolder: '',
@@ -610,6 +610,10 @@ define([
     },
 
     openChooser: function () {
+      // A disabled picker's folder icon does nothing, as its search box does.
+      if (this.disabled) {
+        return;
+      }
       // JSP: Simply opening the chooser probably doesn't require changing the drop down memory store.
       // this.refreshWorkspaceItems(this.path);
       var _self = this;

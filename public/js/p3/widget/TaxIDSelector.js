@@ -2,14 +2,14 @@ define([
   'dijit/form/FilteringSelect', 'dojo/_base/declare',
   'dojo/store/JsonRest', 'dojo/_base/lang', 'dojo/dom-construct',
   './TaxonNameSelector', 'dojo/on', 'dijit/TooltipDialog',
-  'dijit/popup', '../util/PathJoin'
+  'dijit/popup', '../util/PathJoin', '../auth/authHeaders', '../util/selectorQuery'
 
 ], function (
   FilteringSelect, declare,
   Store, lang, domConstr,
   TaxonNameSelector, on, TooltipDialog,
-  popup, PathJoin
-) {
+  popup, PathJoin,
+  authHeader, selectorQuery) {
 
   return declare([FilteringSelect], {
     apiServiceUrl: window.App.dataAPI,
@@ -31,7 +31,7 @@ define([
         this.store = new Store({
           target: PathJoin(this.apiServiceUrl, 'taxonomy') + '/',
           idProperty: 'taxon_id',
-          headers: { accept: 'application/json', Authorization: (window.App.authorizationToken || '') }
+          headers: { accept: 'application/json', Authorization: authHeader() }
         });
       }
 
@@ -39,8 +39,10 @@ define([
       this.store.query = lang.hitch(this.store, function (query, options) {
         // console.log('query: ', query);
         // console.log('Store Headers: ', _self.store.headers);
-        if (query[_self.searchAttr] && query[_self.searchAttr].toString().trim() != '') {
-          var q = '?eq(' + _self.searchAttr + ',' + query[_self.searchAttr] + ')';
+        // an id, strictly encoded: text that is not an id finds nothing instead of breaking the query
+        var typedId = query[_self.searchAttr] ? selectorQuery.exactId(query[_self.searchAttr]) : '';
+        if (typedId) {
+          var q = '?eq(' + _self.searchAttr + ',' + typedId + ')';
           if (_self.queryFilter) {
             q += _self.queryFilter;
           }

@@ -3,19 +3,19 @@ define([
   'dojo/_base/lang',
   './SearchBase',
   'dojo/text!./templates/StrainSearch.html',
-  './TextInputEncoder',
   './FacetStoreBuilder',
   './StrainPathogenGroups',
-  './HostGroups'
+  './HostGroups',
+  'p3/util/rqlValue',
 ], function (
   declare,
   lang,
   SearchBase,
   template,
-  TextInputEncoder,
   storeBuilder,
   pathogenGroupStore,
-  hostGroupStore
+  hostGroupStore,
+  rqlValue,
 ) {
 
   function sanitizeInput(str) {
@@ -61,8 +61,9 @@ define([
       let queryArr = []
 
       const keywordValue = this.keywordNode.get('value')
-      if (keywordValue !== '') {
-        queryArr.push(`keyword(${TextInputEncoder(sanitizeInput(keywordValue))})`)
+      const keywordTerm = rqlValue.keyword(keywordValue)
+      if (keywordTerm !== '') {
+        queryArr.push(`keyword(${keywordTerm})`)
       }
 
       const pathogenGroupValue = this.pathogenGroupNode.get('value')
@@ -77,23 +78,23 @@ define([
 
       const hostGroupValue = this.hostGroupNode.get('value')
       if (hostGroupValue !== '') {
-        queryArr.push(`eq(host_group,${sanitizeInput(hostGroupValue)})`)
+        queryArr.push(`eq(host_group,${rqlValue(hostGroupValue)})`)
       }
 
       const hostNameValue = this.hostNameNode.get('value')
       if (hostNameValue !== '') {
-        queryArr.push(`eq(host_common_name,${sanitizeInput(hostNameValue)})`)
+        queryArr.push(`eq(host_common_name,${rqlValue(hostNameValue)})`)
       }
 
       const geographicGroupValue = this.geographicGroupNode.get('value')
       if (geographicGroupValue !== '') {
-        queryArr.push(`eq(geographic_group,${geographicGroupValue})`)
+        queryArr.push(`eq(geographic_group,${rqlValue(geographicGroupValue)})`)
       }
 
       const isolationCountryValue = this.isolationCountryNode.get('value')
 
       if (isolationCountryValue !== '') {
-        queryArr.push(`eq(isolation_country,${sanitizeInput(isolationCountryValue)})`)
+        queryArr.push(`eq(isolation_country,${rqlValue(isolationCountryValue)})`)
       }
 
       const collectionYearFromValue = parseInt(this.collectionYearFromNode.get('value'))
@@ -103,10 +104,10 @@ define([
         queryArr.push(`between(collection_year,${collectionYearFromValue},${collectionYearToValue})`)
       } else if (!isNaN(collectionYearFromValue)) {
         // gt
-        queryArr.push(`gt(collection_year,${collectionYearFromValue})`)
+        queryArr.push(`between(collection_year,${collectionYearFromValue},*)`)
       } else if (!isNaN(collectionYearToValue)) {
         // lt
-        queryArr.push(`lt(collection_year,${collectionYearToValue})`)
+        queryArr.push(`between(collection_year,*,${collectionYearToValue})`)
       }
 
       const segmentArr = [];

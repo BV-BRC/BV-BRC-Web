@@ -23,6 +23,11 @@
     height: 175px;
 }
 
+.SummaryWidget.summaryEmpty div.chartNode,
+.SummaryWidget.summaryEmpty div.tableNode {
+    display: none;
+}
+
 .pfSummaryWidget div.chartNode,
 .pfSummaryWidget div.tableNode {
     height: auto;

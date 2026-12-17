@@ -4,15 +4,15 @@ define([
   'dojo/text!./OverviewDetails.html', 'dojo/text!./Resources.html', 'dojo/text!./News.html', 'dojo/text!./Contents.html',
   'dojo/text!./Data.html', 'dojo/text!./CommandLineTool.html', '../OutbreaksTabContainer', '../OutbreaksPhylogenyTreeViewer',
   '../OutbreaksGeoMap', '../OutbreaksGeoMapInfo', 'dojo/text!./OutbreaksGeoMapInfo.html',
-  'dojo/text!./GeoMapHeader.html', 'dojo/text!./GeoMapFooter.html'
+  'dojo/text!./GeoMapHeader.html', 'dojo/text!./GeoMapFooter.html', '../../../auth/authHeaders', '../../../util/rqlValue', '../locationFilter'
 ], function (
   declare, lang, xhr, domParser, domConstruct,
   PathJoin, TabViewerBase, OutbreaksOverview, OutbreaksTab,
   OverviewDetailsTemplate, ResourcesTemplate, NewsTemplate, ContentsTemplate,
   DataTemplate, CommandLineToolTemplate, OutbreaksTabContainer, OutbreaksPhylogenyTreeViewer,
   OutbreaksGeoMap, OutbreaksGeoMapInfo, OutbreaksGeoMapInfoTemplate,
-  GeoMapHeaderTemplate, GeoMapFooterTemplate
-) {
+  GeoMapHeaderTemplate, GeoMapFooterTemplate,
+  authHeader, rqlValue, outbreakLocationFilter) {
   return declare([TabViewerBase], {
     perspectiveLabel: '',
     perspectiveIconClass: '',
@@ -99,125 +99,16 @@ define([
       });
 
       // Initialize Phylogenetic Tree Viewer
-      const decorator = 'vipr:';
-      const nodeVisualizations = {};
-
-      nodeVisualizations['Host'] = {
-        label: 'Host',
-        description: 'the host of the virus',
-        field: null,
-        cladeRef: decorator + 'Host',
-        regex: false,
-        shapes: ['square', 'diamond', 'triangle-up', 'triangle-down', 'cross', 'circle'],
-        colors: 'category50',
-        sizes: null
-      };
-
-      nodeVisualizations['Country'] = {
-        label: 'Country',
-        description: 'the country of the virus',
-        field: null,
-        cladeRef: decorator + 'Country',
-        regex: false,
-        shapes: ['square', 'diamond', 'triangle-up', 'triangle-down', 'cross', 'circle'],
-        colors: 'category50',
-        sizes: null
-      };
-
-      nodeVisualizations['Year'] = {
-        label: 'Year',
-        description: 'the year of the virus',
-        field: null,
-        cladeRef: decorator + 'Year',
-        regex: false,
-        shapes: ['square', 'diamond', 'triangle-up', 'triangle-down', 'cross', 'circle'],
-        colors: 'category50c',
-        colorsAlt: ['#FF0000', '#000000', '#00FF00'],
-        sizes: null
-      };
-
-      nodeVisualizations['Subclade'] = {
-        label: 'Subclade',
-        description: 'the subclade (genotype) of the measles pox virus',
-        field: null,
-        cladeRef: decorator + 'Subclade',
-        regex: false,
-        shapes: ['square', 'diamond', 'triangle-up', 'triangle-down', 'cross', 'circle'],
-        colors: 'category50',
-        colorsAlt: ['#FF0000', '#000000', '#00FF00'],
-        sizes: [20, 60]
-      };
-
-      const nodeLabels = {};
-
-      nodeLabels['Host'] = {
-        label: 'Host',
-        description: 'to use the host as part of node names',
-        propertyRef: 'vipr:Host',
-        selected: false,
-        showButton: true
-      };
-
-      nodeLabels['Country'] = {
-        label: 'Country',
-        description: 'to use the country as part of node names',
-        propertyRef: 'vipr:Country',
-        selected: false,
-        showButton: true
-      };
-
-      nodeLabels['Year'] = {
-        label: 'Year',
-        description: 'to use the year as part of node names',
-        propertyRef: 'vipr:Year',
-        selected: false,
-        showButton: true
-      };
-
-      nodeLabels['Subclade'] = {
-        label: 'Subclade',
-        description: 'to use the subclade (genotype) as part of node names',
-        propertyRef: 'vipr:Subclade',
-        selected: false,
-        showButton: true
-      };
-
       let options = {};
-      options.minBranchLengthValueToShow = 0.001;
-      options.minConfidenceValueToShow = 50;
-      options.initialNodeFillColorVisualization = 'Year';
-      options.phylogram = true;
-      options.showConfidenceValues = false;
-      options.showExternalLabels = true;
-      options.showNodeName = true;
-      options.showNodeVisualizations = true;
-      options.showVisualizationsLegend = true;
-      options.visualizationsLegendOrientation = 'vertical';
-      options.visualizationsLegendXpos = 220;
+      options.initialVisualization = 'Year';
       options.visualizationsLegendYpos = 30;
-      options.showInternalLabels = true;
 
       let settings = {};
-      settings.border = '1px solid #909090';
-      settings.controls0Left = 20;
-      settings.controls1Width = 120;
-      settings.rootOffset = 220;
-      settings.controls0Top = 10;
-      settings.controls1Top = 10;
       settings.enableDownloads = true;
       settings.enableDynamicSizing = true;
-      settings.enableMsaResidueVisualizations = false;
-      settings.enableCollapseByFeature = true;
-      settings.enableNodeVisualizations = true;
-      settings.enableBranchVisualizations = false;
+      settings.enableVisualizations = true;
       settings.nhExportWriteConfidences = true;
       settings.enableSubtreeDeletion = true;
-      settings.showSequenceButton = false;
-      settings.showShortenNodeNamesButton = false;
-      settings.showExternalLabelsButton = false;
-      settings.showInternalLabelsButton = true;
-      settings.showExternalNodesButton = false;
-      settings.showInternalNodesButton = false;
 
       const phylogenyCompleteMeasles = 'phylogenyCompleteMeasles';
       this[phylogenyCompleteMeasles] = new OutbreaksPhylogenyTreeViewer({
@@ -225,10 +116,7 @@ define([
         id: this.viewer.id + '_' + phylogenyCompleteMeasles,
         phyloxmlTreeURL: 'https://www.bv-brc.org/api/content/phyloxml_trees/measles/measles.xml',
         updateState: true,
-        settings: settings,
-        options: options,
-        nodeVisualizations: nodeVisualizations,
-        specialVisualizations: nodeLabels
+        config: { ...options, ...settings }
       });
 
       const phylogenyNGeneMeasles = 'phylogenyNGeneMeasles';
@@ -237,10 +125,7 @@ define([
         id: this.viewer.id + '_' + phylogenyNGeneMeasles,
         phyloxmlTreeURL: 'https://www.bv-brc.org/api/content/phyloxml_trees/measles/measles_n_gene.xml',
         updateState: true,
-        settings: settings,
-        options: options,
-        nodeVisualizations: nodeVisualizations,
-        specialVisualizations: nodeLabels
+        config: { ...options, ...settings }
       });
 
       this.phylogenetics = new OutbreaksTabContainer({
@@ -282,14 +167,15 @@ define([
           accept: 'application/json',
           'Content-Type': 'application/rqlquery+x-www-form-urlencoded',
           'X-Requested-With': null,
-          Authorization: (window.App.authorizationToken || '')
+          Authorization: authHeader()
         },
         handleAs: 'json'
       }).then(lang.hitch(this, async function (genomes) {
-        const addMetadata = (location, genome) => {
+        const addMetadata = (location, genome, parts) => {
           // Initialize the location in distinctLocations if not already present
           if (!distinctLocations[location]) {
             distinctLocations[location] = {
+              locationFilter: outbreakLocationFilter(parts.state, parts.country),
               genomeNames: [],
               clades: {}
             };
@@ -340,12 +226,12 @@ define([
 
           // Add metadata for full location (e.g., "NY, US")
           if (fullLocation) {
-            addMetadata(fullLocation, genome);
+            addMetadata(fullLocation, genome, { state: stateLocation, country: countryLocation });
           }
 
           // Add metadata for country-only location (e.g., "US")
           if (countryLocation) {
-            addMetadata(countryLocation, genome);
+            addMetadata(countryLocation, genome, { country: countryLocation });
           }
         });
 
@@ -405,14 +291,7 @@ define([
       });
       item.metadata.clades = sortedClades;
       // ,eq(state_province,"{{ metadata.stateProvince }}"
-      const location = item.metadata.location;
-      const stateCountry = location.split(',');
-      let locationFilter = ''
-      if (stateCountry.length === 1) {
-        locationFilter = `,eq(isolation_country,"${stateCountry[0].trim()}")`;
-      } else {
-        locationFilter = `,eq(state_province,"${stateCountry[0].trim()}"),eq(isolation_country,"${stateCountry[1].trim()}")`;
-      }
+      const locationFilter = item.metadata.locationFilter;
 
       let content = new OutbreaksGeoMapInfo(Object.assign({}, contentValues, {
         templateString: OutbreaksGeoMapInfoTemplate,
@@ -430,7 +309,7 @@ define([
         } else {
           let td = domConstruct.create('td', {}, tr);
           domConstruct.create('a', {
-            href: `/view/Taxonomy/11234#view_tab=genomes&filter=and(or(eq(genome_status,"Complete"),eq(genome_status,"Partial")),or(eq(collection_year,"2025"),eq(collection_year,"2026"))${locationFilter},eq(subclade,"${encodeURIComponent(subclade)}"))&defaultColumns=-cds,subclade,collection_date&defaultSort=genome_name,subclade`,
+            href: `/view/Taxonomy/11234#view_tab=genomes&filter=and(or(eq(genome_status,"Complete"),eq(genome_status,"Partial")),or(eq(collection_year,"2025"),eq(collection_year,"2026"))${locationFilter},eq(subclade,${rqlValue(subclade)}))&defaultColumns=-cds,subclade,collection_date&defaultSort=genome_name,subclade`,
             target: '_blank',
             innerHTML: subclade
           }, td);

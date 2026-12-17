@@ -3,13 +3,13 @@ define([
   'dojo/on', 'dojo/request', 'dojo/dom-class', 'dojo/dom-construct',
   'dojo/text!./templates/SARS2Wastewater.html', 'dojo/NodeList-traverse', 'dojo/store/Memory',
   'dijit/popup', 'dijit/TooltipDialog', 'dijit/Dialog',
-  './AppBase', '../../WorkspaceManager'
+  './AppBase', '../../WorkspaceManager', 'dojox/xml/parser'
 ], function (
   declare, array, Topic, WidgetBase, lang, Deferred,
   on, xhr, domClass, domConstruct,
   Template, children, Memory,
   popup, TooltipDialog, Dialog,
-  AppBase, WorkspaceManager
+  AppBase, WorkspaceManager, xmlParser
 ) {
 
   return declare([AppBase], {
@@ -50,6 +50,7 @@ define([
         return;
       }
       this.inherited(arguments);
+      this.autoFormatDate(this.sample_level_date);
       var _self = this;
       _self.defaultPath = WorkspaceManager.getDefaultFolder() || _self.activeWorkspacePath;
       _self.output_path.set('value', _self.defaultPath);
@@ -261,8 +262,7 @@ define([
     },
 
     setSrrId: function () {
-      var srr_user_input = this.srr_accession.get('displayedValue');
-      this.input_sample_id.set('value', this.replaceInvalidChars(srr_user_input.split('.')[0]));
+      this.fillSampleId(this.input_sample_id, this.srr_accession.get('displayedValue'));
     },
 
     // from SARS CGA
@@ -300,23 +300,15 @@ define([
                     if (chkPassed) {
                       var infoLabels = {
                         title: { label: 'Title', value: 1 },
-                        platform: { label: 'Platform', value: 1 },
-                        sample_id: {label: 'Sample ID' , value: 1 },
-                        primers: {label: 'Sample Primers', value: 1},
-                        primer_version: {label: 'Primer Version', value: 1},
-                        sample_level_date: {label: 'Date', value: 1}
+                        platform: { label: 'Platform', value: 1 }
                       };
+                      lang.mixin(infoLabels, this.libraryInfoLabels);
+                      lang.mixin(infoLabels, this.sraInfoLabels);
+                      lang.mixin(lrec, this.sraMetadata(xmlParser.parse(xml_resp)));
                       lrec.title = title
-                      // check if user changed the sample id
-                      if (typeof this.input_sample_id._lastInputEventValue === 'undefined') {
-                        // user did not change the sample id - use default
-                        lrec.sample_id = this.input_sample_id.getValue()
-                      } else {
-                        // user changes sample id - update to user input
-                        lrec.sample_id = this.input_sample_id._lastInputEventValue
-                      }
-                      // clear the sample id for nex input
-                      // this.input_sample_id.reset()
+                      lrec.sample_id = this.input_sample_id.getValue();
+                      // clear the sample id for the next input
+                      this.input_sample_id.reset()
                       lrec.primers = this.primers.value
                       lrec.primer_version = this.primer_version.value
                       if (this.sample_level_date) {
@@ -385,8 +377,7 @@ define([
     },
 
     setSingleId: function () {
-      var read_name = this.single_end_libsWidget.searchBox.get('displayedValue');
-      this.input_sample_id.set('value', this.replaceInvalidChars(read_name.split('.')[0]));
+      this.fillSampleId(this.input_sample_id, this.single_end_libsWidget.searchBox.get('displayedValue'));
     },
 
     onAddSingle: function () {
@@ -398,20 +389,10 @@ define([
       if (chkPassed) {
         var infoLabels = {
           platform: { label: 'Platform', value: 1 },
-          read: { label: 'Read File', value: 1 },
-          sample_id: {label: 'Sample ID' , value: 1 },
-          primers: {label: 'Sample Primers', value: 1},
-          primer_version: {label: 'Primer Version', value: 1},
-          sample_level_date: {label: 'Date', value: 1}
+          read: { label: 'Read File', value: 1 }
         };
-        // check if user changed the sample id
-        if (typeof this.input_sample_id._lastInputEventValue === 'undefined') {
-          // user did not change the sample id - use default
-          lrec.sample_id = this.input_sample_id.getValue()
-        } else {
-          // user changes sample id - update to user input
-          lrec.sample_id = this.input_sample_id._lastInputEventValue
-        }
+        lang.mixin(infoLabels, this.libraryInfoLabels);
+        lrec.sample_id = this.input_sample_id.getValue();
         // clear the sample id for next input
         this.input_sample_id.reset()
         lrec.primers = this.primers.value
@@ -448,13 +429,12 @@ define([
     },
 
     setPairedId: function () {
-      var read_name = this.read1.searchBox.get('displayedValue');
-      this.input_sample_id.set('value', this.replaceInvalidChars(read_name.split('.')[0]));
+      this.fillSampleId(this.input_sample_id, this.read1.searchBox.get('displayedValue'));
     },
 
     onAddPair: function () {
       if (this.read1.searchBox.get('value') == this.read2.searchBox.get('value')) {
-        var msg = 'READ FILE 1 and READ FILE 2 cannot be the same.';
+        var msg = 'Read file 1 and Read file 2 cannot be the same.';
         new Dialog({ title: 'Notice', content: msg }).show();
         return;
       }
@@ -468,20 +448,10 @@ define([
         var infoLabels = {
           platform: { label: 'Platform', value: 1 },
           read1: { label: 'Read1', value: 1 },
-          read2: { label: 'Read2', value: 1 },
-          sample_id: {label: 'Sample ID' , value: 1 },
-          primers: {label: 'Sample Primers', value: 1},
-          primer_version: {label: 'Primer Version', value: 1},
-          sample_level_date: {label: 'Date', value: 1}
+          read2: { label: 'Read2', value: 1 }
         };
-        // check if user changed the sample id
-        if (typeof this.input_sample_id._lastInputEventValue === 'undefined') {
-          // user did not change the sample id - use default
-          lrec.sample_id = this.input_sample_id.getValue()
-        } else {
-          // user changes sample id - update to user input
-          lrec.sample_id = this.input_sample_id._lastInputEventValue
-        }
+        lang.mixin(infoLabels, this.libraryInfoLabels);
+        lrec.sample_id = this.input_sample_id.getValue();
         // clear the sample id for nex input
         this.input_sample_id.reset()
         lrec.primers = this.primers.value
@@ -713,7 +683,9 @@ define([
             var job_data = JSON.parse(sessionStorage.getItem(rerun_key));
             job_data = this.formatRerunJson(job_data);
             AppBase.prototype.loadLibrary.call(this, job_data, param_dict);
-            this.setAnalysisType(job_data);
+            if (job_data.recipe) {
+              this.recipe.set('value', job_data.recipe);
+            }
             this.output_path.set('value', job_data['output_path']);
             this.form_flag = true;
           }
@@ -725,14 +697,16 @@ define([
       }
     },
 
-    // formatRerunJson: function (job_data) {
-    //   if (!job_data.paired_end_libs) {
-    //     job_data.paired_end_libs = [];
-    //   }
-    //   if (!job_data.single_end_libs) {
-    //     job_data.single_end_libs = [];
-    //   }
-    //   return job_data;
-    // }
+    // The job sends srr_libs; loadLibrary also needs the read lists, even
+    // when empty.
+    formatRerunJson: function (job_data) {
+      if (!job_data.paired_end_libs) {
+        job_data.paired_end_libs = [];
+      }
+      if (!job_data.single_end_libs) {
+        job_data.single_end_libs = [];
+      }
+      return job_data;
+    }
   });
 });

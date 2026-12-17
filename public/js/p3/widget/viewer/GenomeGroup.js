@@ -1,18 +1,21 @@
 define([
-  'dojo/_base/declare', 'dojo/_base/lang', '../../util/PathJoin', 'dojo/request',
+  'dojo/_base/declare', 'dojo/_base/lang',
   './TabViewerBase', './_GenomeList', '../AMRPanelGridContainer',
-  '../GenomeListOverview', '../StrainGridContainer', '../GroupGenomeGridContainer', '../AMRPanelGridContainer', '../SequenceGridContainer',
+  '../GenomeListOverview', /* '../StrainGridContainer', */ '../GroupGenomeGridContainer', '../AMRPanelGridContainer', '../SequenceGridContainer',
   '../FeatureGridContainer', '../ProteinGridContainer', '../ProteinStructureGridContainer', '../SpecialtyGeneGridContainer', '../ProteinFeaturesGridContainer',
   '../ProteinFamiliesContainer', '../PathwayGridContainer', '../SubsystemGridContainer', '../ExperimentsContainer', '../InteractionsContainer',
   '../EpitopeGridContainer', '../SurveillanceGridContainer', '../SerologyGridContainer',
-
+  '../../util/genomeKingdom', '../../util/genomeContextQuery',
+  '../../util/rqlValue'
 ], function (
-  declare, lang, PathJoin, xhr,
+  declare, lang,
   TabViewerBase, GenomeList, AMRPanelGridContainer,
-  Overview, StrainGridContainer, GroupGenomeGridContainer, AMRPanelGridContainer, SequenceGridContainer,
+  Overview, /* StrainGridContainer, */ GroupGenomeGridContainer, AMRPanelGridContainer, SequenceGridContainer,
   FeatureGridContainer, ProteinGridContainer, ProteinStructureGridContainer, SpecialtyGeneGridContainer, ProteinFeaturesGridContainer,
   ProteinFamiliesContainer, PathwayGridContainer, SubsystemGridContainer, ExperimentsContainer, InteractionsContainer,
-  EpitopeGridContainer, SurveillanceGridContainer, SerologyGridContainer
+  EpitopeGridContainer, SurveillanceGridContainer, SerologyGridContainer,
+  genomeKingdom, genomeContextQuery,
+  rqlValue
 ) {
 
   return declare([GenomeList], {
@@ -40,7 +43,7 @@ define([
         const path = '/' + state.pathname.split('/').slice(2).map(decodeURIComponent).join('/');
         this.set('groupPath', path);
 
-        state.search = `in(genome_id,GenomeGroup(${encodeURIComponent(path)}))`
+        state.search = `in(genome_id,GenomeGroup(${rqlValue.encode(path)}))`
         state.ws_path = path;
         this.inherited(arguments);
       }
@@ -51,19 +54,16 @@ define([
       const query = this.state.search;
       var _self = this;
 
-      xhr.get(PathJoin(dataAPI, 'data/taxon_category/', `?${query}`), {
-        headers: {
-          Authorization: authToken,
-          Accept: 'application/solr+json',
-        },
-        handleAs: 'json',
-      }).then(function (data) {
-        if (data.superkingdom[0] === 'Bacteria' && data.superkingdom.length === 1) {
-          _self.changeToBacteria();
-        } else if (data.superkingdom[0] === 'Viruses' && data.superkingdom.length === 1) {
-          _self.changeToViruses();
-        }
-      });
+      // forToken: see the note in GenomeList.js -- authToken is a prototype property
+      // captured at module-declare time.
+      genomeKingdom.detect({ apiServer: dataAPI, query: query, authToken: authToken })
+        .then(function (r) {
+          if (r.kingdom === 'Bacteria') {
+            _self.changeToBacteria();
+          } else if (r.kingdom === 'Viruses') {
+            _self.changeToViruses();
+          }
+        });
       this.setActivePanelState()
     },
 
@@ -75,9 +75,9 @@ define([
         return;
       }
       switch (active) {
-        case 'strains':
+        // case 'strains':
         case 'transcriptomics':
-          activeTab.set('state', lang.mixin({}, this.state, { search: `in(genome_ids,GenomeGroup(${encodeURIComponent('/' + this.groupPath)}))` }));
+          activeTab.set('state', lang.mixin({}, this.state, { search: `in(genome_ids,GenomeGroup(${rqlValue.encode('/' + this.groupPath)}))` }));
           break;
 
         // case 'strains':
@@ -89,6 +89,38 @@ define([
         // eslint-disable-next-line no-case-declarations
         default:
           const activeQueryState = lang.mixin({}, this.state)
+
+          // The group's query is `in(genome_id,GenomeGroup(...))`, which
+          // only works on collections that have genome_id. Epitopes and
+          // Serology do not, so they answered 400 and rendered an empty
+          // grid that looked like "this group has none" (the Strains tab
+          // above is already special-cased onto genome_ids for the same
+          // reason). Re-target per collection; see util/genomeContextQuery.
+          // The collection's filterable fields come from the Data API's
+          // /<collection>/fields; the first time one is needed it is
+          // fetched and this runs again (see GenomeList).
+          if (activeTab.dataModel && activeQueryState.search && !genomeContextQuery.isSettled(activeTab.dataModel)) {
+            const viewer = this;
+            const stateAtCall = this.state;
+            genomeContextQuery.load(activeTab.dataModel).then(function () {
+              if (viewer.state === stateAtCall) { viewer.setActivePanelState(); }
+            });
+            return;
+          }
+          // eslint-disable-next-line no-case-declarations
+          const retargeted = genomeContextQuery(activeQueryState.search, activeTab.dataModel);
+          if (activeTab.dataModel && activeQueryState.search) {
+            activeQueryState.search = retargeted.query;
+            if (retargeted.unfiltered) {
+              // Everything was dropped. genomeContextQuery substitutes a
+              // match-nothing clause rather than an empty query, because
+              // an empty query returns the WHOLE collection -- which would
+              // show every epitope in the database as this group's.
+              activeQueryState.autoFilterMessage = activeTab.title
+                + ' cannot be filtered by genome group, so this view cannot be '
+                + 'applied here. Showing no results rather than every record.';
+            }
+          }
 
           if (activeQueryState) {
             activeTab.set('state', activeQueryState)
@@ -113,12 +145,14 @@ define([
 
       this.overview = this.createOverviewPanel();
 
+      /* Temporarily hide the Strains tab.
       this.strains = new StrainGridContainer({
         title: 'Strains',
         id: this.viewer.id + '_strains',
         disabled: false,
         state: this.state
       })
+      */
       this.genomes = new GroupGenomeGridContainer({
         title: 'Genomes',
         id: this.viewer.id + '_genomes',
@@ -211,7 +245,7 @@ define([
       });
 
       this.viewer.addChild(this.overview);
-      this.viewer.addChild(this.strains);
+      // this.viewer.addChild(this.strains);
       this.viewer.addChild(this.genomes);
       this.viewer.addChild(this.amr);
       this.viewer.addChild(this.sequences);
@@ -231,7 +265,7 @@ define([
     },
 
     changeToBacteria: function () {
-      this.viewer.removeChild(this.strains);
+      // this.viewer.removeChild(this.strains);
       this.viewer.removeChild(this.surveillance);
       this.viewer.removeChild(this.serology);
     },
