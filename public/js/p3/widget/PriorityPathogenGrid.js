@@ -2,32 +2,15 @@ define([
   'dojo/_base/declare', 'dojo/on',
   'dojo/store/Memory',
   './PageGrid', './GridSelector',
-  '../util/rqlValue'
+  '../util/pathogenLookups'
 ], function (
   declare, on,
   Memory,
-  Grid, selector, rqlValue) {
+  Grid, selector, pathogenLookups) {
 
-  // Module-level promise cache: "rank:name" -> Promise<taxon_id|null>
-  // One HTTP request per unique (rank, name) pair across the whole session.
-  var _taxonIdCache = {};
-
+  // A cell's link is found by util/pathogenLookups, which batches the lookups of all the cells rendered at once.
   function lookupTaxonId(rank, name) {
-    var key = rank + ':' + name;
-    if (!(key in _taxonIdCache)) {
-      var base = (window.App && window.App.dataAPI) || 'https://www.bv-brc.org/api/';
-      if (base[base.length - 1] !== '/') { base += '/'; }
-      var url = base + 'taxonomy/?eq(taxon_rank,' + rank + ')' +
-                '&eq(taxon_name,' + rqlValue(name) + ')' +
-                '&select(taxon_id)';
-      _taxonIdCache[key] = fetch(url, { headers: { accept: 'application/json' } })
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-          return (data && data.length > 0) ? String(data[0].taxon_id) : null;
-        })
-        .catch(function () { return null; });
-    }
-    return _taxonIdCache[key];
+    return pathogenLookups.taxonId(rank, name);
   }
 
   var TAXON_RANK_HEADERS = ['order', 'family', 'genus', 'species'];
