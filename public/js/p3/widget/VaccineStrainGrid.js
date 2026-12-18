@@ -1,29 +1,15 @@
 define([
   'dojo/_base/declare',
   './PriorityPathogenGrid',
-  '../util/rqlValue'
+  '../util/pathogenLookups'
 ], function (
   declare,
-  PriorityPathogenGrid, rqlValue) {
+  PriorityPathogenGrid, pathogenLookups) {
 
-  // Module-level cache: accession -> Promise<genome_id|null>
-  // One HTTP request per unique accession across the whole session.
-  var _genomeIdCache = {};
-
+  // The genome behind an accession is found by util/pathogenLookups, which batches the lookups of all the cells
+  // rendered at once.
   function lookupGenomeId(accession) {
-    if (!(accession in _genomeIdCache)) {
-      var base = (window.App && window.App.dataAPI) || 'https://www.bv-brc.org/api/';
-      if (base[base.length - 1] !== '/') { base += '/'; }
-      var url = base + 'genome/?eq(genbank_accessions,' + rqlValue(accession) + ')' +
-                '&select(genome_id)&limit(1)';
-      _genomeIdCache[accession] = fetch(url, { headers: { accept: 'application/json' } })
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-          return (data && data.length > 0) ? String(data[0].genome_id) : null;
-        })
-        .catch(function () { return null; });
-    }
-    return _genomeIdCache[accession];
+    return pathogenLookups.genomeId(accession);
   }
 
   var ACCESSION_HEADER_RE = /genbank accession/i;
